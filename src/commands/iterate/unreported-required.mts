@@ -10,7 +10,12 @@ import { readCiRetrigger, sameCiRetrigger, writeCiRetrigger } from "../../state/
 import { buildFixCompletionInstruction } from "./check-instructions.mts";
 import { buildEscalateHumanMessage, buildEscalateSuggestion } from "./escalate.mts";
 import { buildNativeStackRebaseInstruction, stackRebaseAndPush } from "./native-stack-rebase.mts";
-import { configuredBranchUpdate, pushHeadClause, updateFromBase } from "./branch-update.mts";
+import {
+  configuredBranchUpdate,
+  NEVER_MERGE_OTHER,
+  pushHeadClause,
+  updateFromBase,
+} from "./branch-update.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
 import { getGithubTransport } from "../../github/transport.mts";
 
@@ -71,7 +76,7 @@ function buildUnreportedRequiredInstructions(input: {
   const method = configuredBranchUpdate();
   const rebase = input.stackRebase
     ? stackRebaseAndPush(input.stackRebase)
-    : `${updateFromBase(method, "the branch", input.baseBranch)} and ${pushHeadClause(method)}.`;
+    : `${updateFromBase(method, "the branch", input.baseBranch)} and ${pushHeadClause(method)}. ${NEVER_MERGE_OTHER}`;
   return [
     facts,
     `${rebase} Updating and pushing is how these checks start.`,

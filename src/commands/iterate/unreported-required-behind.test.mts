@@ -68,7 +68,7 @@ describe("planUnreportedRequired behind a BLOCKED base", () => {
     expect(text).toContain("required checks have not passed");
     expect(text).toContain("`static`, `backend`");
     expect(text).toContain(
-      "Rebase the branch onto `main` and push to the PR head branch with `--force-with-lease`.",
+      "Rebase the branch onto `main` and push to the PR head branch with `--force-with-lease`. Never merge any other branch into the PR.",
     );
     expect(text).toContain("If that push does not start the checks, find out why nothing started");
     expect(text).not.toContain("gh pr close");
