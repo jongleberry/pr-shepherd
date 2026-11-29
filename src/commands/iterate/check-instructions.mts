@@ -1,5 +1,12 @@
 import type { AgentCheck, ResolveCommand, Review } from "../../types.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
+import { stackRebaseAndPush } from "./native-stack-rebase.mts";
+import {
+  configuredBranchUpdate,
+  NEVER_MERGE_OTHER,
+  pushHeadClause,
+  updateFromBase,
+} from "./branch-update.mts";
 
 // The `[TRIAGE]` heading and the skill already say the action is non-terminal.
 export const TRIAGE_CONTINUATION = "Rerun Shepherd now.";
@@ -67,8 +74,8 @@ export function buildRepeatedWorkflowBranchRecoveryInstructions(
   instructions.push(
     stackRebase ??
       (branch.hasConflicts
-        ? `Rebase or otherwise update the PR branch from \`${baseBranch}\` according to repository conventions, resolving conflicts as part of that update.`
-        : `Rebase or otherwise update the PR branch from \`${baseBranch}\` according to repository conventions.`),
+        ? `${updateFromBase(configuredBranchUpdate(), "the PR branch", baseBranch)}, resolving conflicts as part of that update. ${NEVER_MERGE_OTHER}`
+        : `${updateFromBase(configuredBranchUpdate(), "the PR branch", baseBranch)}. ${NEVER_MERGE_OTHER}`),
   );
   return instructions;
 }
@@ -117,10 +124,15 @@ export function buildFailingCheckInstructions(checks: AgentCheck[]): string[] {
 }
 
 /** Update the PR branch after an external blocker merges or closes. Never rerun that job. */
-export function buildReleasedBlockerInstruction(prNumber: number): string {
-  return getGithubTransport() === "rest"
-    ? "Update this PR branch from its base using the repository's branch-update procedure. Do not rerun the job; a rerun retests the old merge ref."
-    : `Update this PR branch from its base with \`gh pr update-branch ${prNumber} --rebase\`. Do not rerun the job; a rerun retests the old merge ref.`;
+export function buildReleasedBlockerInstruction(prNumber: number, stackRebase?: string): string {
+  if (stackRebase)
+    return `${stackRebaseAndPush(stackRebase)} ${NEVER_MERGE_OTHER} Do not rerun the job; a rerun retests the old merge ref.`;
+  const method = configuredBranchUpdate();
+  const update =
+    getGithubTransport() === "rest"
+      ? `${updateFromBase(method, "this PR branch")} and ${pushHeadClause(method)}`
+      : `${updateFromBase(method, "this PR branch")} with \`gh pr update-branch ${prNumber}${method === "rebase" ? " --rebase" : ""}\``;
+  return `${update}. ${NEVER_MERGE_OTHER} Do not rerun the job; a rerun retests the old merge ref.`;
 }
 
 /** `iterate.review-output-max-chars` held review items back; the rerun step that follows shows them. */

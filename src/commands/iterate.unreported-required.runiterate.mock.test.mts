@@ -57,7 +57,9 @@ describe("runIterate — unreported required checks", () => {
     const instructions = result.triage.instructions.join("\n");
     expect(instructions).toContain("The stack trunk is behind by 2 commits.");
     expect(instructions).toContain("required checks have not passed");
-    expect(instructions).toContain("Rebase onto `main` and push.");
+    expect(instructions).toContain(
+      "Rebase the branch onto `main` and push to the PR head branch with `--force-with-lease`.",
+    );
     expect(instructions).not.toContain("gh pr close 42");
     expect(result.triage.checks).toEqual([]);
     const text = formatIterateResult(result);

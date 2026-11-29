@@ -10,6 +10,6 @@
 ## Instructions
 
 1. Inspect every PR under `## Merged PRs matching the current base`. If this PR is the remaining layer intended for a merged parent's base branch, run `gh pr edit https://github.com/vouchington/vouchington/pull/2099 --base <verified-parent-base>` after replacing `<verified-parent-base>` with that parent's shell-quoted base branch, then rerun Shepherd immediately and follow its fresh instructions instead of the remaining steps here. Otherwise keep the current base and follow the remaining conflict-resolution steps. These PRs are chained by base branch. For future dependent PRs, use `gh stack`. Playbook: "Create a PR".
-2. The branch has merge conflicts (see `**branch**` above). Check the base branch's instructions (such as `AGENTS.md`) only for whether to rebase or merge, update the branch from its base that way, and resolve each conflict keeping both sides' changes unless they contradict.
-3. Commit any remaining conflict-resolution changes and push to the PR head branch.
+2. The branch has merge conflicts (see `**branch**` above). Rebase the branch onto the base branch and resolve each conflict keeping both sides' changes unless they contradict. Never merge any other branch into the PR.
+3. Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease`.
 4. Rerun Shepherd now on `https://github.com/vouchington/vouchington/pull/2099`.

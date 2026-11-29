@@ -667,7 +667,20 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
   };
   if (failingAgentChecks.some((check) => releasedCheckNames.has(check.name))) {
     const completion = instructions.pop();
-    instructions.push(pathA(buildReleasedBlockerInstruction(prNumber)));
+    instructions.push(
+      pathA(
+        buildReleasedBlockerInstruction(
+          prNumber,
+          buildNativeStackLayerRebase(
+            report.repo,
+            { number: prNumber, baseBranch: baseLookup.unusable ? undefined : baseLookup.branch },
+            stack,
+            trunkConflict,
+            report.stackBottomPr,
+          ),
+        ),
+      ),
+    );
     if (completion !== undefined) instructions.push(completion);
   }
   if (report.reviewItems) {

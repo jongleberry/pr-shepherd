@@ -23,7 +23,7 @@ Skills are thin dispatchers: they parse arguments, call the CLI, print the full 
 - To make, create, or open a PR, read the "Create a PR" playbook: non-force push the reviewed in-scope commits, then create the PR, without a separate confirmation for the push.
 - To hand an open PR to an external shepherd, read the "Draft handoff" playbook (the adapter supplies the activation gate, dispatch call, and checkpoint). Do not also run an in-session loop on that PR.
 - A skill cannot grant host permissions; unattended approval comes from a trusted command rule or host policy.
-- When the printed steps call for a branch update, follow them without asking (with or without `--merge`): rebase or merge the base into your own PR head, resolve conflicts, and push with `--force-with-lease`. A native stack layer follows the printed stack route. Bare `--force`, pushes to any other branch, remote or credential changes, unrelated changes, and ambiguous targets stay outside it.
+- When the printed steps call for a branch update, follow them without asking (with or without `--merge`): update your own PR head the way the step names (a rebase by default, a merge of the base under `iterate.branch-update: merge`), resolve conflicts, and push it (`--force-with-lease` after a rebase, a normal push after a merge). Never merge any other branch into the PR. A native stack layer follows the printed stack route. Bare `--force`, pushes to any other branch, remote or credential changes, unrelated changes, and ambiguous targets stay outside it.
 
 | Playbook             | Reference file                                               |
 | -------------------- | ------------------------------------------------------------ |

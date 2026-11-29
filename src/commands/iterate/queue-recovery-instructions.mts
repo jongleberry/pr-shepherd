@@ -1,6 +1,11 @@
 /** Instruction text for a PR that GitHub removed from the merge queue after failed checks. */
 
 import type { AgentCheck, ShepherdReport } from "../../types.mts";
+import {
+  configuredBranchUpdate,
+  NEVER_MERGE_OTHER,
+  updateHeadFromLatestBase,
+} from "./branch-update.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
 
 /** Which recovery command, if any, Shepherd printed for a failure that does not reproduce. */
@@ -41,15 +46,17 @@ function buildQueueEjectionInstruction(
   stackRoute?: string,
   hasElsewhere = false,
 ): string {
-  const target = stackRoute ? "the stack" : "the PR head";
-  const route = stackRoute ? `: ${stackRoute}` : ".";
+  const method = configuredBranchUpdate();
+  const updateClause = stackRoute
+    ? `update the stack from the latest base first: ${stackRoute}`
+    : `${updateHeadFromLatestBase(method)} first. ${NEVER_MERGE_OTHER}`;
   const elsewhere = hasElsewhere
     ? " Check `Same workflow elsewhere` under `## Failing checks` for recent runs of this workflow on the default branch and other merge-queue entries."
     : "";
   const update =
     recovery === "none"
-      ? `If the \`**queue removal**\` reason shows GitHub removed the entry itself, update ${target} from the latest base first${route} If a person may have dequeued the PR, skip that update unless a conflict step above requires it.`
-      : `Update ${target} from the latest base first${route}`;
+      ? `If the \`**queue removal**\` reason shows GitHub removed the entry itself, ${updateClause} If a person may have dequeued the PR, skip that update unless a conflict step above requires it.`
+      : `${updateClause.charAt(0).toUpperCase()}${updateClause.slice(1)}`;
   const reproduce =
     "only if the failure does not reproduce on the updated head, neither the update nor a code change altered the head, and no other blocker remains.";
   const guard =

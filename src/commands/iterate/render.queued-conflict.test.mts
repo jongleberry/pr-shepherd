@@ -60,7 +60,7 @@ describe("buildFixInstructions queued conflict", () => {
     const recovery = instructions.filter((i) => i.includes("workflow rerun still fails"));
     expect(recovery).toHaveLength(1);
     expect(recovery[0]).toMatch(/^If you chose \(a\): /);
-    expect(instructions.find((i) => i.includes("Rebase or otherwise update"))).toMatch(
+    expect(instructions.find((i) => i.includes("Rebase the PR branch onto"))).toMatch(
       /^If you chose \(a\): /,
     );
     expect(instructions.at(-1)).toBe(QUEUED_CONFLICT_CONTINUATION);

@@ -109,13 +109,13 @@ describe("native stack rebase instructions", () => {
 
   it("keeps the single-branch conflict wording outside a stack", () => {
     expect(buildConflictInstruction(undefined)).toBe(
-      "The branch has merge conflicts (see `**branch**` above). Check the base branch's instructions (such as `AGENTS.md`) only for whether to rebase or merge, update the branch from its base that way, and resolve each conflict keeping both sides' changes unless they contradict.",
+      "The branch has merge conflicts (see `**branch**` above). Rebase the branch onto the base branch and resolve each conflict keeping both sides' changes unless they contradict. Never merge any other branch into the PR.",
     );
     expect(buildBranchPushInstruction(undefined, true, "")).toBe(
-      "Commit any remaining conflict-resolution changes and push to the PR head branch.",
+      "Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease`.",
     );
     expect(buildBranchPushInstruction(undefined, false, "")).toBe(
-      "Push the updated PR head branch before iterating immediately.",
+      "Push the updated PR head branch with `--force-with-lease` before iterating immediately.",
     );
     expect(buildBranchPushInstruction("rebase", false, " before review mutations")).toBe(
       "Commit any remaining changes on the PR head branch and push the rewritten stack with `gh stack push` before review mutations.",
@@ -128,7 +128,7 @@ describe("native stack rebase instructions", () => {
     expect(single).toContain("(a) pull it from the queue and resolve now — first run `DEQUEUE`");
     expect(single).toContain("the other entries stay queued");
     expect(single).toContain(
-      "then: Check the base branch's instructions (such as `AGENTS.md`) only for whether to rebase or merge, update the branch from its base that way, and resolve each conflict keeping both sides' changes unless they contradict.",
+      "then: Rebase the branch onto the base branch and resolve each conflict keeping both sides' changes unless they contradict. Never merge any other branch into the PR.",
     );
     expect(single).toContain("enqueue it again");
     expect(single).toContain(
@@ -145,7 +145,7 @@ describe("native stack rebase instructions", () => {
       "If the base update or a fix changed the head, commit any remaining changes on the PR head branch and push the rewritten stack with `gh stack push`. If neither did, do not push.",
     );
     expect(buildBranchPushInstruction(undefined, false, " before review mutations", true)).toBe(
-      "If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch before review mutations. If neither did, do not push.",
+      "If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch (`--force-with-lease` if you rebased it, a normal push if only a fix changed it) before review mutations. If neither did, do not push.",
     );
   });
 

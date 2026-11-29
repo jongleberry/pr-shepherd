@@ -88,9 +88,11 @@ describe("runIterate — repeated workflow branch recovery", () => {
       "The workflow rerun still fails while the branch is behind PR base branch `release/next`. Inspect the current base branch for an existing fix before choosing a remediation.",
     );
     expect(instructions).toContain(
-      "Rebase or otherwise update the PR branch from `release/next` according to repository conventions.",
+      "Rebase the PR branch onto `release/next`. Never merge any other branch into the PR.",
     );
-    expect(instructions).toContain("Push the updated PR head branch before iterating immediately.");
+    expect(instructions).toContain(
+      "Push the updated PR head branch with `--force-with-lease` before iterating immediately.",
+    );
   });
 
   it("rebases the whole native stack when a behind bottom layer keeps failing", async () => {
@@ -107,7 +109,7 @@ describe("runIterate — repeated workflow branch recovery", () => {
     expect(instructions).toContain(
       "Commit any remaining changes on the PR head branch and push the rewritten stack with `gh stack push`.",
     );
-    expect(joined).not.toContain("Rebase or otherwise update the PR branch");
+    expect(joined).not.toContain("Rebase the PR branch onto");
     expect(joined).not.toContain("Push the updated PR head branch");
   });
 
@@ -118,7 +120,7 @@ describe("runIterate — repeated workflow branch recovery", () => {
       "The workflow rerun still fails while the branch conflicts with PR base branch `main`. Inspect the current base branch for an existing fix before choosing a remediation.",
     );
     expect(instructions).toContain(
-      "Rebase or otherwise update the PR branch from `main` according to repository conventions, resolving conflicts as part of that update.",
+      "Rebase the PR branch onto `main`, resolving conflicts as part of that update. Never merge any other branch into the PR.",
     );
     expect(instructions.join("\n")).toContain("push to the PR head branch");
   });

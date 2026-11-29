@@ -12,5 +12,5 @@
 
 ## Instructions
 
-1. Update this PR branch from its base with `gh pr update-branch 42 --rebase`. Do not rerun the job; a rerun retests the old merge ref.
+1. Rebase this PR branch onto the base branch with `gh pr update-branch 42 --rebase`. Never merge any other branch into the PR. Do not rerun the job; a rerun retests the old merge ref.
 2. Rerun Shepherd now.
