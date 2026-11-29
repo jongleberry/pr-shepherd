@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findStaleNativeStackAncestry } from "./stale-ancestry.mts";
+import { withStackBoundary } from "./stack-boundary.mts";
 import type { ShepherdReport } from "../../types/report.mts";
 
 const mockReadStackTopology = vi.hoisted(() => vi.fn());
@@ -102,5 +103,26 @@ describe("verified stale-boundary guidance", () => {
       'From a clean checkout of `acme/widgets`, if `gh stack` does not track stack #7 locally, import it with `gh stack checkout 7`. Then check out the parent stack branch `feature-parent` and run `gh stack rebase --upstack --no-trunk`. Playbook: "Branch update".',
       "Push the rewritten stack with `gh stack push`.",
     ]);
+  });
+
+  it("keeps the ownership boundary in the push", async () => {
+    mockReadStackTopology.mockResolvedValue(topology("parent-old"));
+    const layer = (pr: number, owned: boolean) => ({
+      pr,
+      position: pr - 40,
+      owned,
+      branch: `b${pr}`,
+    });
+    const push = (layers: ReturnType<typeof layer>[]) =>
+      withStackBoundary(42, layers, async () =>
+        (await findStaleNativeStackAncestry(childReport, repo))?.instructions.at(-1),
+      );
+
+    const above = await push([layer(41, true), layer(42, true), layer(43, false)]);
+    expect(above).toContain("Push only the owned branches (`b41`, `b42`)");
+    expect(above).not.toContain("Push the rewritten stack");
+
+    const below = await push([layer(41, false), layer(42, true), layer(43, true)]);
+    expect(below).toContain("Do not push the stack");
   });
 });
