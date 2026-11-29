@@ -3,6 +3,7 @@ import type { RepoInfo } from "../../github/client.mts";
 import type { PollSummaryStackAncestry } from "../../types.mts";
 import type { ShepherdReport } from "../../types/report.mts";
 import { buildNativeStackRebaseInstruction } from "./native-stack-rebase.mts";
+import { boundedStackPush } from "./stack-boundary.mts";
 import type { CheckExecutionContext } from "../check-execution-context.mts";
 import { getGithubTransport } from "../../github/transport.mts";
 
@@ -55,13 +56,17 @@ function buildStaleNativeStackAncestryInstructions(
   stackNumber: number,
   ancestry: PollSummaryStackAncestry,
 ): string[] {
+  // An ownership boundary forbids `gh stack push`, which would publish unowned layers.
+  const bounded = boundedStackPush();
   return [
     `PR #${ancestry.childPr} records base \`${ancestry.childBaseRefName}\` at \`${ancestry.childBaseRefOid}\`, but its open parent PR #${ancestry.parentPr} currently ends at \`${ancestry.parentHeadRefName}\` \`${ancestry.parentHeadRefOid}\`.`,
     buildNativeStackRebaseInstruction(`${repo.owner}/${repo.name}`, stackNumber, {
       parentBranch: ancestry.parentHeadRefName,
     }),
-    getGithubTransport() === "rest"
-      ? "Push every affected stack branch using the repository's stack-update procedure."
-      : "Push the rewritten stack with `gh stack push`.",
+    bounded !== undefined
+      ? `${bounded.charAt(0).toUpperCase()}${bounded.slice(1)}.`
+      : getGithubTransport() === "rest"
+        ? "Push every affected stack branch using the repository's stack-update procedure."
+        : "Push the rewritten stack with `gh stack push`.",
   ];
 }

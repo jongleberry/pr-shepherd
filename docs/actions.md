@@ -655,7 +655,7 @@ When review feedback is present, `TRIAGE` prints one optional advisory: if the a
 
 **Native stacks:**
 
-- A stale boundary returns the observed parent and child OIDs and a one-PR repair, then the ordinary `TRIAGE` continuation. Aggregate `stack` never does that repair.
+- A stale boundary returns the observed parent and child OIDs and a one-PR repair, then the ordinary `TRIAGE` continuation. Aggregate `stack` never does that repair. With unowned layers in the session, the repair's push step is the bounded one above: push only the owned branches, or do not push the stack when no owned branch can be restacked alone; never `gh stack push`.
 - On a native stack layer, a branch update is the gh-stack rebase below and the push is `gh stack push`, because updating one layer from its base strands the layers above it. `iterate.behind-base-hint` applies except on a conflicting native stack layer.
 - In GraphQL mode, a native-stack conflict uses a gh-stack rebase from a clean checkout. It imports with `gh stack checkout <stack number>` when `gh stack` does not track the stack locally (use the stack number, not the PR number). REST-mode instructions use the repository's stack-update procedure rather than gh-stack API commands.
 - The step points at the Branch update playbook for the head check and `gh stack rebase --continue` in GraphQL mode. The `gh stack merge` step prints its own missing-extension and no-push rules inline.
