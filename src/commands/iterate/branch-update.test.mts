@@ -113,4 +113,11 @@ describe("configured branch update", () => {
         NEVER,
     );
   });
+
+  it("uses the stack route for a released blocker on a native-stack layer whatever the setting says", () => {
+    use("merge");
+    expect(buildReleasedBlockerInstruction(42, "Run `gh stack rebase`.")).toBe(
+      `Run \`gh stack rebase\`. Then push the rewritten stack with \`gh stack push\`. ${NEVER} Do not rerun the job; a rerun retests the old merge ref.`,
+    );
+  });
 });

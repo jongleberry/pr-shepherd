@@ -100,6 +100,11 @@ export function buildNativeStackLayerRebase(
   return start && buildNativeStackRebaseInstruction(repo, stack.number, start);
 }
 
+/** The stack rebase followed by the push of the rewritten stack, for steps that update a layer. */
+export function stackRebaseAndPush(stackRebase: string): string {
+  return `${stackRebase} Then push the rewritten stack${getGithubTransport() === "rest" ? " using the repository's stack-update procedure" : " with `gh stack push`"}.`;
+}
+
 /**
  * Point at the conflicts, and at the stack rebase when the PR is a native stack layer. A queued
  * conflicting entry cannot form a merge group, so GitHub removes it once the queue reaches it.

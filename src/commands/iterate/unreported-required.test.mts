@@ -89,7 +89,7 @@ describe("planUnreportedRequired", () => {
     expect(text).toContain("required checks have not passed");
     expect(text).toContain("gh stack rebase");
     expect(text).toContain("gh stack push");
-    expect(text).toContain("Rebase and push is how these checks start.");
+    expect(text).toContain("Updating and pushing is how these checks start.");
     expect(text).toContain('Playbook: "Required checks unreported".');
     expect(text).not.toContain("gh pr close");
   });

@@ -1,5 +1,6 @@
 import type { AgentCheck, ResolveCommand, Review } from "../../types.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
+import { stackRebaseAndPush } from "./native-stack-rebase.mts";
 import {
   configuredBranchUpdate,
   NEVER_MERGE_OTHER,
@@ -123,7 +124,9 @@ export function buildFailingCheckInstructions(checks: AgentCheck[]): string[] {
 }
 
 /** Update the PR branch after an external blocker merges or closes. Never rerun that job. */
-export function buildReleasedBlockerInstruction(prNumber: number): string {
+export function buildReleasedBlockerInstruction(prNumber: number, stackRebase?: string): string {
+  if (stackRebase)
+    return `${stackRebaseAndPush(stackRebase)} ${NEVER_MERGE_OTHER} Do not rerun the job; a rerun retests the old merge ref.`;
   const method = configuredBranchUpdate();
   const update =
     getGithubTransport() === "rest"

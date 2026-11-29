@@ -66,7 +66,9 @@ describe("planUnreportedRequired behind a BLOCKED base", () => {
     expect(text).toContain("This branch is behind `main` by 93 commits.");
     expect(text).toContain("required checks have not passed");
     expect(text).toContain("`static`, `backend`");
-    expect(text).toContain("Rebase onto `main` and push.");
+    expect(text).toContain(
+      "Rebase the branch onto `main` and push to the PR head branch with `--force-with-lease`.",
+    );
     expect(text).toContain("If that push does not start the checks, find out why nothing started");
     expect(text).not.toContain("gh pr close");
   });
@@ -81,7 +83,9 @@ describe("planUnreportedRequired behind a BLOCKED base", () => {
     });
     const text = plan.repairInstructions?.join("\n") ?? "";
     expect(text).toContain("derived merge status is BEHIND");
-    expect(text).toContain("Rebase onto `main` and push.");
+    expect(text).toContain(
+      "Rebase the branch onto `main` and push to the PR head branch with `--force-with-lease`.",
+    );
     expect(text).not.toContain("gh pr close");
   });
 

@@ -9,7 +9,8 @@ import { formatPrUrl } from "../../pr-reference.mts";
 import { readCiRetrigger, sameCiRetrigger, writeCiRetrigger } from "../../state/ci-retrigger.mts";
 import { buildFixCompletionInstruction } from "./check-instructions.mts";
 import { buildEscalateHumanMessage, buildEscalateSuggestion } from "./escalate.mts";
-import { buildNativeStackRebaseInstruction } from "./native-stack-rebase.mts";
+import { buildNativeStackRebaseInstruction, stackRebaseAndPush } from "./native-stack-rebase.mts";
+import { configuredBranchUpdate, pushHeadClause, updateFromBase } from "./branch-update.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
 import { getGithubTransport } from "../../github/transport.mts";
 
@@ -67,12 +68,13 @@ function buildUnreportedRequiredInstructions(input: {
       `If the cause is within this PR, fix it and push. If the workflows should have run and the PR is fine, retrigger once: ${retrigger}. Otherwise make no change and keep what you found. If the checks are still missing on the next poll, Shepherd escalates with \`required-checks-unreported\`; report that diagnosis then.`,
     ];
   }
+  const method = configuredBranchUpdate();
   const rebase = input.stackRebase
-    ? `${input.stackRebase} Then push the rewritten stack${getGithubTransport() === "rest" ? " using the repository's stack-update procedure" : " with `gh stack push`"}.`
-    : `Rebase onto \`${input.baseBranch}\` and push.`;
+    ? stackRebaseAndPush(input.stackRebase)
+    : `${updateFromBase(method, "the branch", input.baseBranch)} and ${pushHeadClause(method)}.`;
   return [
     facts,
-    `${rebase} Rebase and push is how these checks start.`,
+    `${rebase} Updating and pushing is how these checks start.`,
     `If that push does not start the checks, find out why nothing started. ${playbook} Shepherd escalates with \`required-checks-unreported\` when the branch is current and this remains the only blocker.`,
   ];
 }
