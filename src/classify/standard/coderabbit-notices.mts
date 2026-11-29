@@ -67,14 +67,14 @@ function stripChrome(body: string): string {
 
 /** The "Review info" block that follows a progress notice: it opens with this summary line. */
 const REVIEW_INFO_START =
-  /\n<details>\n<summary><strong>(?:<picture>(?:<source [^>\n]*>)*<img [^>\n]*><\/picture> )?Review info<\/strong><\/summary>\n/;
+  /\n<details>\n<summary>(?:<strong>(?:<picture>(?:<source [^>\n]*>)*<img [^>\n]*><\/picture> )?Review info<\/strong>|Review info)<\/summary>\n/;
 
 /**
  * Lines the "Review info" block may hold: layout tags, picture-icon summaries, `- **Key**: value`
  * settings with CodeRabbit's known keys, file bullets, and the commit-range sentence. Any other line keeps the comment visible.
  */
 const REVIEW_INFO_LINE =
-  /^(?:|<\/?details>|<\/?dl>|<\/?dd>|<br>|<summary><strong>(?:<picture>(?:<source [^>]*>)*<img [^>]*><\/picture> )?(?:Review info|Run configuration|Commits|Files selected for processing: \d+)<\/strong><\/summary>|- \*\*(?:Source mode|Repository|Branch|File|Commit|Layers|Review profile|Plan|Run ID)\*\*: [^<>\n]*|\* `[^`\n]+`|Reviewing files that changed from the base of the PR and between [a-f0-9]+ and [a-f0-9]+\.)$/;
+  /^(?:|<\/?details>|<\/?dl>|<\/?dd>|<br>|<summary><strong>(?:<picture>(?:<source [^>]*>)*<img [^>]*><\/picture> )?(?:Review info|Run configuration|Commits|Files selected for processing: \d+)<\/strong><\/summary>|<summary>(?:Review info|Run configuration|Commits|Files selected for processing(?: \(\d+\)|: \d+))<\/summary>|\*\*(?:Run configuration|Commits|Files selected for processing(?: \(\d+\)|: \d+))\*\*|- \*\*(?:Source mode|Repository|Branch|File|Commit|Layers|Review profile|Plan|Run ID|Configuration used)\*\*: [^<>\n]*|\* `[^`\n]+`|Reviewing files that changed from the base of the PR and between [a-f0-9]+ and [a-f0-9]+\.)$/;
 
 /** Removes a trailing "Review info" block made only of known metadata lines. */
 function stripReviewInfo(quoted: string): string {

@@ -993,5 +993,29 @@
       "suppress": true,
       "autoResolve": true
     }
+  },
+  {
+    "name": "coderabbit-progress-placeholder-loading-gif",
+    "rule": "coderabbit-notices",
+    "kind": "pr-comment",
+    "author": "coderabbitai",
+    "url": "https://github.com/jonathanong/pr-shepherd/issues/844",
+    "expect": {
+      "suppress": true,
+      "autoResolve": true
+    },
+    "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- review_stack_entry_start -->\n\n<a href=\"https://app.coderabbit.ai/change-stack/jonathanong/pr-shepherd/pull/844?cs_source=review_comment\"><picture><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-stack-buttons-v1/explain-change.svg\" alt=\"Explain Change →\" height=\"32\"></picture></a>\n\n<!-- review_stack_entry_end -->\n<!-- This is an auto-generated comment: review in progress by coderabbit.ai -->\n\n> [!NOTE]\n> <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-in-progress-v2/loading-dark.gif\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-in-progress-v2/loading-light.gif\" alt=\"\" width=\"64\"></picture>\n>\n> Currently processing new changes in this PR. This may take a few minutes, please wait...\n\n<details>\n<summary>Review info</summary>\n\n**Run configuration**\n\n- **Configuration used**: Repository: jonathanong/pr-shepherd/.coderabbit.yaml\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `0f5c1d2e-7a3b-4c8d-9e10-2b4a6c8d0e1f`\n\n**Commits**\n\nReviewing files that changed from the base of the PR and between 597aac69820ce4819d138766977fb8312b7e13c3 and e3d071c5680bc62a8ab960828a0434159fc130b0.\n\n**Files selected for processing (2)**\n\n* `src/classify/standard/coderabbit-notices.mts`\n* `src/classify/standard/standard.test.mts`\n\n</details>\n\n<!-- end of auto-generated comment: review in progress by coderabbit.ai -->\n\n<!-- tips_start -->\n\nThanks for using [CodeRabbit](https://coderabbit.ai)! It's free for OSS.\n\n<!-- tips_end -->"
+  },
+  {
+    "name": "coderabbit-progress-placeholder-loading-gif-no-stack-entry",
+    "rule": "coderabbit-notices",
+    "kind": "pr-comment",
+    "author": "coderabbitai",
+    "url": "https://github.com/jonathanong/pr-shepherd/issues/844",
+    "expect": {
+      "suppress": true,
+      "autoResolve": true
+    },
+    "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- This is an auto-generated comment: review in progress by coderabbit.ai -->\n\n> [!NOTE]\n> <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://storage.googleapis.com/coderabbit_public_assets/review-in-progress-v2/loading-dark.gif\"><img src=\"https://storage.googleapis.com/coderabbit_public_assets/review-in-progress-v2/loading-light.gif\" alt=\"\" width=\"64\"></picture>\n>\n> Currently processing new changes in this PR. This may take a few minutes, please wait...\n\n<details>\n<summary>Review info</summary>\n\n**Run configuration**\n\n- **Configuration used**: Repository: jonathanong/pr-shepherd/.coderabbit.yaml\n- **Review profile**: CHILL\n- **Plan**: Advanced\n- **Run ID**: `0f5c1d2e-7a3b-4c8d-9e10-2b4a6c8d0e1f`\n\n**Commits**\n\nReviewing files that changed from the base of the PR and between 597aac69820ce4819d138766977fb8312b7e13c3 and e3d071c5680bc62a8ab960828a0434159fc130b0.\n\n**Files selected for processing (2)**\n\n* `src/classify/standard/coderabbit-notices.mts`\n* `src/classify/standard/standard.test.mts`\n\n</details>\n\n<!-- end of auto-generated comment: review in progress by coderabbit.ai -->\n\n<!-- tips_start -->\n\nThanks for using [CodeRabbit](https://coderabbit.ai)! It's free for OSS.\n\n<!-- tips_end -->"
   }
 ]
