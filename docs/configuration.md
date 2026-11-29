@@ -126,6 +126,7 @@ classify:
 | `iterate.minimize-superseded-approvals` | `true`                                    | Hide earlier `APPROVED` reviews from a reviewer once a newer review from that reviewer exists and the earlier approval has no unresolved inline threads.           |
 | `iterate.minimize-comments`             | `"bots"`                                  | Non-human author classes to minimize: `all`, `bots`, or `none`. Humans are never minimized.                                                                        |
 | `iterate.behind-base-hint`              | `""`                                      | One-liner on `triage` when the branch is behind or conflicts with its base. Empty omits it.                                                                        |
+| `iterate.branch-update`                 | `"rebase"`                                | `rebase` or `merge`: how a branch is updated from its base. See [`iterate.branch-update`](#iteratebranch-update--default-rebase).                                  |
 | `iterate.resolve-other-human-threads`   | `"none"`                                  | When to resolve other humans' threads after a reply: `none`, `outdated`, or `always`.                                                                              |
 | `iterate.instructions`                  | `"inline"`                                | `inline` or `playbook` for the `triage` commit/push step. `--instructions` and the MCP `instructions` input override it.                                           |
 | `iterate.review-output-max-chars`       | `50000`                                   | Per-tick character budget for review-item bodies on `triage`; `0` disables it. See [Review output budget](actions.md#review-output-budget).                        |
@@ -376,6 +377,22 @@ Excluded items still pass the seen-marker gate. They are surfaced once, suppress
 A one-liner added to the `triage` instructions when the branch is behind its base (`mergeStatus: "BEHIND"`) or conflicts with it (`"CONFLICTS"`), such as `"rebase --force-with-lease"` or `"see .agents/skills/agent-workflow/git-and-prs.md"`. The conflict hint follows the merge-conflicts step and is omitted on a conflicting native stack layer.
 
 Shepherd never picks the git mechanics; it only echoes this pointer. An empty value omits the hint.
+
+### `iterate.branch-update` — default `"rebase"`
+
+How the printed instructions update a branch from its base: `rebase` or `merge`. This is a per-repository choice, so set it in the repository's `.pr-shepherdrc.yml`.
+
+| Value    | Update step                            | Push                    |
+| -------- | -------------------------------------- | ----------------------- |
+| `rebase` | Rebase the branch onto the base branch | `--force-with-lease`    |
+| `merge`  | Merge the base branch into the branch  | A normal push, no force |
+
+Either way, the instructions never merge any other branch into the PR. They no longer tell the caller to look in `AGENTS.md` for the choice: a repository that relied on `AGENTS.md` saying "merge" must set `iterate.branch-update: merge`. A native stack layer ignores this setting, because updating one layer from its base strands the layers above it; its steps use the printed `gh stack` route.
+
+```yaml
+iterate:
+  branch-update: merge
+```
 
 <a id="iteratereviewoutputmaxchars"></a>
 

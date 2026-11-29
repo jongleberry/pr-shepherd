@@ -33,6 +33,6 @@ Take it from there.
 
 ## Instructions
 
-1. The branch has merge conflicts (see `**branch**` above). Check the base branch's instructions (such as `AGENTS.md`) only for whether to rebase or merge, update the branch from its base that way, and resolve each conflict keeping both sides' changes unless they contradict.
-2. Commit any remaining conflict-resolution changes and push to the PR head branch.
+1. The branch has merge conflicts (see `**branch**` above). Rebase the branch onto the base branch and resolve each conflict keeping both sides' changes unless they contradict. Never merge any other branch into the PR.
+2. Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease`.
 3. Rerun Shepherd now.

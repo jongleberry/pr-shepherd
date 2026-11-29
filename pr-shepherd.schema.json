@@ -140,6 +140,14 @@
           "default": "",
           "type": "string"
         },
+        "branch-update": {
+          "default": "rebase",
+          "type": "string",
+          "enum": [
+            "rebase",
+            "merge"
+          ]
+        },
         "review-output-max-chars": {
           "default": 50000,
           "type": "integer",

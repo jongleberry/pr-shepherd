@@ -6,6 +6,10 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-11-29: branch-update setting changes the printed update step (not run)
+
+The conflicts step, the merge-queue ejection update, the repeated-workflow recovery step and the released-blocker update no longer say to check `AGENTS.md` for whether to rebase or merge. They name the method from `iterate.branch-update` (default `rebase`), and say never to merge any other branch into the PR. The recorded ticks embedded in the cases and scenarios that replay those steps (26, 27, 35, 36, 49, 56, 57 and 59, and the outcome scenarios that read the same snapshots) changed with the snapshots, and the `SKILL.md` line on branch updates changed too. No eval was run for this change, so these rows are not comparable to earlier ones: the scored prompts differ, the graders do not. The graders that accept "rebase or merge" still pass a plan that follows the default rebase.
+
 ## 2026-11-26: scenario 79 against the old and new stack output (issue 834)
 
 One targeted run of `79-merge-whole-stack-bottom-anchor-relists` together with a temporary copy, `79b`, whose embedded output was fixture 216 with the new first step removed: the instructions `stack <bottom PR> --merge` printed before the fix. Sonnet 5.5 at low effort, opus judge, 3 runs per arm, `--ablation with-without`, $0.98 over 12 runs. The `79b` copy was deleted after the run, and the results directory is not kept in the repository.

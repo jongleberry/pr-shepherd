@@ -20,5 +20,5 @@
 
 ## Instructions
 
-1. Update this PR branch from its base using the repository's branch-update procedure. Do not rerun the job; a rerun retests the old merge ref.
+1. Rebase this PR branch onto the base branch. Never merge any other branch into the PR. Do not rerun the job; a rerun retests the old merge ref.
 2. Rerun Shepherd now.

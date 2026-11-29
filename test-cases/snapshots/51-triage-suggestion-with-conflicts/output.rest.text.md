@@ -30,9 +30,9 @@ const DEFAULT_TIMEOUT_MS = 5000;
 ## Instructions
 
 1. Fix each warranted item.
-2. The branch has merge conflicts (see `**branch**` above). Check the base branch's instructions (such as `AGENTS.md`) only for whether to rebase or merge, update the branch from its base that way, and resolve each conflict keeping both sides' changes unless they contradict.
+2. The branch has merge conflicts (see `**branch**` above). Rebase the branch onto the base branch and resolve each conflict keeping both sides' changes unless they contradict. Never merge any other branch into the PR.
 3. For every `[suggestion]` thread under `## Review threads`, run one `pr-shepherd suggest https://github.com/owner/repo/pull/42 --thread-id "<id>" --message "<one-sentence headline>" --format=json --transport rest`, repeating `--thread-id` and `--message` in displayed order. Playbook: "Suggestion patches".
 4. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 --transport rest '- <reason>'`.
-5. Commit any remaining conflict-resolution changes and push to the PR head branch before review mutations.
+5. Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease` before review mutations.
 6. `$CHANGE_MESSAGE`: one sentence on what changed. Run even if no code changed: `pr-shepherd apply review https://github.com/owner/repo/pull/42 --transport rest --reply-thread-ids rest-thread-51 --message "$CHANGE_MESSAGE" --adopt-existing-replies --require-sha HEAD`
 7. Rerun Shepherd now.

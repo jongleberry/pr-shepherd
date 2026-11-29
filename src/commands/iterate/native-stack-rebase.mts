@@ -2,6 +2,7 @@ import type { StackStatus } from "../../types.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
 import { getGithubTransport } from "../../github/transport.mts";
 import { boundedStackPush, boundedStackRebase } from "./stack-boundary.mts";
+import { configuredBranchUpdate, pushHeadClause, resolveConflictsStep } from "./branch-update.mts";
 
 /**
  * Where a native-stack rebase starts: an upper layer rebases from its parent stack branch
@@ -95,13 +96,6 @@ export function buildNativeStackLayerRebase(
 }
 
 /**
- * The branch-update route for a conflicting PR that is not a native stack layer. Rebase versus
- * merge is the repository's convention, so the step points at it instead of choosing.
- */
-const RESOLVE_CONFLICTS =
-  "Check the base branch's instructions (such as `AGENTS.md`) only for whether to rebase or merge, update the branch from its base that way, and resolve each conflict keeping both sides' changes unless they contradict.";
-
-/**
  * Point at the conflicts, and at the stack rebase when the PR is a native stack layer. A queued
  * conflicting entry cannot form a merge group, so GitHub removes it once the queue reaches it.
  * Pulling it out early (dequeue, then resolve) or waiting for that removal is the caller's
@@ -113,7 +107,7 @@ export function buildConflictInstruction(
   dequeueCommand?: string,
 ): string {
   const pointer = "The branch has merge conflicts (see `**branch**` above).";
-  const resolve = stackRebase ?? RESOLVE_CONFLICTS;
+  const resolve = stackRebase ?? resolveConflictsStep(configuredBranchUpdate());
   if (!dequeueCommand) return `${pointer} ${resolve}`;
   return `${pointer} ${buildQueuedConflictChoice(dequeueCommand, resolve, stackRebase !== undefined)}`;
 }
@@ -154,12 +148,15 @@ export function buildBranchPushInstruction(
   if (ejectionUpdate) {
     const push = stackRebase
       ? "commit any remaining changes on the PR head branch and push the rewritten stack with `gh stack push`"
-      : "commit any remaining changes and push to the PR head branch";
+      : `commit any remaining changes and ${pushHeadClause(configuredBranchUpdate())}`;
     return `If the base update or a fix changed the head, ${push}${mutationSuffix}. If neither did, do not push.`;
   }
   if (stackRebase)
     return `Commit any remaining changes on the PR head branch and push the rewritten stack with \`gh stack push\`${mutationSuffix}.`;
-  return hasConflicts
-    ? `Commit any remaining conflict-resolution changes and push to the PR head branch${mutationSuffix}.`
-    : "Push the updated PR head branch before iterating immediately.";
+  const method = configuredBranchUpdate();
+  if (hasConflicts)
+    return `Commit any remaining conflict-resolution changes and ${pushHeadClause(method)}${mutationSuffix}.`;
+  return method === "rebase"
+    ? "Push the updated PR head branch with `--force-with-lease` before iterating immediately."
+    : "Push the updated PR head branch with a normal push before iterating immediately.";
 }

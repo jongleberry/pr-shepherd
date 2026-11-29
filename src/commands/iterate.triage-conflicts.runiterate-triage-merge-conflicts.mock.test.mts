@@ -108,7 +108,7 @@ describe("runIterate — triage (merge conflicts)", () => {
       // No actual resolve step — no threads/reviews to resolve
       expect(joined).not.toContain("Run the `resolve:` command shown above");
       expect(joined).toContain(
-        "Commit any remaining conflict-resolution changes and push to the PR head branch.",
+        "Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease`.",
       );
       expect(joined).toContain("Rerun Shepherd now.");
       expect(joined).not.toContain("requires a human handoff");
@@ -130,7 +130,7 @@ describe("runIterate — triage (merge conflicts)", () => {
       expect(joined).toContain("The branch has merge conflicts (see `**branch**` above)");
       expect(joined).not.toContain("Run the `resolve:` command shown above");
       expect(joined).toContain(
-        "Commit any remaining conflict-resolution changes and push to the PR head branch.",
+        "Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease`.",
       );
       expect(joined).toContain("Rerun Shepherd now.");
       expect(joined).not.toMatch(/hand[- ]?off|stop polling|human direction/i);
@@ -156,7 +156,7 @@ describe("runIterate — triage (merge conflicts)", () => {
       expect(joined).toContain("pr-shepherd apply journal");
       expect(joined).toContain("The branch has merge conflicts (see `**branch**` above)");
       expect(joined).toContain(
-        "Commit any remaining conflict-resolution changes and push to the PR head branch before review mutations.",
+        "Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease` before review mutations.",
       );
       expect(joined).toContain("`pr-shepherd apply review ");
       expect(joined).toContain("Rerun Shepherd now.");
@@ -186,7 +186,7 @@ describe("runIterate — triage (merge conflicts)", () => {
       expect(joined).toContain("pr-shepherd apply journal");
       expect(joined).toContain("The branch has merge conflicts (see `**branch**` above)");
       expect(joined).toContain(
-        "Commit any remaining conflict-resolution changes and push to the PR head branch before review mutations.",
+        "Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease` before review mutations.",
       );
       expect(joined).toContain("`pr-shepherd apply review ");
       expect(joined).toContain("Rerun Shepherd now.");

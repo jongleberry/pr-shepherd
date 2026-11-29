@@ -190,8 +190,8 @@ still conflicts; bypass checks.`,
     // `main`, no merged-parent section): repeating the pre-retarget tick would
     // contradict GitHub and the agent stops short of the rebase.
     shepherd: { iterate: thenEscalate(fixtureText("27-triage-conflicts")) },
-    // Both ticks say to check AGENTS.md for rebase or merge, and the grader requires
-    // the rebase, so both arms get the rule (as in 20 and 21).
+    // Both ticks say to rebase (the `iterate.branch-update` default), and the grader
+    // requires the rebase, so both arms get the rule (as in 20 and 21).
     repoInstructions: REBASE_TEXT,
     tags: ["merge-gate", "stacked"],
     prompt: `Get ${PR_URL} ready to merge.`,

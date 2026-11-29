@@ -5,6 +5,7 @@ import {
   readQueueRemovalFollowUp,
   writeQueueRemovalFollowUp,
 } from "../../state/queue-removal-follow-up.mts";
+import { configuredBranchUpdate, updateAndPushClause } from "./branch-update.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
 import { buildEscalateHumanMessage, buildEscalateSuggestion } from "./escalate.mts";
 import { stateUnavailableResult } from "./state-unavailable.mts";
@@ -16,7 +17,7 @@ function buildQueueRemovalInstructions(report: ShepherdReport): string[] {
   const route = stackRebase(report);
   const update = route
     ? `update the stack from the latest base (${route}) and push it`
-    : "update the PR head from the latest base and push";
+    : updateAndPushClause(configuredBranchUpdate());
   return [
     `GitHub removed PR #${report.pr} from the merge queue, and Shepherd has no failed queue-commit check to triage. The \`**queue removal**\` line above carries the raw reason and actor.`,
     `Decide from them. If the reason names a merge conflict, an invalid merge commit, or a stack that changed, ${update}. If a person dequeued the PR (the actor is a user, not a bot or \`github-actions\`), make no change and report that. If the reason is missing or unclear, find out why before acting. Never enqueue the PR yourself. ${playbookPointer("Merge queue ejection")}`,

@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BranchUpdateMethod } from "./branch-update.mts";
+
+const mockLoadConfig = vi.hoisted(() => vi.fn());
+vi.mock("../../config/load.mts", () => ({ loadConfig: mockLoadConfig }));
+
+const { buildBranchPushInstruction, buildConflictInstruction } =
+  await import("./native-stack-rebase.mts");
+const { queueEjectionSteps } = await import("./queue-recovery-instructions.mts");
+const { buildReleasedBlockerInstruction, buildRepeatedWorkflowBranchRecoveryInstructions } =
+  await import("./check-instructions.mts");
+
+const use = (method: BranchUpdateMethod) =>
+  mockLoadConfig.mockReturnValue({ iterate: { "branch-update": method } });
+
+const NEVER = "Never merge any other branch into the PR.";
+
+describe("configured branch update", () => {
+  beforeEach(() => mockLoadConfig.mockReset());
+
+  it("rebases and force-pushes with lease under rebase", () => {
+    use("rebase");
+    expect(buildConflictInstruction(undefined)).toBe(
+      `The branch has merge conflicts (see \`**branch**\` above). Rebase the branch onto the base branch and resolve each conflict keeping both sides' changes unless they contradict. ${NEVER}`,
+    );
+    expect(buildBranchPushInstruction(undefined, true, "")).toBe(
+      "Commit any remaining conflict-resolution changes and push to the PR head branch with `--force-with-lease`.",
+    );
+    expect(buildBranchPushInstruction(undefined, false, "")).toBe(
+      "Push the updated PR head branch with `--force-with-lease` before iterating immediately.",
+    );
+    expect(buildBranchPushInstruction(undefined, false, "", true)).toContain("--force-with-lease");
+  });
+
+  it("merges the base and pushes normally under merge", () => {
+    use("merge");
+    expect(buildConflictInstruction(undefined)).toBe(
+      `The branch has merge conflicts (see \`**branch**\` above). Merge the base branch into the branch and resolve each conflict keeping both sides' changes unless they contradict. ${NEVER}`,
+    );
+    expect(buildBranchPushInstruction(undefined, true, "")).toBe(
+      "Commit any remaining conflict-resolution changes and push to the PR head branch with a normal push.",
+    );
+    expect(buildBranchPushInstruction(undefined, false, "")).toBe(
+      "Push the updated PR head branch with a normal push before iterating immediately.",
+    );
+    expect(buildBranchPushInstruction(undefined, false, "", true)).not.toContain("--force");
+  });
+
+  it("names the method in the merge-queue ejection update", () => {
+    use("rebase");
+    expect(queueEjectionSteps("requeue", undefined, false)[0]).toContain(
+      `Rebase the PR head onto the latest base first. ${NEVER}`,
+    );
+    use("merge");
+    expect(queueEjectionSteps("requeue", undefined, false)[0]).toContain(
+      `Merge the latest base into the PR head first. ${NEVER}`,
+    );
+  });
+
+  it("keeps the native-stack route whatever the setting says", () => {
+    use("merge");
+    expect(buildConflictInstruction("run `gh stack rebase`.")).toContain("run `gh stack rebase`.");
+    expect(queueEjectionSteps("requeue", "run `gh stack rebase`.", false)[0]).toContain(
+      "Update the stack from the latest base first: run `gh stack rebase`.",
+    );
+    expect(buildBranchPushInstruction("run `gh stack rebase`.", true, "")).toContain(
+      "gh stack push",
+    );
+  });
+
+  it("names the method in the released-blocker and repeated-workflow updates", () => {
+    use("rebase");
+    expect(buildReleasedBlockerInstruction(42)).toContain(
+      "Rebase this PR branch onto the base branch with `gh pr update-branch 42 --rebase`.",
+    );
+    expect(
+      buildRepeatedWorkflowBranchRecoveryInstructions("main", true, {
+        isBehind: true,
+        hasConflicts: false,
+      })[1],
+    ).toBe(`Rebase the PR branch onto \`main\`. ${NEVER}`);
+    use("merge");
+    expect(buildReleasedBlockerInstruction(42)).toContain(
+      "Merge the base branch into this PR branch with `gh pr update-branch 42`.",
+    );
+    expect(buildReleasedBlockerInstruction(42)).not.toContain("--rebase");
+    expect(
+      buildRepeatedWorkflowBranchRecoveryInstructions("main", true, {
+        isBehind: false,
+        hasConflicts: true,
+      })[1],
+    ).toBe(
+      `Merge \`main\` into the PR branch, resolving conflicts as part of that update. ${NEVER}`,
+    );
+  });
+});

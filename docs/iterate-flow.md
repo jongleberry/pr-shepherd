@@ -114,11 +114,11 @@ The countdown's outcomes are emitted later, at [step 6](#6-ready-delay-completio
 **Failing checks.** All failing checks route here — including timeout, cancelled, startup-failure, flaky, and `merge_group` checks from the active/latest queue commit — except a check recorded as blocked on an external pull request or issue that is still open.
 
 - That blocked check does not count toward this step, gets no `rerun:` command, and does not increment fix-attempt or triage-thrash. If it was the only cause, the tick is `wait` and the log names the blocker (`owner/name#N`).
-- Once the blocker is merged or closed, the check stays here and `## Instructions` says to update the PR branch from its base (for example `gh pr update-branch <pr> --rebase`) and not to rerun the job.
+- Once the blocker is merged or closed, the check stays here and `## Instructions` says to update the PR branch from its base with the configured [`iterate.branch-update`](configuration.md#iteratebranch-update--default-rebase) method (for example `gh pr update-branch <pr> --rebase`) and not to rerun the job.
 - Queue checks are classified separately from PR-head checks, so supersession never crosses commit boundaries.
 - The `triage` payload carries `conclusion` for each failing check. `workflowName`, `jobName`, `failedStep`, `logExcerpt`, and `relatedJobs` are populated only when triage runs (not for cancelled or startup-failure checks).
 
-**Conflicts.** CONFLICTS is included so conflicts and review comments are handled in one tick. Iterate surfaces raw `**branch**` state and does not prescribe how to rebase a standalone PR. A native stack layer (`mergeRequirements.stack`) is the exception, since updating one layer from its base strands every layer above it:
+**Conflicts.** CONFLICTS is included so conflicts and review comments are handled in one tick. Iterate surfaces raw `**branch**` state, and a standalone PR is updated by the configured [`iterate.branch-update`](configuration.md#iteratebranch-update--default-rebase) method (rebase by default). A native stack layer (`mergeRequirements.stack`) is the exception, since updating one layer from its base strands every layer above it:
 
 | Situation                                                                                 | GraphQL mode                                                                                                                  | REST mode                           |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |

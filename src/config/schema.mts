@@ -136,6 +136,7 @@ export const configSchema = z.strictObject({
       "minimize-superseded-approvals": z.boolean().default(true),
       "minimize-comments": z.enum(["all", "bots", "none"]).default("bots"),
       "behind-base-hint": z.string().default(""),
+      "branch-update": z.enum(["rebase", "merge"]).default("rebase"),
       "review-output-max-chars": z.number().int().nonnegative().default(50000),
       "resolve-other-human-threads": z.enum(["none", "outdated", "always"]).default("none"),
       instructions: z.enum(["inline", "playbook"]).default("inline"),

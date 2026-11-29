@@ -12,6 +12,6 @@
 1. Fix each warranted item.
 2. Triage `## Failing checks`. Playbook: "CI failure triage".
 3. The workflow rerun still fails while the branch is behind PR base branch `main`. Inspect the current base branch for an existing fix before choosing a remediation.
-4. Rebase or otherwise update the PR branch from `main` according to repository conventions.
-5. Push the updated PR head branch before iterating immediately.
+4. Rebase the PR branch onto `main`. Never merge any other branch into the PR.
+5. Push the updated PR head branch with `--force-with-lease` before iterating immediately.
 6. Rerun Shepherd now.
