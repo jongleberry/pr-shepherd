@@ -20,5 +20,5 @@
 
 ## Instructions
 
-1. Merge the base branch into this PR branch. Never merge any other branch into the PR. Do not rerun the job; a rerun retests the old merge ref.
+1. Merge the base branch into this PR branch and push to the PR head branch with a normal push. Never merge any other branch into the PR. Do not rerun the job; a rerun retests the old merge ref.
 2. Rerun Shepherd now.

@@ -1,6 +1,11 @@
 import type { AgentCheck, ResolveCommand, Review } from "../../types.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
-import { configuredBranchUpdate, NEVER_MERGE_OTHER, updateFromBase } from "./branch-update.mts";
+import {
+  configuredBranchUpdate,
+  NEVER_MERGE_OTHER,
+  pushHeadClause,
+  updateFromBase,
+} from "./branch-update.mts";
 
 // The `[TRIAGE]` heading and the skill already say the action is non-terminal.
 export const TRIAGE_CONTINUATION = "Rerun Shepherd now.";
@@ -122,7 +127,7 @@ export function buildReleasedBlockerInstruction(prNumber: number): string {
   const method = configuredBranchUpdate();
   const update =
     getGithubTransport() === "rest"
-      ? `${updateFromBase(method, "this PR branch")}`
+      ? `${updateFromBase(method, "this PR branch")} and ${pushHeadClause(method)}`
       : `${updateFromBase(method, "this PR branch")} with \`gh pr update-branch ${prNumber}${method === "rebase" ? " --rebase" : ""}\``;
   return `${update}. ${NEVER_MERGE_OTHER} Do not rerun the job; a rerun retests the old merge ref.`;
 }

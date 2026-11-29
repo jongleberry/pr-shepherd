@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BranchUpdateMethod } from "./branch-update.mts";
+import { runWithGithubTransport } from "../../github/transport.mts";
 
 const mockLoadConfig = vi.hoisted(() => vi.fn());
 vi.mock("../../config/load.mts", () => ({ loadConfig: mockLoadConfig }));
@@ -29,7 +30,9 @@ describe("configured branch update", () => {
     expect(buildBranchPushInstruction(undefined, false, "")).toBe(
       "Push the updated PR head branch with `--force-with-lease` before iterating immediately.",
     );
-    expect(buildBranchPushInstruction(undefined, false, "", true)).toContain("--force-with-lease");
+    expect(buildBranchPushInstruction(undefined, false, "", true)).toContain(
+      "(`--force-with-lease` if you rebased it, a normal push if only a fix changed it)",
+    );
   });
 
   it("merges the base and pushes normally under merge", () => {
@@ -91,6 +94,23 @@ describe("configured branch update", () => {
       })[1],
     ).toBe(
       `Merge \`main\` into the PR branch, resolving conflicts as part of that update. ${NEVER}`,
+    );
+  });
+
+  it("pushes after the REST released-blocker update", async () => {
+    use("rebase");
+    expect(
+      await runWithGithubTransport("rest", async () => buildReleasedBlockerInstruction(42)),
+    ).toContain(
+      "Rebase this PR branch onto the base branch and push to the PR head branch with `--force-with-lease`. " +
+        NEVER,
+    );
+    use("merge");
+    expect(
+      await runWithGithubTransport("rest", async () => buildReleasedBlockerInstruction(42)),
+    ).toContain(
+      "Merge the base branch into this PR branch and push to the PR head branch with a normal push. " +
+        NEVER,
     );
   });
 });

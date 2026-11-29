@@ -46,3 +46,10 @@ export function pushHeadClause(method: BranchUpdateMethod): string {
     ? "push to the PR head branch with `--force-with-lease`"
     : "push to the PR head branch with a normal push";
 }
+
+/** The push after a merge-queue ejection: a rebased head needs a lease, a head only a fix changed does not. */
+export function ejectionPushHeadClause(method: BranchUpdateMethod): string {
+  return method === "rebase"
+    ? "push to the PR head branch (`--force-with-lease` if you rebased it, a normal push if only a fix changed it)"
+    : pushHeadClause(method);
+}

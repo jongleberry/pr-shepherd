@@ -2,7 +2,12 @@ import type { StackStatus } from "../../types.mts";
 import { playbookPointer } from "../playbook-pointer.mts";
 import { getGithubTransport } from "../../github/transport.mts";
 import { boundedStackPush, boundedStackRebase } from "./stack-boundary.mts";
-import { configuredBranchUpdate, pushHeadClause, resolveConflictsStep } from "./branch-update.mts";
+import {
+  configuredBranchUpdate,
+  ejectionPushHeadClause,
+  pushHeadClause,
+  resolveConflictsStep,
+} from "./branch-update.mts";
 
 /**
  * Where a native-stack rebase starts: an upper layer rebases from its parent stack branch
@@ -148,7 +153,7 @@ export function buildBranchPushInstruction(
   if (ejectionUpdate) {
     const push = stackRebase
       ? "commit any remaining changes on the PR head branch and push the rewritten stack with `gh stack push`"
-      : `commit any remaining changes and ${pushHeadClause(configuredBranchUpdate())}`;
+      : `commit any remaining changes and ${ejectionPushHeadClause(configuredBranchUpdate())}`;
     return `If the base update or a fix changed the head, ${push}${mutationSuffix}. If neither did, do not push.`;
   }
   if (stackRebase)

@@ -145,7 +145,7 @@ describe("native stack rebase instructions", () => {
       "If the base update or a fix changed the head, commit any remaining changes on the PR head branch and push the rewritten stack with `gh stack push`. If neither did, do not push.",
     );
     expect(buildBranchPushInstruction(undefined, false, " before review mutations", true)).toBe(
-      "If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch with `--force-with-lease` before review mutations. If neither did, do not push.",
+      "If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch (`--force-with-lease` if you rebased it, a normal push if only a fix changed it) before review mutations. If neither did, do not push.",
     );
   });
 

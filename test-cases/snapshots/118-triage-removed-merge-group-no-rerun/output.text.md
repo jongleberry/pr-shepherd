@@ -23,5 +23,5 @@ Merge queue: No [Required]
 2. Triage `## Failing checks`. Playbook: "CI failure triage".
 3. Some checks under `## Failing checks` have no rerun Shepherd can offer. Playbook: "Check follow-up".
 4. Triage the merge-queue ejection before any requeue. Check `Same workflow elsewhere` under `## Failing checks` for recent runs of this workflow on the default branch and other merge-queue entries. Rebase the PR head onto the latest base first. Never merge any other branch into the PR. Run `requeue:` only if the failure does not reproduce on the updated head, neither the update nor a code change altered the head, and no other blocker remains. If gh reports auto-merge is disabled, run `requeue API fallback:` instead. Playbook: "Merge queue ejection".
-5. If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch with `--force-with-lease`. If neither did, do not push.
+5. If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch (`--force-with-lease` if you rebased it, a normal push if only a fix changed it). If neither did, do not push.
 6. Rerun Shepherd now.
