@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BranchUpdateMethod } from "./branch-update.mts";
+import { withStackBoundary } from "./stack-boundary.mts";
 import { runWithGithubTransport } from "../../github/transport.mts";
 
 const mockLoadConfig = vi.hoisted(() => vi.fn());
@@ -118,6 +119,38 @@ describe("configured branch update", () => {
     use("merge");
     expect(buildReleasedBlockerInstruction(42, "Run `gh stack rebase`.")).toBe(
       `Run \`gh stack rebase\`. Then push the rewritten stack with \`gh stack push\`. ${NEVER} Do not rerun the job; a rerun retests the old merge ref.`,
+    );
+  });
+
+  it("keeps the ownership boundary in the released-blocker push on a native-stack layer", async () => {
+    use("merge");
+    const owned = (pr: number, position: number) => ({
+      pr,
+      position,
+      owned: true,
+      branch: `b${pr}`,
+    });
+    const unowned = (pr: number, position: number) => ({
+      pr,
+      position,
+      owned: false,
+      branch: `b${pr}`,
+    });
+    const route = "Run `gh stack rebase --downstack`.";
+    const text = (layers: ReturnType<typeof owned>[]) =>
+      withStackBoundary(1, layers, async () => buildReleasedBlockerInstruction(1, route));
+
+    const above = await text([owned(1, 1), unowned(2, 2)]);
+    expect(above).toContain("Then push only the owned branches (`b1`)");
+    expect(above).toContain("do not run `gh stack push`");
+    expect(above).not.toContain("Then push the rewritten stack");
+
+    const below = await text([unowned(0, 0), owned(1, 1)]);
+    expect(below).toContain("Then do not push the stack");
+    expect(below).not.toContain("push only the owned branches");
+
+    expect(await text([owned(1, 1), owned(2, 2)])).toContain(
+      "Then push the rewritten stack with `gh stack push`.",
     );
   });
 });

@@ -100,9 +100,15 @@ export function buildNativeStackLayerRebase(
   return start && buildNativeStackRebaseInstruction(repo, stack.number, start);
 }
 
-/** The stack rebase followed by the push of the rewritten stack, for steps that update a layer. */
+/**
+ * The stack rebase followed by its push. An ownership boundary replaces the whole-stack push with
+ * the owned branches, or with no push at all when this PR has nothing it can restack alone.
+ */
 export function stackRebaseAndPush(stackRebase: string): string {
-  return `${stackRebase} Then push the rewritten stack${getGithubTransport() === "rest" ? " using the repository's stack-update procedure" : " with `gh stack push`"}.`;
+  const push =
+    boundedStackPush() ??
+    `push the rewritten stack${getGithubTransport() === "rest" ? " using the repository's stack-update procedure" : " with `gh stack push`"}`;
+  return `${stackRebase} Then ${push}.`;
 }
 
 /**

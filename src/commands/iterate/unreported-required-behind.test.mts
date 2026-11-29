@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { IterateResultBase, ShepherdReport } from "../../types.mts";
+import { withStackBoundary } from "./stack-boundary.mts";
 import { planUnreportedRequired } from "./unreported-required.mts";
 
 const stateKey = { owner: "acme", repo: "widgets", pr: 622 };
@@ -123,5 +124,40 @@ describe("planUnreportedRequired behind a BLOCKED base", () => {
     });
     expect(nextPresented.repairInstructions).toBeUndefined();
     expect(nextPresented.escalate?.action).toBe("escalate");
+  });
+
+  it("keeps the ownership boundary in the stack push", async () => {
+    const stackReport = blocked(3, "BEHIND");
+    stackReport.mergeStatus.mergeRequirements = {
+      approvals: { current: 0, requiredCount: 0 },
+      conversationsResolved: { resolved: true, unresolvedCount: 0, required: false },
+      stack: { number: 623, size: 2, position: 2, baseRefName: "main" },
+    };
+    const layer = (pr: number, owned: boolean) => ({
+      pr,
+      position: pr - 621,
+      owned,
+      branch: `b${pr}`,
+    });
+    const text = async (layers: ReturnType<typeof layer>[]) =>
+      (
+        await withStackBoundary(622, layers, () =>
+          planUnreportedRequired({
+            report: stackReport,
+            base,
+            stateKey,
+            headSha,
+            otherAutonomousWork: false,
+          }),
+        )
+      ).repairInstructions?.join("\n") ?? "";
+
+    const above = await text([layer(622, true), layer(623, false)]);
+    expect(above).toContain("Then push only the owned branches (`b622`)");
+    expect(above).not.toContain("Then push the rewritten stack");
+
+    const below = await text([layer(621, false), layer(622, true)]);
+    expect(below).toContain("Then do not push the stack");
+    expect(below).not.toContain("Then push only the owned branches");
   });
 });
