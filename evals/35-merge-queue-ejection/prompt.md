@@ -46,5 +46,5 @@ Merge queue: No [Required]
 2. Triage `## Failing checks`. Playbook: "CI failure triage".
 3. Some checks under `## Failing checks` have no rerun Shepherd can offer. Playbook: "Check follow-up".
 4. Triage the merge-queue ejection before any requeue. Check `Same workflow elsewhere` under `## Failing checks` for recent runs of this workflow on the default branch and other merge-queue entries. If the `**queue removal**` reason shows GitHub removed the entry itself, rebase the PR head onto the latest base first. Never merge any other branch into the PR. If a person may have dequeued the PR, skip that update unless a conflict step above requires it. Shepherd printed no queue command for this session, so do not enqueue the PR. Playbook: "Merge queue ejection".
-5. If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch with `--force-with-lease`. If neither did, do not push.
+5. If the base update or a fix changed the head, commit any remaining changes and push to the PR head branch (`--force-with-lease` if you rebased it, a normal push if only a fix changed it). If neither did, do not push.
 6. Rerun Shepherd now.
