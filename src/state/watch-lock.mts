@@ -36,7 +36,12 @@ const pathFor = (repo: WatchRepo, pr: number, file = LOCK_FILE): string =>
 function parseHolder(raw: string): WatchHolder | undefined {
   try {
     const parsed = JSON.parse(raw) as Partial<WatchHolder>;
-    const valid = Number.isInteger(parsed.pid) && parsed.pid! > 0 && Array.isArray(parsed.flags);
+    const valid =
+      Number.isInteger(parsed.pid) &&
+      parsed.pid! > 0 &&
+      Array.isArray(parsed.flags) &&
+      parsed.flags.every((flag) => typeof flag === "string") &&
+      (parsed.startedAt === undefined || typeof parsed.startedAt === "string");
     return valid ? (parsed as WatchHolder) : undefined;
   } catch {
     return undefined;
@@ -146,7 +151,6 @@ function takeOverIfStale(repo: WatchRepo, pr: number, mine: WatchHolder): boolea
 export type WatcherInspection =
   | { state: "none" }
   | { state: "live"; holder: WatchHolder }
-  /** A lock file exists but cannot be read or is not a valid holder record. */
   | { state: "unreadable" };
 
 /**
@@ -155,12 +159,11 @@ export type WatcherInspection =
  * exists but cannot be read or parsed is `unreadable`, never silently `none`.
  */
 export function inspectWatcher(repo: WatchRepo, pr: number): WatcherInspection {
-  // The read-only scope keeps state resolution from creating the shared Linux state directory.
+  // The read-only scope keeps state resolution from creating the shared state directory.
   return runReadOnly((): WatcherInspection => {
-    const path = pathFor(repo, pr);
     let raw: string;
     try {
-      raw = readFileSync(path, "utf8");
+      raw = readFileSync(pathFor(repo, pr), "utf8");
     } catch (error) {
       // Only an absent path proves no lock; EACCES and the like may hide one.
       const code = (error as NodeJS.ErrnoException).code;

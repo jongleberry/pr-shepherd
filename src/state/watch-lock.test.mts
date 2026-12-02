@@ -300,6 +300,10 @@ describe("inspectWatcher", () => {
     expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
     writeFileSync(lockFile(7), JSON.stringify({ pr: 7, pid: "x", flags: [] }));
     expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
+    writeFileSync(lockFile(7), JSON.stringify({ pr: 7, pid: OTHER, startedAt: 123, flags: [] }));
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
+    writeFileSync(lockFile(7), JSON.stringify({ pr: 7, pid: OTHER, flags: [1] }));
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
   });
 
   it("reports unreadable, not none, when the lock path exists but cannot be read as a file", () => {
