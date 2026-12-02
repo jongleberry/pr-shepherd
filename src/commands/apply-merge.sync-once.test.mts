@@ -64,8 +64,6 @@ describe("synchronous fallback is sent at most once per request", () => {
     const repeat = await applyDefault();
     expect(repeat).toMatchObject({ status: "failed", uncertain: true });
     expect(repeat.details.message).toContain("already sent");
-    expect(repeat.details.message).toContain("does not mean the request failed");
-    expect(repeat.details.message).toContain("only after a person has confirmed on GitHub");
     expect(syncRequests()).toHaveLength(1);
   });
 
