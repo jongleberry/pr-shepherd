@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { apply, harness, input, key } from "../../test-helpers/github/merge-boundary-support.mts";
 import { mergeHead, mergeUuid } from "../../test-helpers/github/merge-wire.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
@@ -61,9 +61,14 @@ describe("a refused status read observed before a readable one", () => {
       reached.resolve();
       return release.promise;
     };
+    onTestFinished(() => release.resolve());
     harness.fixture.pollStatus = 403;
     const refused = applyDefault();
-    await reached.promise;
+    const deadline = setTimeout(
+      () => reached.reject(new Error("refused resumer never read the repository settings in 2s")),
+      2000,
+    );
+    await reached.promise.finally(() => clearTimeout(deadline));
     harness.fixture.repoHold = undefined;
     // Another run reads the same pending status, now readable, and records it.
     harness.fixture.pollStatus = 200;
