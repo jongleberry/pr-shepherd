@@ -1,5 +1,6 @@
 import { linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { runReadOnly } from "../execution-context.mts";
 import { resolvePrStatePath } from "./base.mts";
 import { readProcessStart } from "./process-start.mts";
 
@@ -132,6 +133,18 @@ export function verifyWatchLock(repo: WatchRepo, pr: number, flags: string[]): A
 function takeOverIfStale(repo: WatchRepo, pr: number, mine: WatchHolder): boolean {
   const current = readHolder(pathFor(repo, pr));
   return (current === undefined || isStale(current)) && takeOver(repo, pr, mine);
+}
+
+/**
+ * The live process watching `pr`, or undefined when none does. Read-only: it creates no
+ * directory or file, takes no lock, and leaves a stale lock for the next watcher to take over.
+ */
+export function readLiveWatcher(repo: WatchRepo, pr: number): WatchHolder | undefined {
+  // The read-only scope keeps state resolution from creating the shared Linux state directory.
+  return runReadOnly(() => {
+    const holder = readHolder(pathFor(repo, pr));
+    return holder && !isStale(holder) ? holder : undefined;
+  });
 }
 
 /** Removes this process's lock for `pr`; another process's lock is never touched. */

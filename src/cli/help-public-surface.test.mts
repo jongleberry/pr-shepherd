@@ -11,6 +11,8 @@ describe("public CLI help surface", () => {
     expect(USAGE.top).toContain("pr-shepherd suggest");
     expect(USAGE.top).toContain("pr-shepherd admin clean");
     expect(USAGE.top).toContain("pr-shepherd admin log-file");
+    expect(USAGE.top).toContain("pr-shepherd admin watch-status <PR>");
+    expect(USAGE.admin).toContain("pr-shepherd admin watch-status <PR>");
     for (const legacy of ["pr-shepherd poll", "pr-shepherd resolve", "pr-shepherd journal [PR]"]) {
       expect(USAGE.top).not.toContain(legacy);
     }
@@ -72,6 +74,7 @@ describe("public CLI help surface", () => {
     expect(helpKeyForArgs(["journal", "extract", "--help"])).toBe("journal extract");
     expect(helpKeyForArgs(["admin", "clean", "--help"])).toBe("admin clean");
     expect(helpKeyForArgs(["admin", "log-file", "--help"])).toBe("admin log-file");
+    expect(helpKeyForArgs(["admin", "watch-status", "--help"])).toBe("admin watch-status");
     expect(helpKeyForArgs(["not-a-command", "--help"])).toBe("top");
   });
 });

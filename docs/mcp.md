@@ -100,7 +100,7 @@ The server registers seven tools. Hosts may prefix names with the server name (`
 | `get_journal`     | none                                                                                                        | Read-only fetch of the PR body through the selected transport; never writes it.                                                                                                                                      |
 | `suggest`         | `pr-shepherd suggest`                                                                                       | None. Never edits the worktree or git history.                                                                                                                                                                       |
 
-`admin clean` and `admin log-file` have no MCP tool.
+`admin clean`, `admin log-file`, and `admin watch-status` have no MCP tool.
 
 ### Selectors
 

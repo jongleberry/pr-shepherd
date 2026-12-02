@@ -28,6 +28,7 @@ import {
   validateRequireSha,
   rejectPrrcMinimizeIds,
 } from "./cli/resolve-validators.mts";
+import { handleWatchStatus } from "./cli/watch-status-handler.mts";
 import { handleCheckBlocker } from "./cli/check-blocker-handler.mts";
 import { handleQueueRemoval } from "./cli/queue-removal-handler.mts";
 import { setupLog } from "./log/setup.mts";
@@ -53,6 +54,7 @@ export async function main(argv: string[]): Promise<void> {
     extracted.args[0] === "-v" ||
     extracted.args[0] === "playbook" ||
     (extracted.args[0] === "admin" && extracted.args[1] === "log-file") ||
+    (extracted.args[0] === "admin" && extracted.args[1] === "watch-status") ||
     (extracted.args[0] === "journal" && extracted.args[1] === "extract")
   ) {
     return dispatch(dispatched);
@@ -122,6 +124,12 @@ async function dispatch(argv: string[]): Promise<void> {
     } else {
       process.stdout.write(`${USAGE[helpKeyForArgs(args)]}\n`);
     }
+    return;
+  }
+
+  // A read of one lock file: no GitHub, state writes, or log setup.
+  if (subcommand === "admin" && args[1] === "watch-status") {
+    await handleWatchStatus(args.slice(2));
     return;
   }
 

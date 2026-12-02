@@ -18,6 +18,7 @@ Usage:
   pr-shepherd suggest [PR] --thread-id ID --message MSG [groups...]
   pr-shepherd admin clean <pr|stack|branch|current|repo|all> [value] [flags]
   pr-shepherd admin log-file [--format text|json]
+  pr-shepherd admin watch-status <PR> [--format text|json]
 
 Commands:
   [PR ...]             Poll one PR or an explicit same-repository set.
@@ -34,6 +35,7 @@ Commands:
   playbook             Print a playbook named by an instruction pointer.
   admin clean          Remove pr-shepherd state files.
   admin log-file       Print the per-worktree debug log path.
+  admin watch-status   Report, read-only, whether a live pr-shepherd watches a PR (exit 17 if so).
 
 PR argument:
   PR may be a number, owner/repo#number, or a GitHub pull request URL.
@@ -77,7 +79,7 @@ Exit codes: 0 done, 10-19 PR state, 64-78 shepherd failed (sysexits.h).
   14  CANCEL (closed without merging)
   15  MERGE
   16  SHEPHERD (stack only: run the listed one-PR sessions, then rerun the stack command)
-  17  WATCHED (polling commands only: another live pr-shepherd already watches every requested PR)
+  17  WATCHED (polling commands: another live pr-shepherd already watches every requested PR; admin watch-status: a live pr-shepherd watches the PR, 0 when none does)
 See docs/exit-codes.md for the full sysexits.h error-code table.
 
 Duration examples: 30s, 4.5m, 1h. A bare number uses each flag's default unit (see above); decimals are allowed with an explicit unit (4.5m).

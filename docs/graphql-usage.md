@@ -113,7 +113,7 @@ READY-receipt fingerprints leave the handoff fields out, so a bot editing a hidd
 
 - For 1 to 20 GraphQL reply thread IDs, one `ApplyReviewPreflight` read replaces the first `ReplyThreadTranscripts`, `GetPrHeadSha`, and `ReplyRecoveryEvidence` reads (3 read points down to 1); standalone reads still run for anything it cannot verify.
 - [`runResolveMutate`](../src/commands/resolve-mutate.mts) reads only requested reply thread IDs (`nodes(ids:)`) to store seen-marker transcripts; GitHub still authorizes the mutation. Incomplete or mismatched threads get no marker, but their mutations still run.
-- `admin clean`, `admin log-file`, and `journal extract` do not call GitHub.
+- `admin clean`, `admin log-file`, `admin watch-status`, and `journal extract` do not call GitHub.
 
 ## Recommendations
 

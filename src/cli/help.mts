@@ -18,6 +18,7 @@ export function helpKeyForArgs(args: string[]): keyof typeof USAGE {
   if (args[0] === "journal" && args[1] === "extract") return "journal extract";
   if (args[0] === "admin" && args[1] === "clean") return "admin clean";
   if (args[0] === "admin" && args[1] === "log-file") return "admin log-file";
+  if (args[0] === "admin" && args[1] === "watch-status") return "admin watch-status";
   if (args[0] != null && (args[0] as string) in USAGE) {
     return args[0] as keyof typeof USAGE;
   }
