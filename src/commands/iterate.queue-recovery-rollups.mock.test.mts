@@ -8,7 +8,12 @@ import {
   mockWriteCheckFollowUp,
   registerIterateHooks,
 } from "../../test-helpers/commands/iterate-test-support.mts";
+import { toAgentChecks } from "../reporters/agent.mts";
 import { runIterate } from "./iterate/index.mts";
+import {
+  buildRemovedQueueRecovery,
+  buildStackQueueRemovalAcknowledgment,
+} from "./iterate/merge.mts";
 
 registerIterateHooks();
 
@@ -142,25 +147,39 @@ describe("merge-group ejection with evidence-free rollup and cancelled checks", 
     expect(result.escalate.triggers).toContain("check-follow-up-unavailable");
   });
 
-  it("offers no stack acknowledgment while an approval-required check is on the removed commit", async () => {
-    const report = ejectedReport([
-      mergeGroupCheck({ name: "explain-analyze", logExcerpt: "EXPLAIN plan gate flaked" }),
-      mergeGroupCheck({ name: "deploy-gate", runId: "126", conclusion: "ACTION_REQUIRED" }),
-    ]);
-    report.mergeStatus = {
-      ...report.mergeStatus,
-      mergeRequirements: {
-        ...report.mergeStatus.mergeRequirements,
-        stack: { number: 7, size: 2, position: 2, baseRefName: "main" },
-      },
-    } as typeof report.mergeStatus;
-    mockRunCheck.mockResolvedValue(report);
+  it("offers no requeue or stack acknowledgment while an approval-required check is on the removed commit", () => {
+    const evidenced = mergeGroupCheck({
+      name: "explain-analyze",
+      logExcerpt: "EXPLAIN plan gate flaked",
+    });
+    const gate = mergeGroupCheck({
+      name: "deploy-gate",
+      runId: "126",
+      conclusion: "ACTION_REQUIRED",
+    });
+    const stackReport = (failing: Failing[]) => {
+      const report = ejectedReport(failing);
+      report.mergeStatus = {
+        ...report.mergeStatus,
+        mergeRequirements: {
+          ...report.mergeStatus.mergeRequirements,
+          stack: { number: 7, size: 2, position: 2, baseRefName: "main" },
+        },
+      } as typeof report.mergeStatus;
+      return report;
+    };
+    const checksOf = (report: ReturnType<typeof ejectedReport>) =>
+      toAgentChecks(report.checks.failing);
 
-    const result = await runIterate(makeOpts({ merge: true }));
+    const plain = ejectedReport([evidenced]);
+    expect(buildRemovedQueueRecovery(plain, checksOf(plain), true)).toBeDefined();
+    const stack = stackReport([evidenced]);
+    expect(buildStackQueueRemovalAcknowledgment(stack, checksOf(stack))).toBeDefined();
 
-    if (result.action === "triage")
-      expect(result.triage.queueRemovalAcknowledgment).toBeUndefined();
-    else expect(result.action).toBe("escalate");
+    const gated = ejectedReport([evidenced, gate]);
+    expect(buildRemovedQueueRecovery(gated, checksOf(gated), true)).toBeUndefined();
+    const gatedStack = stackReport([evidenced, gate]);
+    expect(buildStackQueueRemovalAcknowledgment(gatedStack, checksOf(gatedStack))).toBeUndefined();
   });
 
   it("still escalates when every merge-group failure lacks evidence", async () => {
