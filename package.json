@@ -59,7 +59,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "prepare": "node scripts/install-husky.mjs && pnpm run build",
+    "prepare": "node scripts/install-husky.mjs && node scripts/build.mjs",
     "prepublishOnly": "pnpm run typecheck && pnpm test && pnpm run build",
     "typecheck": "tsc --noEmit",
     "knip": "knip",

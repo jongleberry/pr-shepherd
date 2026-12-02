@@ -22,7 +22,7 @@ From v1.0.0 on, the public surface (CLI commands and flags, MCP tools, the libra
 
 ## Setup
 
-**Before any `pnpm exec pr-shepherd` or `/pr-shepherd:*` invocation in this worktree**, verify `bin/` and `node_modules/` exist. If either is missing, run this source checkout's package-manager install command. This checkout uses pnpm (`pnpm-lock.yaml`, pinned by the `packageManager` field; enable it with `corepack enable` if `pnpm` is missing), so run:
+**Before any `pnpm exec pr-shepherd` or `/pr-shepherd:*` invocation in this worktree**, verify `bin/` and `node_modules/` exist. If either is missing, run this source checkout's package-manager install command. This checkout uses pnpm (`pnpm-lock.yaml`, pinned by the `packageManager` field; if `pnpm` is missing, install it first with `corepack enable` (Node 24 and earlier bundle Corepack) or `npm install -g pnpm`), so run:
 
 ```bash
 pnpm install
