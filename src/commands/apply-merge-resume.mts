@@ -99,8 +99,7 @@ async function syncFallback(
         ...response,
         details: {
           ...response.details,
-          message:
-            `${response.details.message ?? ""} (merged synchronously: the asynchronous status was unreadable)`.trim(),
+          message: `${response.details.message} (merged synchronously: the asynchronous status was unreadable)`,
         },
       }),
       merge_route: "sync-fallback",

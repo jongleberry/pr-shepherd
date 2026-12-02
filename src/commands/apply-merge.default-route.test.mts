@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -165,6 +165,50 @@ describe("default merge action with an unreadable asynchronous status", () => {
     expect(syncRequests()).toHaveLength(0);
   });
 
+  it("never falls back for a direct_merge request without a method", async () => {
+    harness.fixture.submitBody = {
+      status: "pending",
+      details: {
+        uuid: mergeUuid,
+        expected_head_sha: mergeHead,
+        merge_action: "direct_merge",
+        bypass_rules: false,
+      },
+    };
+    await apply({ mergeAction: "direct_merge" });
+    harness.fixture.pollStatus = 403;
+    await expect(apply({ mergeAction: "direct_merge" })).resolves.toMatchObject({
+      status: "failed",
+      uncertain: true,
+    });
+    expect(syncRequests()).toHaveLength(0);
+    expect(repoReads()).toHaveLength(0);
+  });
+
+  it("does not guess when the branch rules read fails outright", async () => {
+    harness.fixture.rulesStatus = 500;
+    await apply();
+    harness.fixture.pollStatus = 403;
+    await expect(apply()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(syncRequests()).toHaveLength(0);
+  });
+
+  it("does not guess when the repository settings cannot be read", async () => {
+    harness.fixture.repoStatus = 403;
+    await apply();
+    harness.fixture.pollStatus = 403;
+    await expect(apply()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(syncRequests()).toHaveLength(0);
+  });
+
+  it("drops the learned method when the synchronous fallback is refused as not allowed", async () => {
+    await apply();
+    harness.fixture.pollStatus = 403;
+    harness.fixture.syncBody = { message: "Squash merges are not allowed on this repository." };
+    await expect(apply()).rejects.toMatchObject({ status: 405 });
+    await expect(readRepoMergeMethod(key)).resolves.toBeNull();
+  });
+
   it("does not guess when the repository settings name no allowed method", async () => {
     harness.fixture.repoSettings = {};
     await apply();
@@ -217,6 +261,16 @@ describe("cached repository merge method", () => {
     await expect(apply()).rejects.toMatchObject({ status: 405 });
     await expect(readRepoMergeMethod(key)).resolves.toBeNull();
   });
+
+  it.each(["corrupt", '{"method":"octopus"}', "null"])(
+    "ignores an unusable cache file (%s) and submits merge-async",
+    async (content) => {
+      await mkdir(join(directory, "owner", "repo"), { recursive: true });
+      await writeFile(cachePath(), content);
+      await expect(apply()).resolves.toMatchObject({ status: "pending" });
+      expect(syncRequests()).toHaveLength(0);
+    },
+  );
 
   it("keeps the cache when the pull is merely not mergeable", async () => {
     await cache();

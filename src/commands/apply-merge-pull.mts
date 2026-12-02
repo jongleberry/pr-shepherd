@@ -6,7 +6,7 @@ export interface PullState {
   merged: boolean;
   draft: boolean;
   head: { sha: string };
-  base?: { ref?: string };
+  base: { ref: string };
   merge_commit_sha?: string;
 }
 

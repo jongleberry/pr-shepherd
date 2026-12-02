@@ -3,7 +3,7 @@ import type { MergeMethod } from "../config/merge-method.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { restQueueRequirement } from "../github/poll-summary-rest-queue.mts";
 import { readRestBranchRules } from "../github/rest-rules-read.mts";
-import { readRest, restRepoPath } from "../github/rest-reader-core.mts";
+import { readRest, restObject, restRepoPath } from "../github/rest-reader-core.mts";
 import { requestRestSyncMerge, type RestMergeOptions } from "../github/rest-merge.mts";
 import {
   clearRepoMergeMethod,
@@ -32,19 +32,16 @@ const METHODS: Array<[MergeMethod, string]> = [
  * exposes no queue flag of its own and `default` means "enqueue" on a queue repository.
  */
 async function proveNoMergeQueue(repo: RepoInfo, pull: PullState): Promise<boolean> {
-  const base = pull.base?.ref;
-  if (!base) return false;
   try {
-    const { baseRef, unavailable } = await readRestBranchRules(repo, base);
+    const { baseRef, unavailable } = await readRestBranchRules(repo, pull.base.ref);
     return (
       restQueueRequirement({
         ...(baseRef && { baseRef }),
         transportUnavailable: unavailable,
       }) === false
     );
-  } catch (error) {
-    if (error instanceof GitHubRequestError) return false;
-    throw error;
+  } catch {
+    return false;
   }
 }
 
@@ -56,10 +53,9 @@ export async function resolveDefaultMergeMethod(
   if (!(await proveNoMergeQueue(repo, pull))) return { kind: "unknown" };
   let settings: Record<string, unknown>;
   try {
-    settings = (await readRest<Record<string, unknown>>("GET", restRepoPath(repo))) ?? {};
-  } catch (error) {
-    if (error instanceof GitHubRequestError) return { kind: "unknown" };
-    throw error;
+    settings = restObject(await readRest<unknown>("GET", restRepoPath(repo)), "repository");
+  } catch {
+    return { kind: "unknown" };
   }
   const allowed = METHODS.filter(([, field]) => settings[field] === true).map(([method]) => method);
   if (allowed.length === 1) return { kind: "method", method: allowed[0]! };
@@ -82,7 +78,7 @@ export function isMethodRefusal(error: unknown): boolean {
   return (
     error instanceof GitHubRequestError &&
     error.status === 405 &&
-    /not allowed/i.test(error.responseMessage ?? error.message)
+    /not allowed/i.test(error.message)
   );
 }
 
@@ -128,8 +124,7 @@ export async function cachedDefaultMerge(
         ...response,
         details: {
           ...response.details,
-          message:
-            `${response.details.message ?? ""} (merged synchronously with the cached repository merge method)`.trim(),
+          message: `${response.details.message} (merged synchronously with the cached repository merge method)`,
         },
       }),
       merge_route: "cached-method",

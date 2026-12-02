@@ -29,6 +29,8 @@ export async function mergeWire() {
       allow_squash_merge: true,
       allow_rebase_merge: false,
     } as Record<string, unknown>,
+    /** The repository settings answer this status when it is not 200. */
+    repoStatus: 200,
     /** Rules of the base branch; a `merge_queue` entry marks a queue repository. */
     rules: [] as Array<{ type: string }>,
     /** Branch rules answer this status when it is not 200. */
@@ -49,7 +51,8 @@ export async function mergeWire() {
     }
     const route = request.path.split("?")[0]!;
     if (route === "/repos/owner/repo") {
-      response.end(JSON.stringify(fixture.repoSettings));
+      response.statusCode = fixture.repoStatus;
+      response.end(JSON.stringify(fixture.repoStatus === 200 ? fixture.repoSettings : {}));
       return;
     }
     if (route === "/repos/owner/repo/branches/main") {
