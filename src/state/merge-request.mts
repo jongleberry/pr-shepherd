@@ -24,6 +24,8 @@ export interface MergeRequestRecord {
   supersededUuid?: string;
   /** Identifies the one consumable source of a permanently recorded successor. */
   replacementToken?: string;
+  /** Unique per fresh claim, so a successor never shares a generation with the request it replaced. */
+  claimId?: string;
 }
 type Key = { owner: string; repo: string; pr: number };
 export const mergeRequestPath = (key: Key) => resolvePrStatePath(key, "merge-async.json");
@@ -39,6 +41,7 @@ export const mergeRequestGeneration = (record: MergeRequestRecord) =>
         ...(record.options.expectedStack
           ? [restMergeStackGuardKey(record.options.expectedStack)]
           : []),
+        ...(record.claimId ? [{ claimId: record.claimId }] : []),
       ]),
     )
     .digest("hex")
@@ -66,6 +69,8 @@ export async function readMergeRequest(key: Key): Promise<MergeRequestRecord | n
   }
 }
 
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 function parseMergeRequest(raw: string): MergeRequestRecord {
   const record = JSON.parse(raw) as MergeRequestRecord;
   if (
@@ -75,10 +80,9 @@ function parseMergeRequest(raw: string): MergeRequestRecord {
     !Number.isSafeInteger(record.startedAtUnix) ||
     (record.uuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.uuid)) ||
     (record.supersededUuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.supersededUuid)) ||
-    (record.replacementToken !== undefined &&
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        record.replacementToken,
-      ))
+    [record.replacementToken, record.claimId].some(
+      (token) => token !== undefined && !UUID_V4.test(token),
+    )
   ) {
     throw new Error(
       "Invalid asynchronous merge state; outcome must be reconciled before another request",

@@ -82,10 +82,13 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     }
     // The pending request may still execute, so the outcome stays uncertain. The marker lets the
     // `direct_merge` retry named in the message replace this request instead of being blocked by it.
-    await updateMergeRequestStatusLocked(key, existing, (current) => ({
-      ...current,
-      statusUnreadable: true,
-    }));
+    // A readable status another run recorded since this run read the request is newer than this
+    // refusal, so it keeps the marker off.
+    await updateMergeRequestStatusLocked(key, existing, (current) =>
+      JSON.stringify(current.response) === JSON.stringify(existing.response)
+        ? { ...current, statusUnreadable: true }
+        : null,
+    );
     return failed(unroutedDefaultMessage(error.status, resolution), true);
   }
 }

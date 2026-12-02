@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mergeResultFactory } from "./apply-merge-output.mts";
 import {
   validateApplyMergeOptions,
@@ -124,6 +125,7 @@ async function submitApplyMerge(
     version: 1,
     options,
     startedAtUnix: Math.floor(Date.now() / 1000),
+    claimId: randomUUID(),
   };
   await validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
   // Decided before the claim, but the synchronous merge only runs after it, so the durable

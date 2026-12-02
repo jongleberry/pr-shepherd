@@ -1,6 +1,5 @@
 import * as fs from "node:fs/promises";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { directory, key } from "../../test-helpers/github/merge-boundary-support.mts";
 import { mergeHead, mergeUuid } from "../../test-helpers/github/merge-wire.mts";
@@ -48,6 +47,28 @@ function pauseNextRequestRead() {
   return { paused: paused.promise, resume: resume.resolve };
 }
 
+/** Resolves once `count` distinct lock attempts have found the lock held (EEXIST on its link). */
+function lockContenders(count: number) {
+  const contended = Promise.withResolvers<void>();
+  const holders = new Set<string>();
+  vi.mocked(fs.link).mockImplementation(async (...args: Parameters<typeof fs.link>) => {
+    try {
+      await actual.link(...args);
+    } catch (error) {
+      if (String(args[1]) === lockFile() && (error as NodeJS.ErrnoException).code === "EEXIST") {
+        holders.add(String(args[0]));
+        if (holders.size >= count) contended.resolve();
+      }
+      throw error;
+    }
+  });
+  const deadline = setTimeout(
+    () => contended.reject(new Error(`fewer than ${count} lock contenders within 2s`)),
+    2000,
+  );
+  return contended.promise.finally(() => clearTimeout(deadline));
+}
+
 describe("exclusive ownership across claim and supersede", () => {
   it("keeps A's claim when B superseded the same record and C claimed an empty path meanwhile", async () => {
     // A and B both read the same unreadable default record; C read an empty path.
@@ -57,9 +78,11 @@ describe("exclusive ownership across claim and supersede", () => {
     const gate = pauseNextRequestRead();
     const a = claimMergeRequestLocked(key, read, retry(10), true);
     await gate.paused;
+    const contending = lockContenders(2);
     const b = claimMergeRequestLocked(key, read, retry(20), true);
     const c = claimMergeRequestLocked(key, null, retry(30), false);
-    await delay(60);
+    // B and C have each found A's lock held before A resumes.
+    await contending;
     gate.resume();
     await expect(Promise.all([a, b, c])).resolves.toEqual([true, false, false]);
     await expect(readMergeRequest(key)).resolves.toEqual({
