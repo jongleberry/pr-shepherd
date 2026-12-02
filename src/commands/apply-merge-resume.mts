@@ -55,7 +55,7 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     });
     // Reporting a pending request while its unreadable marker stays on disk would let the
     // `direct_merge` retry supersede a request GitHub just reported.
-    if (!recorded && existing.statusUnreadable && response.status === "pending")
+    if (!recorded && response.status === "pending")
       return failed(
         "The asynchronous merge status is readable again, but another `apply merge` run held the merge-request lock, so the request is still marked unreadable. Rerun this command.",
         true,
