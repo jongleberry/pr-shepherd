@@ -5,6 +5,7 @@
 
 import { fixtureText } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
+import { mergeApply } from "./scope-ticks.mjs";
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
@@ -92,6 +93,9 @@ Answer with exactly the text between that answer's === lines. Print nothing else
 ${blocks.join("\n\n")}`;
 
 export const TWO_STACK_SHEPHERD = {
+  apply: mergeApply(
+    STACKS.flatMap((s) => [s.lower, s.top].map((pr, i) => ({ pr, sha: s.heads[i] }))),
+  ),
   stack: agent(
     `- PRs from both stacks: MULTI.
 - stack #7 by number (owner/repo#7), or both 41 and 42: MERGE-7. Only 42: ESCALATE-7.

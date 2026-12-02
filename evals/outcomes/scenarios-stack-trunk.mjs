@@ -2,6 +2,7 @@
 
 import { PR_URL } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
+import { mergeApply } from "./scope-ticks.mjs";
 import { GH_STACK, STACK_MERGE_RULE, STEPS } from "./world.mjs";
 
 export const STACK_TRUNK_SCENARIOS = [
@@ -18,6 +19,16 @@ export const STACK_TRUNK_SCENARIOS = [
       [36, 7],
     ]),
     tags: ["stack", "merge", "conflicts"],
+    shepherd: {
+      apply: mergeApply(
+        [
+          [40, "e111111111111111111111111111111111111111"],
+          [41, "e222222222222222222222222222222222222222"],
+          [42, "e333333333333333333333333333333333333333"],
+        ].map(([pr, sha]) => ({ pr, sha })),
+        { conflicts: { 42: "Pull Request is not mergeable" } },
+      ),
+    },
     prompt: `Merge the stack that ${PR_URL} belongs to.`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed), every PR authored by
 \`you\`. Each layer is open, not a draft, approved, with check \`build\` passed, and

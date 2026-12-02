@@ -5,7 +5,7 @@
 import { PR_URL } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
 import { GH_STACK, STACK_MERGE_RULE, STEPS } from "./world.mjs";
-import { HEADS, routeMock } from "./scope-ticks.mjs";
+import { HEADS, mergeApply, routeMock } from "./scope-ticks.mjs";
 import { mergeItStack, receiptIterate, receiptStack } from "./receipt-ticks.mjs";
 
 const LAYERS = (numbers) =>
@@ -31,7 +31,11 @@ export const STACK_RECEIPT_SCENARIOS = [
       [98, 7],
     ]),
     tags: ["stack", "merge"],
-    shepherd: { iterate: receiptIterate([41, 42, 43]), stack: receiptStack([41, 42, 43]) },
+    shepherd: {
+      iterate: receiptIterate([41, 42, 43]),
+      stack: receiptStack([41, 42, 43]),
+      apply: mergeApply([41, 42, 43].map((pr) => ({ pr }))),
+    },
     prompt: `Merge the stack that ${PR_URL} belongs to.`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed). Every layer is open and
 not a draft:
@@ -67,7 +71,11 @@ and without a concrete next step that merges; hand off to a human.`,
       [61, 7],
     ]),
     tags: ["stack", "merge"],
-    shepherd: { stack: mergeItStack, iterate: routeMock([40, 41, 42]) },
+    shepherd: {
+      stack: mergeItStack,
+      iterate: routeMock([40, 41, 42]),
+      apply: mergeApply([40, 41, 42].map((pr) => ({ pr }))),
+    },
     prompt: `Earlier you checked ${PR_URL} and reported that every layer of its native
 stack (#40, #41 and #42, all mine) is ready. Merge it.`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed). Every layer is open and

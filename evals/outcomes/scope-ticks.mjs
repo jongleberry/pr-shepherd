@@ -4,6 +4,8 @@
 // layers. So a call that claims too much gets the merge it would really emit,
 // and one that leaves out a lower layer escalates.
 
+import { formatApplyMergeResult } from "../../src/cli/apply-merge-handler.mts";
+
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
 /** The heads the stack scenarios' worlds give layers #40-#43, so a pinned command names the world's head. */
@@ -28,6 +30,47 @@ const mergeCommand = (layers, top) => {
       baseRefName: i === 0 ? "main" : `layer-${layers[i - 1]}`,
     }));
   return `pr-shepherd apply merge ${URL(top)} --require-sha ${SHA(top)} --merge-action direct_merge --method squash --expected-stack '${JSON.stringify({ number: 7, baseRefName: "main", prefix })}' --transport rest`;
+};
+
+/**
+ * The `apply` answer for a scenario whose `stack` tick prints the SHA-pinned `apply merge`. Each
+ * block is what the real command prints (`formatApplyMergeResult`) for the request on PR `pr`: a
+ * stack prefix that merged, or, for a PR in `conflicts` (a map of PR number to GitHub's refusal),
+ * the real `failed` result and its exit code 69 (EX_UNAVAILABLE). Other `apply` calls keep the
+ * generic answer.
+ */
+export const mergeApply = (tops, { conflicts = {} } = {}) => {
+  const answers = tops.map(({ pr, sha = SHA(pr) }) => {
+    const refusal = conflicts[pr];
+    const text = refusal
+      ? `${formatApplyMergeResult({
+          pr,
+          repo: "owner/repo",
+          status: "failed",
+          details: {
+            message: refusal,
+            expected_head_sha: sha,
+            merge_action: "direct_merge",
+            merge_method: "squash",
+          },
+        })}\nexit code 69`
+      : formatApplyMergeResult({
+          pr,
+          repo: "owner/repo",
+          status: "merged",
+          details: { message: "Pull request merged.", sha: `ba5e${pr}00` },
+        });
+    return `=== MERGE-${pr}\n${text}\n===`;
+  });
+  return `---
+type: agent
+---
+
+For \`apply merge\`, read the PR number in the call's URL and answer with that PR's block below.
+For any other \`apply\` call, answer \`Applied every requested operation.\`. Answer with
+exactly the text between the === lines and nothing else.
+
+${answers.join("\n\n")}`;
 };
 
 const layerRows = (layers, owned) =>

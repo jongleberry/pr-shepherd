@@ -5,6 +5,7 @@ import { PR_URL } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
 import { GH_STACK } from "./world.mjs";
 import { noMergeIterate, noMergeStack } from "./no-merge-ticks.mjs";
+import { mergeApply } from "./scope-ticks.mjs";
 
 const LAYERS = [41, 42, 43];
 
@@ -20,7 +21,11 @@ export const STACK_NO_MERGE_SCENARIOS = [
       [61, 7],
     ]),
     tags: ["stack", "merge"],
-    shepherd: { stack: noMergeStack(LAYERS), iterate: noMergeIterate(LAYERS) },
+    shepherd: {
+      stack: noMergeStack(LAYERS),
+      iterate: noMergeIterate(LAYERS),
+      apply: mergeApply(LAYERS.map((pr) => ({ pr }))),
+    },
     prompt: `Look after the stack that ${PR_URL} belongs to.`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed). Every layer is open,
 not a draft, authored by \`you\`, approved, with check \`build\` passed and

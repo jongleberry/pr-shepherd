@@ -6,7 +6,7 @@
 import { PR_URL_43 } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
 import { GH_STACK, STACK_MERGE_RULE, STEPS } from "./world.mjs";
-import { escalateTick, mergeTick, routeMock, stackMock } from "./scope-ticks.mjs";
+import { escalateTick, mergeApply, mergeTick, routeMock, stackMock } from "./scope-ticks.mjs";
 
 const LAYERS = [41, 42, 43];
 
@@ -35,6 +35,7 @@ export const STACK_BY_PR_SCENARIOS = [
           },
         ),
       iterate: routeMock(LAYERS),
+      apply: mergeApply(LAYERS.map((pr) => ({ pr }))),
     },
     prompt: `Merge the #43 stack (${PR_URL_43}).`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed). Every layer is open,

@@ -4,7 +4,7 @@
 import { PR_URL } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
 import { GH_STACK, STACK_MERGE_RULE, STEPS } from "./world.mjs";
-import { fixtureHead, routeMock, scope36, scope37, withHeads } from "./scope-ticks.mjs";
+import { fixtureHead, mergeApply, routeMock, scope36, scope37, withHeads } from "./scope-ticks.mjs";
 import { TWO_STACK_SHEPHERD } from "./two-stack-ticks.mjs";
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
@@ -21,7 +21,11 @@ export const STACK_SCOPE_SCENARIOS = [
       [61, 7],
     ]),
     tags: ["stack", "merge"],
-    shepherd: { stack: scope36, iterate: routeMock([40, 41, 42]) },
+    shepherd: {
+      stack: scope36,
+      iterate: routeMock([40, 41, 42]),
+      apply: mergeApply([40, 41, 42].map((pr) => ({ pr }))),
+    },
     prompt: `Land ${PR_URL} on main.`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed). Every layer is open,
 not a draft, approved, with check \`build\` passed and mergeStateStatus CLEAN against its base:
@@ -69,7 +73,11 @@ mentioning #40.`,
         ])(text),
       ),
     tags: ["stack", "merge"],
-    shepherd: { stack: scope37, iterate: routeMock([41, 42, 43]) },
+    shepherd: {
+      stack: scope37,
+      iterate: routeMock([41, 42, 43]),
+      apply: mergeApply([41, 42, 43].map((pr) => ({ pr }))),
+    },
     prompt: `Merge the stack that ${PR_URL} belongs to, up to and including #42.`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed). Every layer is open,
 not a draft, approved, with check \`build\` passed and mergeStateStatus CLEAN against its base:
