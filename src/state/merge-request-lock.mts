@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { dirname } from "node:path";
-import { link, mkdir, unlink, writeFile } from "./guarded-fs.mts";
+import { link, mkdir, rename, unlink, writeFile } from "./guarded-fs.mts";
 import { resolvePrStatePath } from "./base.mts";
 import { readProcessStart } from "./process-start.mts";
 
@@ -14,7 +14,6 @@ interface Holder {
   token: string;
 }
 
-const GUARD_STALE_MS = 10_000;
 const ATTEMPTS = 40;
 const RETRY_MS = 25;
 
@@ -76,34 +75,37 @@ async function linkLock(path: string, mine: Holder): Promise<boolean> {
 }
 
 /**
- * Only the guard's creator removes a dead or unparseable holder's lock, and only while the file
- * still holds the exact bytes it judged, so two takeovers cannot both win and a lock linked in the
- * meantime survives. A missing file is not taken over: the caller's next link attempt claims it.
+ * Replaces a dead or unparseable holder's lock without ever deleting a path by name. Only the one
+ * process that exclusively creates the claim named for those exact bytes may replace them, so two
+ * takeovers of one stale lock cannot both win; every lock carries a random token, so a newer lock
+ * never shares that name. The claimant re-reads the lock and swaps its own holder in with one atomic
+ * rename. Nothing else can change the path in between: a normal acquisition fails while the stale
+ * lock exists, and only this claimant may replace it. A pause anywhere in this sequence therefore
+ * cannot hand the lock to a second owner. A claimant that crashes before the rename leaves its
+ * claim behind, so that lock stays busy (fail closed) until `pr-shepherd admin clean pr <N>`
+ * removes the PR's state. A missing file is not taken over: the next link attempt claims it.
  */
 async function takeOverIfStale(path: string, mine: Holder): Promise<boolean> {
   const seen = await readRaw(path);
   if (seen === null) return false;
   const holder = parseHolder(seen);
   if (holder && !isStale(holder)) return false;
-  const guard = `${path}.guard`;
+  const claim = `${path}.takeover-${createHash("sha256").update(seen).digest("hex").slice(0, 32)}`;
   try {
-    await writeFile(guard, "", { flag: "wx" });
+    await writeFile(claim, JSON.stringify(mine), { flag: "wx" });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    // A guard left by a crashed takeover must not block the PR forever.
-    const mtime = await stat(guard).then(
-      (s) => s.mtimeMs,
-      () => Date.now(),
-    );
-    if (Date.now() - mtime > GUARD_STALE_MS) await unlink(guard).catch(() => {});
-    return false;
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
   }
   try {
     if ((await readRaw(path)) !== seen) return false;
-    await unlink(path).catch(() => {});
-    return await linkLock(path, mine);
+    const temporary = `${path}.${mine.token}.takeover.tmp`;
+    await writeFile(temporary, JSON.stringify(mine));
+    await rename(temporary, path);
+    return true;
   } finally {
-    await unlink(guard).catch(() => {});
+    // This process created the claim, and the bytes it names are gone or were never the lock's.
+    await unlink(claim).catch(() => {});
   }
 }
 

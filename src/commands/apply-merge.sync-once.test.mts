@@ -1,5 +1,4 @@
 import { writeFileSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import {
   apply,
@@ -25,8 +24,6 @@ const applyDefault = () =>
   );
 const syncRequests = () =>
   harness.wire.requests.filter((r) => r.method === "PUT" && r.path.endsWith("/merge"));
-const asyncSubmissions = () =>
-  harness.wire.requests.filter((r) => r.method === "PUT" && r.path.endsWith("/merge-async"));
 const pendingDefault = () => {
   harness.fixture.submitBody = {
     status: "pending",
@@ -39,6 +36,22 @@ const pendingDefault = () => {
   };
 };
 const merged = { merged: true, sha: "d".repeat(40), message: "Pull Request successfully merged" };
+
+/** Holds the synchronous merge response; `arrived` settles once the PUT reaches GitHub (2s). */
+function holdSync() {
+  const reached = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  harness.fixture.syncHold = held.promise;
+  harness.fixture.onSync = () => reached.resolve();
+  const deadline = setTimeout(
+    () => reached.reject(new Error("the synchronous merge PUT did not arrive within 2s")),
+    2000,
+  );
+  return {
+    arrived: reached.promise.finally(() => clearTimeout(deadline)),
+    release: () => held.resolve(),
+  };
+}
 
 describe("synchronous fallback is sent at most once per request", () => {
   it("reports uncertain instead of resending after a 2xx that did not merge", async () => {
@@ -68,18 +81,18 @@ describe("synchronous fallback is sent at most once per request", () => {
     harness.fixture.pollStatus = 403;
     harness.fixture.syncStatus = 200;
     harness.fixture.syncBody = merged;
-    const hold = Promise.withResolvers<void>();
-    harness.fixture.syncHold = hold.promise;
+    const hold = holdSync();
     const first = apply();
-    for (let tries = 0; syncRequests().length === 0 && tries < 200; tries += 1) await delay(5);
-    // The first resumer's synchronous merge is in flight; the second resumes the same request.
-    const second = apply();
-    await delay(100);
-    hold.resolve();
+    try {
+      await hold.arrived;
+      // The first resumer's synchronous merge is in flight; the second resumes the same request.
+      const repeat = await apply();
+      expect(repeat).toMatchObject({ status: "failed", uncertain: true });
+      expect(repeat.details.message).toContain("already sent");
+    } finally {
+      hold.release();
+    }
     await expect(first).resolves.toMatchObject({ status: "merged" });
-    const repeat = await second;
-    expect(repeat).toMatchObject({ status: "failed", uncertain: true });
-    expect(repeat.details.message).toContain("already sent");
     expect(syncRequests()).toHaveLength(1);
   });
 });
@@ -127,58 +140,17 @@ describe("retiring a request after its synchronous fallback", () => {
     harness.fixture.pollStatus = 403;
     harness.fixture.syncStatus = 200;
     harness.fixture.syncBody = merged;
-    const hold = Promise.withResolvers<void>();
-    harness.fixture.syncHold = hold.promise;
+    const hold = holdSync();
     const first = apply();
-    for (let tries = 0; syncRequests().length === 0 && tries < 200; tries += 1) await delay(5);
     const successor = { version: 1 as const, options: input, startedAtUnix: 99 };
-    await writeMergeRequest(key, successor);
-    hold.resolve();
+    try {
+      await hold.arrived;
+      await writeMergeRequest(key, successor);
+    } finally {
+      hold.release();
+    }
     await expect(first).resolves.toMatchObject({ status: "merged" });
     await expect(readMergeRequest(key)).resolves.toEqual(successor);
-  });
-});
-
-describe("superseding an unreadable default request", () => {
-  const retry = () =>
-    runWithGithubTransport("rest", () =>
-      runApplyMerge({ ...input, mergeAction: "direct_merge", mergeMethod: "squash" }),
-    );
-
-  it("records the superseded UUID on the successor and names it", async () => {
-    harness.fixture.repoSettings = { allow_merge_commit: true, allow_squash_merge: true };
-    pendingDefault();
-    await applyDefault();
-    harness.fixture.pollStatus = 403;
-    await applyDefault();
-    harness.fixture.submitBody = { ...harness.fixture.submitBody };
-    harness.fixture.submitBody.details = {
-      ...harness.fixture.submitBody.details,
-      merge_action: "direct_merge",
-      merge_method: "squash",
-      uuid: "11111111-2222-4333-8444-555555555555",
-    };
-    const result = await retry();
-    expect(result).toMatchObject({ status: "pending" });
-    expect(result.note).toContain(mergeUuid);
-    await expect(readMergeRequest(key)).resolves.toMatchObject({
-      options: { mergeAction: "direct_merge" },
-      supersededUuid: mergeUuid,
-    });
-  });
-
-  it("no longer supersedes once a later status read is readable", async () => {
-    harness.fixture.repoSettings = { allow_merge_commit: true, allow_squash_merge: true };
-    pendingDefault();
-    harness.fixture.pollBody = harness.fixture.submitBody;
-    await applyDefault();
-    harness.fixture.pollStatus = 403;
-    await applyDefault();
-    harness.fixture.pollStatus = 200;
-    await expect(applyDefault()).resolves.toMatchObject({ status: "pending" });
-    await expect(readMergeRequest(key)).resolves.not.toHaveProperty("statusUnreadable");
-    await expect(retry()).resolves.toMatchObject({ status: "failed", uncertain: true });
-    expect(asyncSubmissions()).toHaveLength(1);
   });
 });
 

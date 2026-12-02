@@ -47,21 +47,24 @@ export async function claimMergeRequestLocked(
  * marker another run recorded since (such as `syncMergeSent`) is never replaced by a stale
  * snapshot. Skipped when the request was replaced or retired, or the lock stayed busy: the status
  * file only caches what the next status read reports again. `update` returns null to skip, for an
- * observation that a newer one already recorded superseded.
+ * observation that a newer one already recorded superseded. False means the lock stayed busy, so
+ * nothing was decided.
  */
 export async function updateMergeRequestStatusLocked(
   key: Key,
   existing: MergeRequestRecord,
   update: (current: MergeRequestRecord) => MergeRequestRecord | null,
-): Promise<void> {
-  await withMergeRequestLock(
+): Promise<boolean> {
+  return withMergeRequestLock(
     key,
     async () => {
       const current = await readMergeRequest(key);
-      if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(existing)) return;
+      if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(existing))
+        return true;
       const next = update(current);
       if (next) await writeMergeRequestStatus(key, next);
+      return true;
     },
-    () => undefined,
+    () => false,
   );
 }

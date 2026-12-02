@@ -12,6 +12,7 @@ export function supersedesUnreadableDefault(
 ): boolean {
   return Boolean(
     existing?.statusUnreadable &&
+    !existing.syncMergeSent &&
     existing.options.mergeAction === "default" &&
     options.mergeAction === "direct_merge" &&
     options.mergeMethod &&

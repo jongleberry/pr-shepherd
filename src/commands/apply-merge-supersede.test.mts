@@ -32,4 +32,8 @@ describe("supersedesUnreadableDefault", () => {
     );
     expect(supersedesUnreadableDefault(null, input)).toBe(false);
   });
+
+  it("does not qualify a request whose synchronous fallback was sent", () => {
+    expect(supersedesUnreadableDefault({ ...unreadable, syncMergeSent: true }, retry)).toBe(false);
+  });
 });

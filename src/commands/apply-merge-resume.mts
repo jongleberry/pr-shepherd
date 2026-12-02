@@ -49,10 +49,17 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       );
     // A readable status ends the unreadable episode: the `direct_merge` retry may no longer
     // supersede this request.
-    await updateMergeRequestStatusLocked(key, existing, (current) => {
+    const recorded = await updateMergeRequestStatusLocked(key, existing, (current) => {
       const { statusUnreadable: _readable, ...readable } = current;
       return { ...readable, response, statusRevision: randomUUID() };
     });
+    // Reporting a pending request while its unreadable marker stays on disk would let the
+    // `direct_merge` retry supersede a request GitHub just reported.
+    if (!recorded && existing.statusUnreadable && response.status === "pending")
+      return failed(
+        "The asynchronous merge status is readable again, but another `apply merge` run held the merge-request lock, so the request is still marked unreadable. Rerun this command.",
+        true,
+      );
     return project(response);
   } catch (error) {
     // 404: the UUID expired. 403: the token cannot read merge-async status at all (for example a
@@ -117,7 +124,10 @@ async function syncFallback(
       if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(existing))
         return "changed";
       if (current.syncMergeSent) return "sent";
-      await writeMergeRequestStatus(key, { ...current, syncMergeSent: true });
+      // The sent fallback owns this request now, so the unreadable marker no longer invites a
+      // `direct_merge` retry to supersede it.
+      const { statusUnreadable: _routed, ...sending } = current;
+      await writeMergeRequestStatus(key, { ...sending, syncMergeSent: true });
       return "owned";
     },
     () => "changed" as const,
