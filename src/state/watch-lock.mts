@@ -1,12 +1,4 @@
-import {
-  existsSync,
-  linkSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { runReadOnly } from "../execution-context.mts";
 import { resolvePrStatePath } from "./base.mts";
@@ -41,11 +33,19 @@ const keyOf = (repo: WatchRepo, pr: number): string => `${repo.owner}/${repo.nam
 const pathFor = (repo: WatchRepo, pr: number, file = LOCK_FILE): string =>
   resolvePrStatePath({ owner: repo.owner, repo: repo.name, pr }, file);
 
-function readHolder(path: string): WatchHolder | undefined {
+function parseHolder(raw: string): WatchHolder | undefined {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<WatchHolder>;
+    const parsed = JSON.parse(raw) as Partial<WatchHolder>;
     const valid = Number.isInteger(parsed.pid) && parsed.pid! > 0 && Array.isArray(parsed.flags);
     return valid ? (parsed as WatchHolder) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readHolder(path: string): WatchHolder | undefined {
+  try {
+    return parseHolder(readFileSync(path, "utf8"));
   } catch {
     return undefined;
   }
@@ -158,8 +158,15 @@ export function inspectWatcher(repo: WatchRepo, pr: number): WatcherInspection {
   // The read-only scope keeps state resolution from creating the shared Linux state directory.
   return runReadOnly((): WatcherInspection => {
     const path = pathFor(repo, pr);
-    if (!existsSync(path)) return { state: "none" };
-    const holder = readHolder(path);
+    let raw: string;
+    try {
+      raw = readFileSync(path, "utf8");
+    } catch (error) {
+      // Only an absent path proves no lock; EACCES and the like may hide one.
+      const code = (error as NodeJS.ErrnoException).code;
+      return code === "ENOENT" || code === "ENOTDIR" ? { state: "none" } : { state: "unreadable" };
+    }
+    const holder = parseHolder(raw);
     if (!holder) return { state: "unreadable" };
     return isStale(holder) ? { state: "none" } : { state: "live", holder };
   });

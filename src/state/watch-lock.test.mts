@@ -301,4 +301,9 @@ describe("inspectWatcher", () => {
     writeFileSync(lockFile(7), JSON.stringify({ pr: 7, pid: "x", flags: [] }));
     expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
   });
+
+  it("reports unreadable, not none, when the lock path exists but cannot be read as a file", () => {
+    mkdirSync(lockFile(7), { recursive: true });
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
+  });
 });
