@@ -38,7 +38,7 @@ describe("stack merge method", () => {
     expect(result.nextAction).toBe("merge");
     expect(step).toContain("pr-shepherd apply merge https://github.com/acme/widgets/pull/2");
     expect(step).toContain(`--require-sha ${"2".padStart(40, "0")}`);
-    expect(step).toContain("--merge-action direct_merge");
+    expect(step).toContain("--merge-action direct_merge --method squash");
     expect(step).toContain("--expected-stack");
     expect(step).toContain(`"headRefOid":"${"1".padStart(40, "0")}"`);
     expect(step).toContain("--transport rest");

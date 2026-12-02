@@ -106,7 +106,7 @@ Losses accepted with a written reason (pending-losses.json `structural`): an own
 | `stack-queue-wait` | REST core requests (cloud REST transport) | gh CLI | 60 | 1 | +5900% | Without GraphQL any plan reads the stack (a cold 200, which gh also pays) and then a 200 that sees the layers merge, at least 2 REST requests, and gh spends 1 (the stack lookup; its queue polls are GraphQL). |
 | `stack-merge` | REST core requests (REST transport) | gh CLI | 31 | 3 | +933% | Owner decision (#525): gh merges with the stack lookup, the `merge-async` PUT and one poll, 3 REST requests, without reading any layer's state; the floor without GraphQL is 2 (the cold stack lookup and the merge write). pr-shepherd's REST stack tick reads each layer's snapshot (check suites, workflow runs and review state) before it prints the merge, and the owner keeps that snapshot rather than narrowing it to gh's reads. |
 | `stack-merge` | REST core requests (cloud REST transport) | gh CLI | 31 | 3 | +933% | Owner decision (#525): gh merges with the stack lookup, the `merge-async` PUT and one poll, 3 REST requests, without reading any layer's state; the floor without GraphQL is 2 (the cold stack lookup and the merge write). pr-shepherd's REST stack tick reads each layer's snapshot (check suites, workflow runs and review state) before it prints the merge, and the owner keeps that snapshot rather than narrowing it to gh's reads. |
-| `chars-per-token:session:stack` | tool tokens | gh CLI | 7,029 | 6,310 | +11% | Owner decision (2026-11-09): agents wrote their own gh and pr-shepherd polling loops and ran one Shepherd per PR, draining GraphQL quota. The skill description now covers watching a PR, PR status and merge-queue questions so the skill loads for them, and Dispatch and Recurrence make one batched Shepherd command the only poller. The always-loaded text puts setup a few tokens above this baseline. |
+| `chars-per-token:session:stack` | tool tokens | gh CLI | 7,030 | 6,310 | +11% | Owner decision (2026-11-09): agents wrote their own gh and pr-shepherd polling loops and ran one Shepherd per PR, draining GraphQL quota. The skill description now covers watching a PR, PR status and merge-queue questions so the skill loads for them, and Dispatch and Recurrence make one batched Shepherd command the only poller. The always-loaded text puts setup a few tokens above this baseline. |
 | `chars-per-token:review-thread` | cost (ITE) | gh CLI | 7,414 | 7,290 | +2% | Owner decision (2026-11-09): agents wrote their own gh and pr-shepherd polling loops, draining GraphQL quota. The skill description now covers watching a PR, PR status and merge-queue questions so the skill loads for them, and Recurrence makes Shepherd the only poller. The always-loaded text puts setup a few tokens above this baseline. |
 | `chars-per-token:review-thread` | tool tokens | gh CLI | 394 | 392 | +1% | Owner decision (2026-11-14): eval correctness first, token optimization later. The triage push step names the PR head so agents do not commit the review fix to the base branch (eval 29 plans checked out `main`); the extra words put this tick 2 tokens above the gh baseline. |
 | `chars-per-token:merge` | cost (ITE) | gh CLI | 7,236 | 7,190 | +1% | owner decision (2026-11-21, #808): the skill description sentence that makes the skill load after a queue ejection or removal (0 of 6 to 6 of 6 plugin runs) adds 56 tokens |
@@ -426,17 +426,17 @@ An arm that gains a truncated or rejected call at the measured ratios no longer 
 | Typical PR session | tool tokens | GitHub MCP | 3.5 for every arm | 4,283 | 22,161 | −81% |
 | Typical PR session | tool tokens | GitHub MCP | 2.26 / 2.53 (unmeasured) | 6,174 | 29,369 | −79% |
 | Typical stack session | cost (ITE) | gh CLI | 3.5 for every arm | 33,058 | 56,002 | −41% |
-| Typical stack session | cost (ITE) | gh CLI | 2.26 / 2.53 | 36,174 | 57,528 | −37% |
+| Typical stack session | cost (ITE) | gh CLI | 2.26 / 2.53 | 36,176 | 57,528 | −37% |
 | Typical stack session | cost (ITE) | GitHub MCP | 3.5 for every arm | 33,058 | 83,549 | −60% |
-| Typical stack session | cost (ITE) | GitHub MCP | 2.26 / 2.53 (unmeasured) | 36,174 | 86,528 | −58% |
+| Typical stack session | cost (ITE) | GitHub MCP | 2.26 / 2.53 (unmeasured) | 36,176 | 86,528 | −58% |
 | Typical stack session | tool tokens | gh CLI | 3.5 for every arm | 4,835 | 5,133 | −6% |
-| Typical stack session | tool tokens | gh CLI | 2.26 / 2.53 | 7,029 | 6,310 | +11% |
+| Typical stack session | tool tokens | gh CLI | 2.26 / 2.53 | 7,030 | 6,310 | +11% |
 | Typical stack session | tool tokens | GitHub MCP | 3.5 for every arm | 4,835 | 9,478 | −49% |
-| Typical stack session | tool tokens | GitHub MCP | 2.26 / 2.53 (unmeasured) | 7,029 | 11,729 | −40% |
+| Typical stack session | tool tokens | GitHub MCP | 2.26 / 2.53 (unmeasured) | 7,030 | 11,729 | −40% |
 
 Verdicts, per session and per scenario, that flip to a loss at the measured ratios. They are gated like any other loss, under `chars-per-token:` in `pending-losses.json`:
 
-- session:stack: tool tokens vs. gh CLI, 7,029 vs. 6,310 (#528)
+- session:stack: tool tokens vs. gh CLI, 7,030 vs. 6,310 (#528)
 - review-thread: cost (ITE) vs. gh CLI, 7,414 vs. 7,290 (#528)
 - review-thread: tool tokens vs. gh CLI, 394 vs. 392 (#528)
 - merge: cost (ITE) vs. gh CLI, 7,236 vs. 7,190 (#528)

@@ -32,6 +32,8 @@ export interface MergePlanInput {
   allowedMergeMethods?: readonly MergeMethod[];
   /** Branch policy requires linear history, so merge commits are excluded. */
   linearHistory?: boolean;
+  /** The direct method used when none is configured and the repository allows it; `merge` when omitted. */
+  fallbackMethod?: MergeMethod;
   /** Attach a REST equivalent of the GraphQL merge commands, for when `gh` reports a GraphQL rate limit. */
   restFallback?: boolean;
   expectedStack?: RestMergeStackGuard;
@@ -59,7 +61,7 @@ export function buildMergeCommandPlan(
       const decision = chooseMergeMethod({
         allowed: input.allowedMergeMethods,
         configured,
-        fallback: "merge",
+        fallback: input.fallbackMethod ?? "merge",
         linearHistory: input.linearHistory,
       });
       if ("unavailable" in decision) return decision;

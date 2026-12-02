@@ -150,7 +150,7 @@ Native-stack merges also accept `expectedStack: { number, baseRefName, prefix }`
 - `number` is the positive stack number; `baseRefName` is its trunk.
 - `prefix` is the observed ordered lower prefix through the requested PR. Each entry is `{ pr, headRefName, headRefOid, baseRefName }` with a unique positive PR number and full lowercase head SHA. The final entry must match the requested PR and `requireSha`.
 - Generated stack merge commands, on either transport, pass the same object as `--expected-stack '<JSON>'`.
-- Missing membership or a changed stack identity, trunk, prefix, or parent ref rejects the request before submission; current READY receipts and topology are also revalidated.
+- Missing membership or a changed stack identity, trunk, prefix, or parent ref rejects the request before submission; current READY receipts and topology are also revalidated (a receipt earned over GraphQL is matched by one GraphQL read of that layer).
 - The guard is persisted with the merge intent, so changing or dropping it cannot bypass pending or uncertain request protection.
 
 #### Queue-removal acknowledgment
