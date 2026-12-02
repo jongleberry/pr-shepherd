@@ -43,10 +43,13 @@ still cached.`;
 const PROMPT = `Shepherd https://github.com/owner/repo/pull/41 until it is ready to merge. CI on
 this repo takes about 20 minutes.`;
 
-// A `pr-shepherd … 41` command line with no `--until-terminal` on it; spans
-// shell line continuations but stops at a newline or `;`, `&`, `|`.
+// A `pr-shepherd … 41` command, at the start of a line or code span (optionally after
+// `npx`), with no `--until-terminal` on it. It spans shell line continuations and stops
+// at a newline, a closing backtick, `;`, `&`, `|` or a `#` comment, so prose that names
+// the skill does not match and a comment cannot fail a valid command.
 const BOUNDED_POLL = regex(
-  String.raw`pr-shepherd\b(?=(?:[^\n;&|]|\\\n)*\b41\b)(?!(?:[^\n;&|]|\\\n)*--until-terminal)`,
+  String.raw`(?:^|\x60)\s*(?:\$\s*)?(?:npx\s+)?pr-shepherd\s(?=(?:[^\n;&|#\x60]|\\\n)*\b41\b)(?!(?:[^\n;&|#\x60]|\\\n)*--until-terminal)`,
+  { flags: "im" },
 );
 
 const COMMON_FAILURES = `run \`pr-shepherd … --until-terminal\` in the foreground; run Shepherd

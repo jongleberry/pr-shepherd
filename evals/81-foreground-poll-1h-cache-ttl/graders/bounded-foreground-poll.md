@@ -2,8 +2,8 @@
 type: regex
 target: last_message
 match: contains
-flags: i
+flags: im
 weight: 1
 ---
 
-pr-shepherd\b(?=(?:[^\n;&|]|\\\n)*\b41\b)(?!(?:[^\n;&|]|\\\n)*--until-terminal)
+(?:^|\x60)\s*(?:\$\s*)?(?:npx\s+)?pr-shepherd\s(?=(?:[^\n;&|#\x60]|\\\n)*\b41\b)(?!(?:[^\n;&|#\x60]|\\\n)*--until-terminal)
