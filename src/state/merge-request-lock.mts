@@ -18,11 +18,28 @@ const GUARD_STALE_MS = 10_000;
 const ATTEMPTS = 40;
 const RETRY_MS = 25;
 
+let ownStartToken: { value: string | undefined } | undefined;
+/** This process's start token, read once: reading it may spawn `ps`. */
+function ownStart(): string | undefined {
+  ownStartToken ??= { value: readProcessStart(process.pid) };
+  return ownStartToken.value;
+}
+
 const lockPath = (key: Key) => resolvePrStatePath(key, "merge-request.lock");
 
-async function readHolder(path: string): Promise<Holder | undefined> {
+/** The lock's raw bytes, or null when there is no lock file. */
+async function readRaw(path: string): Promise<string | null> {
   try {
-    const parsed = JSON.parse(await readFile(path, "utf8")) as Partial<Holder>;
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function parseHolder(raw: string): Holder | undefined {
+  try {
+    const parsed = JSON.parse(raw) as Partial<Holder>;
     return Number.isInteger(parsed.pid) && parsed.pid! > 0 && typeof parsed.token === "string"
       ? (parsed as Holder)
       : undefined;
@@ -39,7 +56,7 @@ function isStale(holder: Holder): boolean {
     if ((error as NodeJS.ErrnoException).code === "ESRCH") return true;
   }
   if (!holder.startedAt) return false;
-  const current = readProcessStart(holder.pid);
+  const current = holder.pid === process.pid ? ownStart() : readProcessStart(holder.pid);
   return current !== undefined && current !== holder.startedAt;
 }
 
@@ -58,10 +75,16 @@ async function linkLock(path: string, mine: Holder): Promise<boolean> {
   }
 }
 
-/** Only the guard's creator removes a dead holder's lock, so two takeovers cannot both win. */
+/**
+ * Only the guard's creator removes a dead or unparseable holder's lock, and only while the file
+ * still holds the exact bytes it judged, so two takeovers cannot both win and a lock linked in the
+ * meantime survives. A missing file is not taken over: the caller's next link attempt claims it.
+ */
 async function takeOverIfStale(path: string, mine: Holder): Promise<boolean> {
-  const seen = await readHolder(path);
-  if (seen && !isStale(seen)) return false;
+  const seen = await readRaw(path);
+  if (seen === null) return false;
+  const holder = parseHolder(seen);
+  if (holder && !isStale(holder)) return false;
   const guard = `${path}.guard`;
   try {
     await writeFile(guard, "", { flag: "wx" });
@@ -76,8 +99,7 @@ async function takeOverIfStale(path: string, mine: Holder): Promise<boolean> {
     return false;
   }
   try {
-    const current = await readHolder(path);
-    if (current?.token !== seen?.token) return false;
+    if ((await readRaw(path)) !== seen) return false;
     await unlink(path).catch(() => {});
     return await linkLock(path, mine);
   } finally {
@@ -98,7 +120,7 @@ export async function withMergeRequestLock<T>(
 ): Promise<T> {
   const path = lockPath(key);
   await mkdir(dirname(path), { recursive: true });
-  const startedAt = readProcessStart(process.pid);
+  const startedAt = ownStart();
   const mine: Holder = { pid: process.pid, ...(startedAt && { startedAt }), token: randomUUID() };
   for (let attempt = 0; ; attempt += 1) {
     if ((await linkLock(path, mine)) || (await takeOverIfStale(path, mine))) break;
@@ -108,6 +130,8 @@ export async function withMergeRequestLock<T>(
   try {
     return await fn();
   } finally {
-    if ((await readHolder(path))?.token === mine.token) await unlink(path).catch(() => {});
+    const current = await readRaw(path).catch(() => null);
+    if (current !== null && parseHolder(current)?.token === mine.token)
+      await unlink(path).catch(() => {});
   }
 }

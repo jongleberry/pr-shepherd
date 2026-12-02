@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { apply, harness, input, key } from "../../test-helpers/github/merge-boundary-support.mts";
 import { mergeHead, mergeUuid } from "../../test-helpers/github/merge-wire.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
-import { readMergeRequest } from "../state/merge-request.mts";
+import { readMergeRequest, writeMergeRequest } from "../state/merge-request.mts";
 import { readRepoMergeMethod, writeRepoMergeMethod } from "../state/merge-method-cache.mts";
 import { runApplyMerge } from "./apply-merge.mts";
 
@@ -69,6 +69,24 @@ describe("synchronous fallback is sent at most once per request", () => {
     expect(repeat).toMatchObject({ status: "failed", uncertain: true });
     expect(repeat.details.message).toContain("already sent");
     expect(syncRequests()).toHaveLength(1);
+  });
+});
+
+describe("retiring a request after its synchronous fallback", () => {
+  it("never removes a successor recorded while the fallback was in flight", async () => {
+    await apply();
+    harness.fixture.pollStatus = 403;
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = merged;
+    const hold = Promise.withResolvers<void>();
+    harness.fixture.syncHold = hold.promise;
+    const first = apply();
+    for (let tries = 0; syncRequests().length === 0 && tries < 200; tries += 1) await delay(5);
+    const successor = { version: 1 as const, options: input, startedAtUnix: 99 };
+    await writeMergeRequest(key, successor);
+    hold.resolve();
+    await expect(first).resolves.toMatchObject({ status: "merged" });
+    await expect(readMergeRequest(key)).resolves.toEqual(successor);
   });
 });
 

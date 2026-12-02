@@ -100,6 +100,31 @@ describe("withMergeRequestLock", () => {
     await expect(actual.access(lockFile())).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it("keeps a live lock linked while it was judging an unreadable one", async () => {
+    await actual.mkdir(prDirectory(), { recursive: true });
+    await actual.writeFile(lockFile(), "corrupt");
+    const live = JSON.stringify({ pid: process.pid, token: "live" });
+    let swapped = false;
+    vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
+      const result = await actual.readFile(...args);
+      if (!swapped && String(args[0]) === lockFile()) {
+        // Another process replaces the corrupt lock with its own before the guarded re-read.
+        swapped = true;
+        await actual.unlink(lockFile());
+        await actual.writeFile(lockFile(), live);
+      }
+      return result;
+    });
+    await expect(
+      withMergeRequestLock(
+        key,
+        async () => "ran",
+        () => "busy",
+      ),
+    ).resolves.toBe("busy");
+    await expect(actual.readFile(lockFile(), "utf8")).resolves.toBe(live);
+  });
+
   it("never removes a lock another holder took over", async () => {
     const other = JSON.stringify({ pid: process.pid, token: "other" });
     await withMergeRequestLock(

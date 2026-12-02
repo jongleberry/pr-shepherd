@@ -61,7 +61,7 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       return project(
         mergedResponse(latest, "Pull request is merged; its asynchronous status was unreadable."),
       );
-    if (existing.syncMergeSent) return failed(SYNC_SENT_MESSAGE, true);
+    if (existing.syncMergeSent) return failed(syncSentMessage(pr), true);
     // The synchronous route guards the head SHA itself. A direct merge names its method; a
     // `default` request has none, so a repository without a merge queue and with exactly one
     // allowed method supplies it. Queue, method-less, and native-stack requests otherwise have no
@@ -87,8 +87,8 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
 const unreadableStatusMessage = (status: number) =>
   `The asynchronous merge status is unavailable (${status}). The PR is not merged; its request outcome is unknown and no duplicate was submitted.`;
 
-const SYNC_SENT_MESSAGE =
-  "The synchronous merge fallback was already sent for this request and its outcome is unconfirmed. The PR is not merged; no duplicate was submitted.";
+const syncSentMessage = (pr: number) =>
+  `The synchronous merge fallback was already sent for this request and its outcome is unconfirmed. The PR is not merged; no duplicate was submitted. Once the outcome is reconciled, \`pr-shepherd admin clean pr ${pr}\` removes the request record so a new one can be submitted.`;
 
 /**
  * Sends the synchronous fallback at most once per request: under the merge-request lock the record
@@ -112,7 +112,7 @@ async function syncFallback(
     },
     () => "changed" as const,
   );
-  if (owned === "sent") return factory.failed(SYNC_SENT_MESSAGE, true);
+  if (owned === "sent") return factory.failed(syncSentMessage(pr), true);
   if (owned === "changed")
     return factory.failed(
       "Another merge request is already being submitted; resume this command after its outcome is recorded.",
