@@ -104,9 +104,11 @@ function removedQueueRecoveryAvailable(
     !checks.some((check) => check.scope === "merge_group" && check.commitOid === removedCommit)
   )
     return false;
+  // Rollup and cancelled jobs on the queue commit carry no evidence of their own; one failure
+  // with evidence is enough to judge the ejection.
   return checks
     .filter((check) => check.scope === "merge_group" && check.commitOid === removedCommit)
-    .every(hasQueueRecoveryEvidence);
+    .some(hasQueueRecoveryEvidence);
 }
 
 export function unavailableMergeResult(

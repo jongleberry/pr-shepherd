@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import {
+  makeOpts,
+  makeReport,
+  markCheckFollowUpInvestigated,
+  mockRunCheck,
+  registerIterateHooks,
+} from "../../test-helpers/commands/iterate-test-support.mts";
+import { runIterate } from "./iterate/index.mts";
+
+registerIterateHooks();
+
+type Failing = ReturnType<typeof makeReport>["checks"]["failing"][number];
+
+function mergeGroupCheck(overrides: Partial<Failing>): Failing {
+  return {
+    name: "tests",
+    status: "COMPLETED",
+    conclusion: "FAILURE",
+    detailsUrl: "https://github.com/owner/repo/actions/runs/123",
+    event: "merge_group",
+    runId: "123",
+    runAttempt: 1,
+    workflowName: "CI",
+    category: "failing",
+    scope: "merge_group",
+    commitOid: "queue-commit",
+    ...overrides,
+  };
+}
+
+function ejectedReport(failing: Failing[]) {
+  return makeReport({
+    status: "FAILING",
+    headSha: "abc123",
+    mergeQueue: {
+      enabled: true,
+      inQueue: false,
+      latestRemoval: {
+        reason: "failed_checks",
+        createdAtUnix: 1_700_000_000,
+        beforeCommitOid: "queue-commit",
+      },
+    },
+    checks: {
+      passing: [],
+      failing,
+      inProgress: [],
+      skipped: [],
+      filtered: [],
+      filteredNames: [],
+      blockedByFilteredCheck: false,
+    },
+  });
+}
+
+describe("merge-group ejection with evidence-free rollup and cancelled checks", () => {
+  it("prints the requeue step instead of escalating, even after the investigation tick", async () => {
+    const report = ejectedReport([
+      mergeGroupCheck({ name: "explain-analyze", logExcerpt: "EXPLAIN plan gate flaked" }),
+      mergeGroupCheck({ name: "backend", runId: "124" }),
+      mergeGroupCheck({ name: "cancel-test", runId: "125", conclusion: "CANCELLED" }),
+    ]);
+    mockRunCheck.mockResolvedValue(report);
+
+    const first = await runIterate(makeOpts({ merge: true }));
+    expect(first.action).toBe("triage");
+    if (first.action !== "triage") return;
+    expect(first.triage.requeue).toBeDefined();
+
+    markCheckFollowUpInvestigated(report);
+    const second = await runIterate(makeOpts({ merge: true }));
+    expect(second.action).toBe("triage");
+    if (second.action !== "triage") return;
+    expect(second.triage.requeue).toBeDefined();
+  });
+
+  it("still escalates when every merge-group failure lacks evidence", async () => {
+    const report = ejectedReport([
+      mergeGroupCheck({ name: "backend" }),
+      mergeGroupCheck({ name: "cancel-test", runId: "125", conclusion: "CANCELLED" }),
+    ]);
+    mockRunCheck.mockResolvedValue(report);
+
+    await runIterate(makeOpts({ merge: true }));
+    markCheckFollowUpInvestigated(report);
+    const result = await runIterate(makeOpts({ merge: true }));
+
+    expect(result.action).toBe("escalate");
+    if (result.action !== "escalate") return;
+    expect(result.escalate.triggers).toContain("check-follow-up-unavailable");
+  });
+});
