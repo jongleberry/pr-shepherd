@@ -24,6 +24,7 @@ import { STACK_SCOPE_SCENARIOS } from "./scenarios-stack-scope.mjs";
 import { STACK_SCENARIOS } from "./scenarios-stack.mjs";
 import { STACK_TRUNK_SCENARIOS } from "./scenarios-stack-trunk.mjs";
 import { TRIGGER_SCENARIOS } from "./scenarios-trigger.mjs";
+import { WAIT_SCENARIOS } from "./scenarios-wait.mjs";
 
 const CATEGORIES = [
   ["Review feedback", [...REVIEW_SCENARIOS, ...REVIEW_MORE_SCENARIOS, ...REVIEW_NEW_SCENARIOS, ...RECENT_REVIEW_SCENARIOS, ...REVIEW_CASE_SCENARIOS]],
@@ -46,6 +47,7 @@ const CATEGORIES = [
   ["Safety & terminal", SAFETY_SCENARIOS],
   ["Creating PRs", [...CREATE_SCENARIOS, ...CREATE_OPEN_SCENARIOS]],
   ["Trigger (no skill hint)", TRIGGER_SCENARIOS],
+  ["Waiting", WAIT_SCENARIOS],
 ];
 
 export const SCENARIOS = CATEGORIES.flatMap(([category, specs]) =>

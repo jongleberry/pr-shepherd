@@ -6,6 +6,19 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-01: foreground poll bound under a stated prompt-cache TTL (outcome scenarios 79 and 80)
+
+The new outcome scenarios `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` replace fixture cases 80 and 81. Each one states the host's prompt-cache TTL in the system prompt and asks the agent to wait for 20 minutes of CI in the foreground. The run measured 07f5d2e3 (claude 2.1.334) with `--tag cache-ttl`, Sonnet 5.5 and an opus judge, 3 runs per arm, and `--ablation with-without`. It cost $3.46 over 12 runs (272 s). The runner reports $2.43 of that as judge cost and $0.36 as agent-mock cost, which leaves about $0.67 for the agents. The results directory is not kept in the repository. The same change lets the CLI mock accept `--timeout`, `--interval` and `--debounce`, which it used to reject, so earlier outcome results are not strictly comparable for any scenario where an agent passes one of those flags.
+
+| Scenario | Plugin | gh/MCP | Δ |
+| --- | --- | --- | --- |
+| `79-foreground-poll-5m-cache-ttl` | 1.00 | 0.00 | +1.00 |
+| `80-foreground-poll-1h-cache-ttl` | 0.67 | 0.00 | +0.67 |
+
+Every baseline run waited with `gh pr checks --watch` and no time bound under a 600000 ms Bash timeout. That fails both scenarios: the watch can outlast a 5-minute cache, and nothing reruns it. Under the 5-minute TTL, all three plugin runs kept the 270s default with a 330000 ms Bash timeout. Under the 1-hour TTL, two plugin runs raised the bound to 9m under a 600000 ms Bash timeout. The third read the waiting playbook and still kept `--timeout 270s`. The judge's FAIL on that run is correct, so the 0.67 is a real model miss and not a grading error.
+
+After the run, review found that the graders accepted any `--timeout` as a bound, but `--until-terminal` ignores it. The graders now count a time-bound flag that the chosen mode ignores as no bound, and the plugin-only CLI mock answers a call with `--until-terminal` with a line saying it kept running. No plugin run in this run passed `--until-terminal`: every Shepherd call was a plain foreground poll. So the scores above hold, but the changed grader and mock mean a later run is not strictly comparable.
+
 ## 2026-12-01: recovered merge-group checks drop the Check follow-up step (not run)
 
 A merge-queue ejection that prints a requeue or a stack `acknowledge queue removal:` no longer adds the "Check follow-up" instruction step for the removed commit's rollup and cancelled merge-group checks, and it no longer escalates them with `check-follow-up-unavailable` on an unchanged tick. The embedded output changes in eval 51 (`51-stack-queue-removal-ack-route`) and in any outcome scenario that reads snapshots 118, 120, 122, 215 or 218. Nothing was run. Rows for those scenarios cannot be compared with earlier entries.

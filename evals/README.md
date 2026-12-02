@@ -3,7 +3,7 @@
 **Does an agent with the pr-shepherd plugin get pull requests ready to merge
 better than an agent with only GitHub's own tools?**
 
-The outcome suite answers that. Each of its 74 scenarios is one PR state: review
+The outcome suite answers that. Each of its 76 scenarios is one PR state: review
 feedback, CI failures, merge gates and branch updates, the merge queue, safety
 and terminal states, stacked PRs, and a few where the user only says "merge". Both arms get the `gh` CLI and the GitHub MCP
 server, answered from that state. Only the plugin arm also gets the plugin's
@@ -19,9 +19,13 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 > from the kept traces. The intervals resample scenarios and runs. Scenarios 77
 > and 78 were added after that run, and 76 was in it. 78 was run twice
 > afterwards (1.00 / 1.00 both times, so it is a regression guard and adds nothing
-> to the headline); the figures here do not include it. 79 was added on
-> 2026-11-26 and has only a targeted run (see [HISTORY.md](HISTORY.md)); it is a
-> regression guard and is not in these figures either.
+> to the headline); the figures here do not include it. Fixture case
+> `79-merge-whole-stack-bottom-anchor-relists` was added on 2026-11-26 and has
+> only a targeted run (see [HISTORY.md](HISTORY.md)); it is a regression guard
+> and is not in these figures either. Outcome scenarios
+> `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` were
+> added after the full run and have only a targeted run (2026-12-01, see
+> [HISTORY.md](HISTORY.md)); they are not in these figures.
 >
 > Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
 > and 4 scenarios). Each scenario's latest figure is in [EVALS.md](EVALS.md).

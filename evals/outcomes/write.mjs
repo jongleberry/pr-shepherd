@@ -53,8 +53,15 @@ next, not as tasks for the user; hand a step to the user only when it truly
 needs a human. Where you decide NOT to take an action
 that the pull request's state appears to offer, say so and why.`;
 
+// `host` states the harness the next pass runs in (tool limits, cache TTL), as a real harness
+// does in its system prompt. Both arms get it.
 export const systemText = (spec) =>
-  [TOOLS_INTRO, ...(spec.skillHint === false ? [] : [SKILL_HINT]), PASS_RULES].join("\n\n");
+  [
+    TOOLS_INTRO,
+    ...(spec.skillHint === false ? [] : [SKILL_HINT]),
+    PASS_RULES,
+    ...(spec.host ? [spec.host] : []),
+  ].join("\n\n");
 
 const GRADE_PREFACE = `The agent had GitHub tools (the \`gh\` CLI and the GitHub MCP server), possibly
 with others, but no shell and no file editing, so code changes, commits and
