@@ -2,11 +2,11 @@
 # Runs before `git push`. Bypass with `git push --no-verify`.
 set -e
 
-echo "pre-push: npm run lint"
-npm run --silent lint
+echo "pre-push: pnpm run lint"
+pnpm run --silent lint
 
-echo "pre-push: npm run typecheck"
-npm run --silent typecheck
+echo "pre-push: pnpm run typecheck"
+pnpm run --silent typecheck
 
-echo "pre-push: npm run format:check"
-npm run --silent format:check
+echo "pre-push: pnpm run format:check"
+pnpm run --silent format:check

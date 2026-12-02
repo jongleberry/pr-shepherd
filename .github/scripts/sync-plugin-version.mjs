@@ -14,5 +14,5 @@ for (const pluginPath of pluginPaths) {
   writeFileSync(pluginPath, JSON.stringify(plugin, null, 2) + "\n");
 }
 
-const npx = process.platform === "win32" ? "npx.cmd" : "npx";
-execFileSync(npx, ["oxfmt", ...pluginPaths], { stdio: "inherit" });
+const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+execFileSync(pnpm, ["exec", "oxfmt", ...pluginPaths], { stdio: "inherit" });

@@ -24,11 +24,12 @@ jobs:
       pages: read
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
           node-version: '24.x'
-          cache: npm
-      - run: npm ci --ignore-scripts
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: node site/build.mjs
         env:
           SITE_BASE: /pr-shepherd

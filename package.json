@@ -59,13 +59,13 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "prepare": "node scripts/install-husky.mjs && npm run build",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "prepare": "node scripts/install-husky.mjs && node scripts/build.mjs",
+    "prepublishOnly": "pnpm run typecheck && pnpm test && pnpm run build",
     "typecheck": "tsc --noEmit",
     "knip": "knip",
     "knip:production": "knip --production",
-    "lint:dead-code": "npm run --silent knip && npm run --silent knip:production",
-    "lint": "oxlint src/ test-helpers/ fixtures/*.mts test-cases/ plugins/ site/build.mjs site/serve.mjs site/lib/ && npm run --silent lint:dead-code",
+    "lint:dead-code": "pnpm run --silent knip && pnpm run --silent knip:production",
+    "lint": "oxlint src/ test-helpers/ fixtures/*.mts test-cases/ plugins/ site/build.mjs site/serve.mjs site/lib/ && pnpm run --silent lint:dead-code",
     "format": "oxfmt src/ test-helpers/ fixtures/*.mts test-cases/*.mts plugins/ docs/ README.md site/build.mjs site/serve.mjs site/lib/",
     "format:check": "oxfmt --check src/ test-helpers/ fixtures/*.mts test-cases/*.mts plugins/ docs/ README.md site/build.mjs site/serve.mjs site/lib/",
     "test": "vitest run",
@@ -93,6 +93,7 @@
     "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   },
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=22.19.0"
   }

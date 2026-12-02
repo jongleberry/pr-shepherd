@@ -177,7 +177,7 @@ rerun it:
 1. For each fixture to compare, add a sibling under `test-cases/fixtures/`
    whose name ends in `-playbook` and whose `input.json` adds
    `"args": ["--instructions", "playbook"]`. Then run
-   `npx vitest run test-cases -u` and review the new snapshots. The ten
+   `pnpm exec vitest run test-cases -u` and review the new snapshots. The ten
    `triage` fixtures behind cases `03`–`07`, `29`, `30`, `33`, `34`, `47` and
    `53` already have one.
 2. Generate the playbook arm outside `evals/` (the default suite and its

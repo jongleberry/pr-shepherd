@@ -79,7 +79,7 @@ The fixture suite (`evals/cases/`, generated into `evals/`) replays recorded
 Shepherd output and checks that the skill acts on it. It guards the CLI's
 output and the skill against regressions; its results are not reported here.
 When CLI output changes, regenerate the recorded prompts and token report
-before pushing. `npm test` does not check whether these generated files are in
+before pushing. `pnpm test` does not check whether these generated files are in
 sync.
 
 ```sh

@@ -178,7 +178,7 @@ There is no generator. The procedure:
    [`docs/exit-codes.md`](../docs/exit-codes.md) and the decision table in
    [`docs/iterate-flow.md`](../docs/iterate-flow.md) — don't just paste
    whatever the first run produces).
-2. Run `npx vitest run test-cases`. `toMatchFileSnapshot` **writes** the
+2. Run `pnpm exec vitest run test-cases`. `toMatchFileSnapshot` **writes** the
    missing snapshot files silently on a local run — it does not fail. **Read
    every generated file by eye before committing**, including any
    `output.rest.*` pair. A wrong snapshot is a passing test until someone reads

@@ -31,7 +31,7 @@ for (const entrypoint of ["bin/index.mjs", "bin/mcp-stdio.mjs"]) {
   chmodSync(entrypoint, 0o755);
 }
 
-// 5. Self-link into node_modules/.bin so `npx pr-shepherd` resolves to this build
+// 5. Self-link into node_modules/.bin so `pnpm exec pr-shepherd` resolves to this build
 try {
   unlinkSync("node_modules/.bin/pr-shepherd");
 } catch {}

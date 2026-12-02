@@ -75,7 +75,7 @@ args = ["--yes", "--package", "pr-shepherd@<version>", "pr-shepherd-mcp"]
 
 ### Local checkout
 
-After `npm install` (which builds `bin/`), `npx pr-shepherd-mcp` launches the checkout's server only while the current directory is this repository. In client config, store the built file by absolute path; a stored `npx pr-shepherd-mcp` would launch from the PR repo and miss this package's bin:
+After `pnpm install` (which builds `bin/`), `pnpm exec pr-shepherd-mcp` launches the checkout's server only while the current directory is this repository. In client config, store the built file by absolute path; a stored `pnpm exec pr-shepherd-mcp` would launch from the PR repo and miss this package's bin:
 
 ```bash
 claude mcp add --transport stdio --scope user pr-shepherd -- \

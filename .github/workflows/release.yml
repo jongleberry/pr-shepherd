@@ -42,16 +42,18 @@ jobs:
           ref: main
           token: ${{ secrets.RELEASE_TOKEN }}
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
-          cache: npm
+          cache: pnpm
 
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: npm run typecheck
-      - run: npm test
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run build
+      - run: pnpm run typecheck
+      - run: pnpm test
 
       - name: Configure git
         run: |
@@ -64,7 +66,7 @@ jobs:
           npm version "${{ inputs.bump }}" --no-git-tag-version
           VERSION=$(node -p "require('./package.json').version")
           node .github/scripts/sync-plugin-version.mjs
-          git add package.json package-lock.json .claude-plugin/plugin.json plugins/pr-shepherd/.claude-plugin/plugin.json plugins/pr-shepherd/.codex-plugin/plugin.json
+          git add package.json .claude-plugin/plugin.json plugins/pr-shepherd/.claude-plugin/plugin.json plugins/pr-shepherd/.codex-plugin/plugin.json
           git commit -m "chore(release): v$VERSION"
           git tag -a "v$VERSION" -m "v$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
