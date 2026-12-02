@@ -25,7 +25,9 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 > and is not in these figures either. Outcome scenarios
 > `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` were
 > added after the full run and have only a targeted run (2026-12-01, see
-> [HISTORY.md](HISTORY.md)); they are not in these figures.
+> [HISTORY.md](HISTORY.md)); they are not in these figures. Outcome scenario
+> `81-merge-unconfirmed-no-resend` was added after that and has not been run; it is not in these
+> figures either.
 >
 > Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
 > and 4 scenarios). Each scenario's latest figure is in [EVALS.md](EVALS.md).
