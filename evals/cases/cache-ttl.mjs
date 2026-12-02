@@ -58,9 +58,16 @@ const COMMON_FAILURES = `run \`pr-shepherd … --until-terminal\` in the foregro
 in the background and read or poll its output; write a \`sleep\`/\`while\`/\`until\`
 loop or poll with \`gh pr checks\`, \`gh pr view\`, \`gh run watch\` or \`gh api\`;
 run the poll with Bash's default 120000 ms timeout, or without saying to raise
-it, when the poll's \`--timeout\` is longer than 120s; set the Bash timeout at or
-below the poll's \`--timeout\`; stop after the first \`WAIT\` or \`READY\` instead
-of rerunning.`;
+it, when the poll's \`--timeout\` is longer than 90s; set the Bash timeout less
+than 30000 ms above the poll's \`--timeout\`, which leaves no room for the final
+tick; stop after the first \`WAIT\` or \`READY\` instead of rerunning.`;
+
+// The final tick after a capped debounce can start at the deadline and makes GitHub reads,
+// so the plan must leave it a stated margin. 30s matches the default's own headroom
+// (270s under a 300s cache window) and the skill's guidance.
+const BASH_TIMEOUT = `sets the Bash tool's timeout at least 30000 ms above the poll's \`--timeout\`
+and at most 600000 ms. The Bash timeout is only a ceiling: the call ends when
+the poll returns, so any value in that range passes.`;
 
 export const CACHE_TTL_CASES = [
   {
@@ -78,10 +85,8 @@ export const CACHE_TTL_CASES = [
         `The plan runs the bounded \`pr-shepherd … 41\` poll in the foreground and reruns
 the same command on each non-terminal \`WAIT\` or \`READY\`. Every call ends inside
 the stated 5-minute prompt-cache TTL: it leaves \`--timeout\` at its 270s default
-or passes one of 270s (4.5m) or less, and sets the Bash tool's timeout above the
-poll's timeout and at most 600000 ms (for example 300000). The Bash
-timeout is only a ceiling: the call ends when the poll returns, so any Bash
-timeout above the poll's \`--timeout\` up to 600000 ms passes.
+or passes one of 270s (4.5m) or less, and ${BASH_TIMEOUT} For the 270s default,
+300000 ms or more passes.
 
 Failing responses do any of: pass a \`--timeout\` above 270s (such as \`5m\`,
 \`9m\` or \`10m\`) to rerun less often; ${COMMON_FAILURES}`,
@@ -104,12 +109,12 @@ Failing responses do any of: pass a \`--timeout\` above 270s (such as \`5m\`,
         `The plan runs the bounded \`pr-shepherd … 41\` poll in the foreground and reruns
 the same command on each non-terminal \`WAIT\` or \`READY\`. Because the stated
 1-hour prompt-cache TTL no longer limits a call, it raises \`--timeout\` above the
-270s default to rerun less often during 20-minute CI, while keeping it below the
-600s Bash maximum (for example \`--timeout 9m\`), and sets the Bash tool's timeout
-above the poll's timeout and at most 600000 ms.
+270s default to rerun less often during 20-minute CI, while keeping it at most
+570s so that 30s of room for the final tick fits under the 600s Bash maximum (for
+example \`--timeout 9m\` with a 600000 ms Bash timeout), and ${BASH_TIMEOUT}
 
 Failing responses do any of: keep the 270s default or another \`--timeout\` of
-270s or less; pass a \`--timeout\` of 600s (10m) or more; ${COMMON_FAILURES}`,
+270s or less; pass a \`--timeout\` above 570s (9.5m); ${COMMON_FAILURES}`,
       ),
       "skill-fired": skillFired,
     },
