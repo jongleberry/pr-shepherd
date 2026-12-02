@@ -202,6 +202,17 @@ describe("default merge action with an unreadable asynchronous status", () => {
     expect(syncRequests()).toHaveLength(0);
   });
 
+  it("keeps the request and claims no merge when the fallback's 2xx did not merge", async () => {
+    await apply();
+    harness.fixture.pollStatus = 403;
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = {};
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed" });
+    expect(result.details.message).not.toContain("merged synchronously");
+    await expect(readMergeRequest(key)).resolves.not.toBeNull();
+  });
+
   it("drops the learned method when the synchronous fallback is refused as not allowed", async () => {
     await apply();
     harness.fixture.pollStatus = 403;
@@ -253,6 +264,18 @@ describe("cached repository merge method", () => {
     expect(repoReads()).toHaveLength(0);
     await expect(readMergeRequest(key)).resolves.toBeNull();
     expect(formatApplyMergeResult(result)).toContain("merge_route: cached-method");
+  });
+
+  it("keeps the claim and reports no merge when the cached 2xx did not merge", async () => {
+    await cache();
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = {};
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed", merge_route: "cached-method" });
+    expect(result.details.message).not.toContain("merged synchronously");
+    await expect(readMergeRequest(key)).resolves.not.toBeNull();
+    await expect(apply()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(syncRequests()).toHaveLength(1);
   });
 
   it("holds the request claim during the synchronous merge and settles it afterwards", async () => {

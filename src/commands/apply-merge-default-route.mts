@@ -75,7 +75,7 @@ export function unroutedDefaultMessage(status: number, resolution: DefaultMergeR
 }
 
 /** GitHub names a disabled method in its 405, unlike the 405 of a pull that is not mergeable. */
-export function isMethodRefusal(error: unknown): boolean {
+function isMethodRefusal(error: unknown): boolean {
   return (
     error instanceof GitHubRequestError &&
     error.status === 405 &&
@@ -114,39 +114,46 @@ export async function cachedDefaultMethod(
 }
 
 /**
- * Merge synchronously with the cached method, under the request claim the caller already holds.
- * Settles the claim like the other routes: a merged or definitely refused attempt retires it, an
- * unknown outcome keeps it so no duplicate is sent blindly.
+ * The synchronous SHA-guarded merge both routes share, under the request claim the caller holds.
+ * Only a merged answer retires the claim and earns the success suffix. A 2xx that did not merge
+ * keeps the claim, so a repeat reports the unknown outcome instead of resubmitting. A definite 4xx
+ * refusal retires it; an unknown outcome (5xx, network) keeps it. A disabled method (405) also
+ * drops the repository's cached method.
  */
-export async function mergeWithCachedMethod(ctx: {
+export async function settleSyncMerge(ctx: {
   repo: RepoInfo;
   pr: number;
   key: { owner: string; repo: string; pr: number };
   method: MergeMethod;
   options: RestMergeOptions;
   factory: ReturnType<typeof mergeResultFactory>;
+  suffix: string;
+  route: NonNullable<ApplyMergeResult["merge_route"]>;
 }): Promise<ApplyMergeResult> {
-  const { repo, pr, key, method, options, factory } = ctx;
+  const { repo, pr, key, method, options, factory, suffix, route } = ctx;
   try {
     const response = await requestRestSyncMerge(repo, pr, {
       requireSha: options.requireSha,
       mergeMethod: method,
     });
-    await clearMergeRequest(key);
+    const merged = response.status === "merged";
+    if (merged) await clearMergeRequest(key);
     return {
-      ...factory.project({
-        ...response,
-        details: {
-          ...response.details,
-          message: `${response.details.message} (merged synchronously with the cached repository merge method)`,
-        },
-      }),
-      merge_route: "cached-method",
+      ...factory.project(
+        merged
+          ? {
+              ...response,
+              details: { ...response.details, message: `${response.details.message} ${suffix}` },
+            }
+          : response,
+      ),
+      merge_route: route,
     };
   } catch (error) {
     if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500)
       await clearMergeRequest(key);
-    if (isMethodRefusal(error)) await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
+    if (options.mergeAction === "default" && isMethodRefusal(error))
+      await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
     throw error;
   }
 }

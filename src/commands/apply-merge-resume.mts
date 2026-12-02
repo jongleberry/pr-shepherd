@@ -3,18 +3,12 @@ import { GitHubRequestError } from "../github/errors.mts";
 import {
   getRestMerge,
   matchesRestMergeRequest,
-  requestRestSyncMerge,
   type RestMergeOptions,
 } from "../github/rest-merge.mts";
-import { clearRepoMergeMethod } from "../state/merge-method-cache.mts";
-import {
-  clearMergeRequest,
-  writeMergeRequestStatus,
-  type MergeRequestRecord,
-} from "../state/merge-request.mts";
+import { writeMergeRequestStatus, type MergeRequestRecord } from "../state/merge-request.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import {
-  isMethodRefusal,
+  settleSyncMerge,
   rememberRepoMergeMethod,
   resolveDefaultMergeMethod,
   unroutedDefaultMessage,
@@ -83,34 +77,19 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
 const unreadableStatusMessage = (status: number) =>
   `The asynchronous merge status is unavailable (${status}). The PR is not merged; its request outcome is unknown and no duplicate was submitted.`;
 
-async function syncFallback(
+function syncFallback(
   ctx: ResumeContext,
-  mergeMethod: NonNullable<RestMergeOptions["mergeMethod"]>,
+  method: NonNullable<RestMergeOptions["mergeMethod"]>,
 ): Promise<ApplyMergeResult> {
   const { repo, pr, key, options, factory } = ctx;
-  try {
-    const response = await requestRestSyncMerge(repo, pr, {
-      requireSha: options.requireSha,
-      mergeMethod,
-    });
-    await clearMergeRequest(key);
-    return {
-      ...factory.project({
-        ...response,
-        details: {
-          ...response.details,
-          message: `${response.details.message} (merged synchronously: the asynchronous status was unreadable)`,
-        },
-      }),
-      merge_route: "sync-fallback",
-    };
-  } catch (error) {
-    // A definite refusal (not mergeable, head changed) retires the stale request so the next
-    // command starts a fresh guarded attempt; an unknown outcome keeps the record and retries.
-    if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500)
-      await clearMergeRequest(key);
-    if (options.mergeAction === "default" && isMethodRefusal(error))
-      await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
-    throw error;
-  }
+  return settleSyncMerge({
+    repo,
+    pr,
+    key,
+    method,
+    options,
+    factory,
+    suffix: "(merged synchronously: the asynchronous status was unreadable)",
+    route: "sync-fallback",
+  });
 }

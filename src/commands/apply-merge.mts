@@ -10,7 +10,7 @@ import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
-import { cachedDefaultMethod, mergeWithCachedMethod } from "./apply-merge-default-route.mts";
+import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
 import { supersedeUnreadableDefault } from "./apply-merge-supersede.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
@@ -142,13 +142,15 @@ async function submitApplyMerge(
   // Recovery may have selected an older durable intent; retain its unique generation token.
   record = (await readMergeRequest(key))!;
   if (cachedMethod)
-    return mergeWithCachedMethod({
+    return settleSyncMerge({
       repo,
       pr,
       key,
       method: cachedMethod,
       options,
       factory: { failed, project },
+      suffix: "(merged synchronously with the cached repository merge method)",
+      route: "cached-method",
     });
   let response: RestMergeResponse;
   try {
