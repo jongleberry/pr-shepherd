@@ -48,7 +48,7 @@ The bare command accepts `--interval`, `--timeout`, `--debounce`, `--quiet-statu
 ### `--until-terminal`
 
 - Ordinary `WAIT` and `MARK_READY` stay inside the poll, including the first tick after a `TRIAGE` debounce window (for example CI starting after a push; the bounded poll still returns that post-debounce `WAIT`). `--quiet-status` keeps unchanged WAIT ticks out of agent context.
-- It returns `READY` while a clean ready-delay counts down; `TRIAGE` or stack-level `SHEPHERD` after `--debounce` (`poll.debounce-seconds`, default 1m, `0` disables); `MERGE`; a non-terminal quota warning (follow its cadence and rerun without `--timeout`); and terminal `CANCEL` / `ESCALATE`. Debounce ticks set `persistSeen: false`; seen markers and first-look suppression wait for the post-window tick.
+- It returns `READY` while a clean ready-delay counts down; `TRIAGE` or stack-level `SHEPHERD` after `--debounce` (`poll.debounce-seconds`, default 1m, `0` disables; a bounded poll ends the window at its `--timeout`); `MERGE`; a non-terminal quota warning (follow its cadence and rerun without `--timeout`); and terminal `CANCEL` / `ESCALATE`. Debounce ticks set `persistSeen: false`; seen markers and first-look suppression wait for the post-window tick.
 - After any other non-terminal result (including `[READY]` and a quota-warning `WAIT` or `MARK_READY`), follow `## Instructions` and run the same command again. `[READY]` is non-terminal: rerun when `remainingSeconds` elapses and invent no unrelated work. If you own a later layer of this stack or another stack, continue that work and schedule the rerun. A parent of more than one stack delegates that wait to the worker that owns the stack.
 
 ### Watcher lock

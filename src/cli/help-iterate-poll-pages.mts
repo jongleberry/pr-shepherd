@@ -86,7 +86,7 @@ Durations accept s/m/h suffixes: 30s, 4.5m, 1h. A bare number uses each flag's d
 for --interval/--timeout/--debounce, minutes for --ready-delay/--stall-timeout); decimals are allowed only with
 an explicit unit (4.5m).
 Each WAIT tick writes a stderr line naming what it is waiting on by default; poll.quiet-status can change that default, --quiet-status/--no-quiet-status override it, and --verbose emits detailed per-tick lines.
-TRIAGE debounce writes a remaining-seconds line to stderr. --timeout does not cut an in-flight debounce short.
+TRIAGE debounce writes a remaining-seconds line to stderr. --timeout covers the debounce: the window ends at the poll deadline, and one last tick then returns the action it finds (TRIAGE while the work is still there).
 With --until-terminal, --timeout is ignored for WAIT ticks and polling continues until READY, TRIAGE, MERGE, CANCEL, or ESCALATE. With --merge, --timeout still bounds WAIT ticks; it only continues through MARK_READY while polling remains within that timeout.
 
 Exit codes: same as iterate (the final tick's action/reason decides the code).

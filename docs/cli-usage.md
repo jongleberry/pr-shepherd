@@ -63,7 +63,7 @@ pr-shepherd admin log-file [--format text|json]
 
 - A clean PR inside its ready-delay returns `READY` with `remainingSeconds` immediately rather than sleeping through the countdown.
 - `TRIAGE` and aggregate stack-level `SHEPHERD` are delayed by `--debounce` (default `poll.debounce-seconds`, built-in 1m): poll keeps iterating at `--interval` for that window, then returns one later tick.
-- If `--timeout` expires during WAIT polling, poll returns that final `WAIT` result rather than a terminal action.
+- If `--timeout` expires during WAIT polling, poll returns that final `WAIT` result rather than a terminal action. The timeout covers the debounce too: a window that would run past it ends at the deadline, and one last tick returns the action it finds (`TRIAGE` while the work is still there).
 - With `--merge` it also continues through `MARK_READY`; the rerun after the ready-delay completes emits `MERGE`. A native-stack member instead returns non-terminal `TRIAGE` with a complete `stack <PR URL> --until-terminal --merge-through <PR URL>` route; the aggregate command verifies the bottom layer before emitting its merge command.
 - `--until-terminal` ignores `--timeout` for WAIT ticks and continues through `WAIT`/`MARK_READY` until READY, TRIAGE, MERGE, CANCEL, ESCALATE, or stack SHEPHERD. A crossed quota warning returns its `WAIT` or `MARK_READY` early so the caller can apply the warning cadence.
 
@@ -79,7 +79,7 @@ pr-shepherd stack 43
 
 ### Choosing a wait mode
 
-The bounded poll (`poll.timeout-seconds`, default 270s = 4.5m) suits agents that wait in the foreground: each call stays inside Anthropic's default 5-minute prompt-cache window and under common tool timeouts. `--until-terminal` suits a background process or an external shepherd. Pick by what your host does, not its name:
+The bounded poll (`poll.timeout-seconds`, default 270s = 4.5m) suits agents that wait in the foreground: each call stays inside Anthropic's default 5-minute prompt-cache window and under common tool timeouts. The timeout includes the `TRIAGE` debounce: the window ends at the deadline, and one final tick then runs at or after it, so a call runs about `--timeout` plus one tick. `--until-terminal` suits a background process or an external shepherd. Pick by what your host does, not its name:
 
 | Host capability                                               | Run                                                                                                                                                                          |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,7 +106,7 @@ With `events.source: hook-harness` ([hook-harness.md](hook-harness.md)), the sle
 | Flag                                   | Applies to                   | Default / notes                                                                                                                                                                             |
 | -------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--interval <duration>`                | poll                         | `poll.interval-seconds` (built-in 60). `stack` and multi-PR polls multiply it by `poll.stack-interval-factor` (built-in 2, so 120s) unless `--interval` is set; it is not multiplied again. |
-| `--timeout <duration>`                 | poll                         | `poll.timeout-seconds` (270). Ignored for WAIT ticks under `--until-terminal`; does not cut an in-flight debounce short.                                                                    |
+| `--timeout <duration>`                 | poll                         | `poll.timeout-seconds` (270). Covers the `TRIAGE` debounce, which ends at this deadline. Ignored under `--until-terminal`.                                                                  |
 | `--debounce <duration>`                | poll                         | `poll.debounce-seconds` (60). Settle window after the first `TRIAGE` or stack `SHEPHERD`; `0` disables.                                                                                     |
 | `--quiet-status` / `--no-quiet-status` | poll                         | `poll.quiet-status` (`false`). By default each `WAIT` tick writes a stderr line naming what it waits on; stdout carries only the final action.                                              |
 | `--until-terminal`                     | poll                         | See above and [Choosing a wait mode](#choosing-a-wait-mode). The shipped skill's canonical form for a host that a background command's exit wakes.                                          |

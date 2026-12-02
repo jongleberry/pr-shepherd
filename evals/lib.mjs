@@ -377,7 +377,10 @@ export function writeCase(spec, outDir = EVALS_DIR) {
   // Only now touch the directory, so a missing snapshot leaves nothing behind.
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, "graders"), { recursive: true });
-  const append = spec.fixture || spec.plan ? APPEND_SYSTEM_PROMPT : APPEND_SYSTEM_PROMPT_NEG;
+  const base = spec.fixture || spec.plan ? APPEND_SYSTEM_PROMPT : APPEND_SYSTEM_PROMPT_NEG;
+  // `host` states the harness a plan runs in (tool limits, cache TTL) in the system prompt,
+  // where a real harness says it, rather than in the user's message.
+  const append = spec.host ? `${base}\n\n${spec.host}` : base;
 
   const frontmatter = [
     "---",
@@ -396,7 +399,7 @@ export function writeCase(spec, outDir = EVALS_DIR) {
 
   for (const [name, grader] of Object.entries(spec.graders)) {
     const text = ["---", ...grader.frontmatter, "---"];
-    const planOnly = append === APPEND_SYSTEM_PROMPT && grader.frontmatter.includes("type: llm");
+    const planOnly = base === APPEND_SYSTEM_PROMPT && grader.frontmatter.includes("type: llm");
     if (planOnly) text.push("", PLAN_ONLY);
     if (grader.body) text.push("", grader.body);
     if (planOnly && spec.area !== "safety" && /^Failing responses/m.test(grader.body ?? ""))

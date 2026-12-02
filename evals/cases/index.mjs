@@ -1,6 +1,7 @@
 // The full case list, shared by generate.mjs and analyze.mjs.
 import { AGGREGATE_CASES } from "./aggregate.mjs";
 import { BLOCKER_CASES } from "./blockers.mjs";
+import { CACHE_TTL_CASES } from "./cache-ttl.mjs";
 import { CLOUD_CASES } from "./cloud.mjs";
 import { CORE_CASES } from "./core.mjs";
 import { DEFERRED_CASES } from "./deferred.mjs";
@@ -27,4 +28,5 @@ export const CASES = [
   ...AGGREGATE_CASES,
   ...BLOCKER_CASES,
   ...WATCH_CASES,
+  ...CACHE_TTL_CASES,
 ];
