@@ -104,11 +104,14 @@ function removedQueueRecoveryAvailable(
     !checks.some((check) => check.scope === "merge_group" && check.commitOid === removedCommit)
   )
     return false;
+  const removed = checks.filter(
+    (check) => check.scope === "merge_group" && check.commitOid === removedCommit,
+  );
+  // A paused approval gate on the queue commit needs a human; recovery would later drop it.
+  if (removed.some((check) => check.conclusion === "ACTION_REQUIRED")) return false;
   // Rollup and cancelled jobs on the queue commit carry no evidence of their own; one failure
   // with evidence is enough to judge the ejection.
-  return checks
-    .filter((check) => check.scope === "merge_group" && check.commitOid === removedCommit)
-    .some(hasQueueRecoveryEvidence);
+  return removed.some(hasQueueRecoveryEvidence);
 }
 
 export function unavailableMergeResult(
