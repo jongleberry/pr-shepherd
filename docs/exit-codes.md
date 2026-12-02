@@ -28,25 +28,25 @@ POSIX has one success code, so clean finishes share it. The `reason` field disti
 
 ## 10–19 — PR state
 
-Emitted by `iterate`, the default `pr-shepherd [PR]`, and the aggregate commands once a report was fetched. The code names the result's `action`. `17` is the exception: it names a lock, not an action, and is printed before anything is fetched.
+Emitted by `iterate`, the default `pr-shepherd [PR]`, and the aggregate commands once a report was fetched. The code names the result's `action`. `17` is the exception: it names a lock, not an action, and is printed before anything is fetched. `admin watch-status <PR>` also exits `17` when a live watcher holds the PR and `0` when none does; it fetches and polls nothing and prints no `## Instructions`.
 
-| Code | Action          | Meaning                                                              | Terminal? |
-| ---- | --------------- | -------------------------------------------------------------------- | --------- |
-| 10   | `wait`, `ready` | Nothing to do yet, or a clean PR whose ready-delay is still counting | No        |
-| 11   | `mark_ready`    | Draft PR was converted to ready for review                           | No        |
-| 12   | `triage`        | Agent work required — see the printed instructions                   | No        |
-| 13   | `escalate`      | Human attention required                                             | Yes       |
-| 14   | `cancel`        | PR closed without merging (`reason: "closed"`)                       | Yes       |
-| 15   | `merge`         | Run the emitted merge or merge-queue command                         | No        |
-| 16   | `shepherd`      | Run the listed one-PR sessions, then recheck the stack               | No        |
-| 17   | `watched`       | Another live `pr-shepherd` already watches every requested PR        | No        |
+| Code | Action          | Meaning                                                                                                               | Terminal? |
+| ---- | --------------- | --------------------------------------------------------------------------------------------------------------------- | --------- |
+| 10   | `wait`, `ready` | Nothing to do yet, or a clean PR whose ready-delay is still counting                                                  | No        |
+| 11   | `mark_ready`    | Draft PR was converted to ready for review                                                                            | No        |
+| 12   | `triage`        | Agent work required — see the printed instructions                                                                    | No        |
+| 13   | `escalate`      | Human attention required                                                                                              | Yes       |
+| 14   | `cancel`        | PR closed without merging (`reason: "closed"`)                                                                        | Yes       |
+| 15   | `merge`         | Run the emitted merge or merge-queue command                                                                          | No        |
+| 16   | `shepherd`      | Run the listed one-PR sessions, then recheck the stack                                                                | No        |
+| 17   | `watched`       | Another live `pr-shepherd` already watches every requested PR (for `admin watch-status`: a live watcher holds the PR) | No        |
 
 - **`wait` and `ready` (10) are not errors and not a signal to give up.** `wait` means nothing is actionable right now, including when `poll --timeout` gives up mid-wait and prints the last `wait` tick. `ready` means the PR is clean with `remainingSeconds` of ready-delay left; `--until-terminal` returns it instead of sleeping through the countdown. A script that asks "is the PR done?" should treat 10 like 12/13/16: not finished. Only `0` is a successful terminal state.
 - `mark_ready` (11) is non-terminal. `pr-shepherd [PR]` stops on it by default; `--until-terminal` keeps polling through it.
 - `triage` (12) is always non-terminal: complete the printed work, then repeat the same CLI command (or schedule another MCP `iterate` tick).
 - `shepherd` (16) is stack-level and non-terminal: complete the listed one-PR sessions and rerun the same `stack` command. A mixed stack may surface human blockers on this tick; it returns `escalate` only once no shepherdable session remains.
 - `escalate` (13) is the only human handoff.
-- `watched` (17) means the run polled nothing. The repeating commands (`pr-shepherd [PR ...]`, `--until-terminal`, `stack`) hold one lock per PR while they watch it, and another live process already holds every PR this run asked for. The output lists each PR, the holder's PID, and the holder's flags, with `## Instructions` to leave that watcher running, or to stop its PID and rerun if its flags (for example `--merge`) are not what you need. See [Watcher lock](actions.md#watcher-lock). When only some requested PRs are held, the run watches the rest, prints the same report on stderr, and exits with the code of its own result.
+- `watched` (17) means the run polled nothing. The repeating commands (`pr-shepherd [PR ...]`, `--until-terminal`, `stack`) hold one lock per PR while they watch it, and another live process already holds every PR this run asked for. The output lists each PR, the holder's PID, and the holder's flags, with `## Instructions` to leave that watcher running, or to stop its PID and rerun if its flags (for example `--merge`) are not what you need. See [Watcher lock](actions.md#watcher-lock). For `admin watch-status`, exit `17` means a live watcher holds the PR (the output names its PID and flags) and exit `0` means none does; it is a read-only check, not the `cancel` success. When only some requested PRs are held, the run watches the rest, prints the same report on stderr, and exits with the code of its own result.
 
 **Aggregate commands.** Explicit multi-PR polling returns the highest-priority row outcome, in this order: `escalate`, `triage`, `merge`, `mark_ready`, `wait`, closed-only `cancel`, then successful `cancel`. Native `stack` maps its `nextAction` directly:
 

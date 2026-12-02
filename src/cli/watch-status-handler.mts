@@ -2,12 +2,13 @@ import { EXIT } from "../exit-codes.mts";
 import { getRepoInfo } from "../github/client.mts";
 import { readLiveWatcher } from "../state/watch-lock.mts";
 import { parseCommonArgs } from "./args.mts";
-import { USAGE } from "./help.mts";
+import { maybePrintHelp, USAGE } from "./help.mts";
 import { rejectUnknownFlags } from "./unknown-flags.mts";
 
 /** `admin watch-status <PR>`: prints whether a live watcher holds the PR; exit 17 if so, else 0. */
 export async function handleWatchStatus(args: string[]): Promise<void> {
   const command = "admin watch-status";
+  if (maybePrintHelp(args, command)) return;
   if (rejectUnknownFlags(args, command, [])) return;
   const { prNumber, global, extra } = parseCommonArgs(args);
   if (prNumber === undefined || extra.length > 0) {

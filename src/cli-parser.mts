@@ -54,6 +54,7 @@ export async function main(argv: string[]): Promise<void> {
     extracted.args[0] === "-v" ||
     extracted.args[0] === "playbook" ||
     (extracted.args[0] === "admin" && extracted.args[1] === "log-file") ||
+    (extracted.args[0] === "admin" && extracted.args[1] === "watch-status") ||
     (extracted.args[0] === "journal" && extracted.args[1] === "extract")
   ) {
     return dispatch(dispatched);

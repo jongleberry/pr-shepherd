@@ -38,6 +38,14 @@ afterEach(() => {
 });
 
 describe("handleWatchStatus", () => {
+  it("prints help before rejecting flags or reading state", async () => {
+    await handleWatchStatus(["--help", "--bogus"]);
+    expect(out.join("")).toContain("pr-shepherd admin watch-status");
+    expect(err).toEqual([]);
+    expect(process.exitCode).toBeUndefined();
+    expect(getRepoInfo).not.toHaveBeenCalled();
+  });
+
   it("exits 0 and says not watched when no lock exists, without creating state", async () => {
     await handleWatchStatus(["7"]);
     expect(out.join("")).toBe(`${repo.owner}/${repo.name}#7 is not watched.\n`);

@@ -54,6 +54,16 @@ describe("main — config validation", () => {
     expect(mockLoadConfig).not.toHaveBeenCalled();
   });
 
+  it("still reports watch status when the config is invalid", async () => {
+    mockLoadConfig.mockImplementation(() => {
+      throw new ShepherdError("invalid config", EXIT.CONFIG);
+    });
+    await main(["node", "shepherd", "admin", "watch-status", "acme/none#987654321"]);
+    expect([undefined, EXIT.WATCHED]).toContain(process.exitCode);
+    expect(mockLoadConfig).not.toHaveBeenCalled();
+    expect(stderr).not.toHaveBeenCalled();
+  });
+
   it("rethrows unexpected errors", async () => {
     mockLoadConfig.mockImplementation(() => {
       throw new Error("disk on fire");
