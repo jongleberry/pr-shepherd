@@ -393,9 +393,29 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
   const commentMinimizeIds = report.comments.minimizeIds ?? actionableComments.map((c) => c.id);
   const belongsToActiveWorkflowRun = (check: AgentCheck): boolean =>
     check.runId !== null && inProgressWorkflowRunIds.has(check.runId);
+  const recovery = buildRemovedQueueRecovery(report, failingAgentChecks, opts.merge);
+  const requeue = recovery && !("unavailable" in recovery) ? recovery : undefined;
+  const acknowledgmentRecovery = buildStackQueueRemovalAcknowledgment(report, failingAgentChecks);
+  const queueRemovalAcknowledgment =
+    acknowledgmentRecovery && !("unavailable" in acknowledgmentRecovery)
+      ? acknowledgmentRecovery
+      : undefined;
+  // A queue ejection that prints a requeue or a stack acknowledgment already judged the removed commit's failures;
+  // rollups and cancellations on it carry no evidence of their own and need no investigation.
+  const requeueCommit =
+    requeue || queueRemovalAcknowledgment
+      ? report.mergeQueue?.latestRemoval?.beforeCommitOid
+      : undefined;
+  const recoveredQueueCheck = (check: AgentCheck): boolean =>
+    requeueCommit !== undefined &&
+    check.scope === "merge_group" &&
+    check.commitOid === requeueCommit &&
+    // A paused approval gate needs a human whatever the requeue judged.
+    check.conclusion !== "ACTION_REQUIRED";
   const manualFollowUpChecks = failingAgentChecks.filter(
     (check) =>
       !releasedCheckNames.has(check.name) &&
+      !recoveredQueueCheck(check) &&
       !belongsToActiveWorkflowRun(check) &&
       checkFollowUp(check) !== undefined,
   );
@@ -414,6 +434,7 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
   const evidenceChecks = failingAgentChecks.filter(
     (check) =>
       !releasedCheckNames.has(check.name) &&
+      !recoveredQueueCheck(check) &&
       !belongsToActiveWorkflowRun(check) &&
       !activeFailures.includes(check) &&
       isEvidenceFollowUpCheck(check, Boolean(report.mergeQueue?.inQueue)),
@@ -438,6 +459,7 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
     failingAgentChecks.some(
       (check) =>
         !activeFailures.includes(check) &&
+        !recoveredQueueCheck(check) &&
         (releasedCheckNames.has(check.name) ||
           belongsToActiveWorkflowRun(check) ||
           (checkFollowUp(check) === undefined && !evidenceChecks.includes(check))),
@@ -566,13 +588,6 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
             bottomPr: report.stackBottomPr,
           })
         : undefined;
-  const recovery = buildRemovedQueueRecovery(report, failingAgentChecks, opts.merge);
-  const requeue = recovery && !("unavailable" in recovery) ? recovery : undefined;
-  const acknowledgmentRecovery = buildStackQueueRemovalAcknowledgment(report, failingAgentChecks);
-  const queueRemovalAcknowledgment =
-    acknowledgmentRecovery && !("unavailable" in acknowledgmentRecovery)
-      ? acknowledgmentRecovery
-      : undefined;
   const ejectionCommit = currentEjectionCommit(report, failingAgentChecks);
   const queueEjection: QueueEjectionRecovery | undefined = !ejectionCommit
     ? undefined

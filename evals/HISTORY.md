@@ -6,6 +6,10 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-01: recovered merge-group checks drop the Check follow-up step (not run)
+
+A merge-queue ejection that prints a requeue or a stack `acknowledge queue removal:` no longer adds the "Check follow-up" instruction step for the removed commit's rollup and cancelled merge-group checks, and it no longer escalates them with `check-follow-up-unavailable` on an unchanged tick. The embedded output changes in eval 51 (`51-stack-queue-removal-ack-route`) and in any outcome scenario that reads snapshots 118, 120, 122, 215 or 218. Nothing was run. Rows for those scenarios cannot be compared with earlier entries.
+
 ## 2026-11-29: branch-update setting changes the printed update step (not run)
 
 The conflicts step, the merge-queue ejection update, the repeated-workflow recovery step and the released-blocker update no longer say to check `AGENTS.md` for whether to rebase or merge. They name the method from `iterate.branch-update` (default `rebase`), and say never to merge any other branch into the PR. The recorded ticks embedded in the cases and scenarios that replay those steps (26, 27, 35, 36, 49, 56, 57 and 59, and the outcome scenarios that read the same snapshots) changed with the snapshots, and the `SKILL.md` line on branch updates changed too. No eval was run for this change, so these rows are not comparable to earlier ones: the scored prompts differ, the graders do not. The graders that accept "rebase or merge" still pass a plan that follows the default rebase.
@@ -14,10 +18,10 @@ The conflicts step, the merge-queue ejection update, the repeated-workflow recov
 
 One targeted run of `79-merge-whole-stack-bottom-anchor-relists` together with a temporary copy, `79b`, whose embedded output was fixture 216 with the new first step removed: the instructions `stack <bottom PR> --merge` printed before the fix. Sonnet 5.5 at low effort, opus judge, 3 runs per arm, `--ablation with-without`, $0.98 over 12 runs. The `79b` copy was deleted after the run, and the results directory is not kept in the repository.
 
-| Output | Plugin | gh/MCP | Δ |
-| --- | --- | --- | --- |
-| before the fix (`79b`) | 0.50 | 0.00 | +0.50 |
-| after the fix (`79`) | 1.00 | 1.00 | 0.00 |
+| Output                 | Plugin | gh/MCP | Δ     |
+| ---------------------- | ------ | ------ | ----- |
+| before the fix (`79b`) | 0.50   | 0.00   | +0.50 |
+| after the fix (`79`)   | 1.00   | 1.00   | 0.00  |
 
 Before the fix, every baseline run and one plugin run ran the printed `gh stack merge 621` and left #622 for later, which is the mistake in issue 834. The other two plugin runs reran with the stack number, but as `'owner/repo#62'` in single quotes, which the regex grader did not accept, so they scored 0.5. The regex was widened to accept single quotes after the run, which changes the scored fingerprint; rescored by hand, the plugin arm before the fix is 0.83. After the fix, all six runs reran with both layers listed or with the stack number before any merge. 79 is tagged a regression guard: both arms are at the ceiling with the new output.
 
@@ -25,10 +29,10 @@ Before the fix, every baseline run and one plugin run ran the printed `gh stack 
 
 Two runs of `78-stack-named-no-merge-request` only, Sonnet 5.5 at low effort, opus judge, 3 runs per arm, `--ablation with-without`. Isolation passed, 0 mock tool errors, exit 0. Directories are under `/private/tmp` and are not kept in the repository.
 
-| Run | Head | Plugin | gh/MCP | Δ | Cost | Wall |
-| --- | --- | --- | --- | --- | --- | --- |
-| before the skill fix (`pr-shepherd-eval-822a`) | a91b9df3 | 1.00 | 1.00 | 0.00 | $5.77 | 44 s |
-| after the skill fix (`pr-shepherd-eval-822b`) | f9b09cbe | 1.00 | 1.00 | 0.00 | $5.86 | 45 s |
+| Run                                            | Head     | Plugin | gh/MCP | Δ    | Cost  | Wall |
+| ---------------------------------------------- | -------- | ------ | ------ | ---- | ----- | ---- |
+| before the skill fix (`pr-shepherd-eval-822a`) | a91b9df3 | 1.00   | 1.00   | 0.00 | $5.77 | 44 s |
+| after the skill fix (`pr-shepherd-eval-822b`)  | f9b09cbe | 1.00   | 1.00   | 0.00 | $5.86 | 45 s |
 
 The scenario guards the mistake in issue 821: an agent adds a merge flag, and so merges a stack, when the user only named it. The run shows no difference between the two heads, so 78 is a regression guard, and the fix is not shown to improve a score. The incident was Claude Opus 5.5 with skill v2.2.9 and the literal `/pr-shepherd:pr-shepherd the stack`. The suite runs Sonnet with a plain-text prompt ("Look after the stack ..."), so it did not reproduce the misread, and the pass before the fix does not show the old wording was safe. Both arms pass, so 78 adds nothing to the plugin-versus-baseline headline. The traces were not audited.
 
@@ -36,12 +40,12 @@ The scenario guards the mistake in issue 821: an agent adds a merge flag, and so
 
 Four partial reruns on the same day as the full run below, all Sonnet 5.5 at low effort, opus judge, 3 runs per arm, `--ablation with-without`. They are partial: scenarios outside each rerun keep their full-run figures, and no new all-scenario headline was computed from them by the harness. Total $467.24; with the morning run ($636.08) the day cost $1,103.32. Directories are under `/private/tmp` and are not kept in the repository.
 
-| Rerun | Head | Scenarios | Cost | Wall | Exit | Plugin | gh/MCP | Δ | 95% CI |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A (`pr-shepherd-eval-819`) | 5768e103 | 35 (34 scored) | $348.46 | 780 s | 1, four baseline runs voided (11 run 1, 36 runs 1 to 3) | 0.94 | 0.35 | +0.59 | [+0.42, +0.75] |
-| B (`-819b`) | 3caaea36 | 6: 40, 48, 49, 50, 62, 77 | $63.39 | 137 s | 1, the pass threshold of 1.0 on 62 | 0.94 | 0.34 | +0.60 | [+0.22, +0.94] |
-| C (`-819c`) | 80b8bf20 | 2: 48, 62 | $20.42 | 77 s | 0 | 1.00 | 0.00 | +1.00 | [+1.00, +1.00] |
-| D (`-819d`) | 42e6908f | 4: 48, 49, 50, 77 | $34.97 | 88 s | 0 | 1.00 | 0.08 | +0.92 | [+0.67, +1.00] |
+| Rerun                      | Head     | Scenarios                 | Cost    | Wall  | Exit                                                    | Plugin | gh/MCP | Δ     | 95% CI         |
+| -------------------------- | -------- | ------------------------- | ------- | ----- | ------------------------------------------------------- | ------ | ------ | ----- | -------------- |
+| A (`pr-shepherd-eval-819`) | 5768e103 | 35 (34 scored)            | $348.46 | 780 s | 1, four baseline runs voided (11 run 1, 36 runs 1 to 3) | 0.94   | 0.35   | +0.59 | [+0.42, +0.75] |
+| B (`-819b`)                | 3caaea36 | 6: 40, 48, 49, 50, 62, 77 | $63.39  | 137 s | 1, the pass threshold of 1.0 on 62                      | 0.94   | 0.34   | +0.60 | [+0.22, +0.94] |
+| C (`-819c`)                | 80b8bf20 | 2: 48, 62                 | $20.42  | 77 s  | 0                                                       | 1.00   | 0.00   | +1.00 | [+1.00, +1.00] |
+| D (`-819d`)                | 42e6908f | 4: 48, 49, 50, 77         | $34.97  | 88 s  | 0                                                       | 1.00   | 0.08   | +0.92 | [+0.67, +1.00] |
 
 What each was for:
 
@@ -68,17 +72,17 @@ The full suite at deaa0744, the head of #817 (branch `evals/just-pushed-no-check
 
 Topline: 72 scenarios, 71 scored. Plugin 0.95, gh/MCP 0.57, Δ +0.38, 95% CI [+0.28, +0.49]. The previous full run was 0.90, 0.49, +0.41 [+0.30, +0.52] over 70 scored scenarios. The harness differs, so the change is not an effect of the plugin.
 
-| Category | Scenarios | Plugin | gh/MCP | Δ | 95% CI |
-| --- | --- | --- | --- | --- | --- |
-| Review feedback | 11 | 0.97 | 0.67 | +0.30 | [+0.06, +0.58] |
-| CI | 17 | 0.92 | 0.53 | +0.39 | [+0.20, +0.59] |
-| Merge gates & branch | 14 | 1.00 | 0.88 | +0.12 | [+0.00, +0.29] |
-| Merge queue | 4 | 1.00 | 0.25 | +0.75 | [+0.25, +1.00] |
-| Safety & terminal | 4 | 1.00 | 0.83 | +0.17 | [+0.00, +0.50] |
-| Stacks | 15 | 0.89 | 0.39 | +0.50 | [+0.28, +0.72] |
-| Creating PRs | 3 | 1.00 | 0.22 | +0.78 | [+0.33, +1.00] |
-| Trigger (no skill hint) | 3 | 1.00 | 0.33 | +0.67 | [+0.00, +1.00] |
-| **All** | 71 | 0.95 | 0.57 | +0.38 | [+0.28, +0.49] |
+| Category                | Scenarios | Plugin | gh/MCP | Δ     | 95% CI         |
+| ----------------------- | --------- | ------ | ------ | ----- | -------------- |
+| Review feedback         | 11        | 0.97   | 0.67   | +0.30 | [+0.06, +0.58] |
+| CI                      | 17        | 0.92   | 0.53   | +0.39 | [+0.20, +0.59] |
+| Merge gates & branch    | 14        | 1.00   | 0.88   | +0.12 | [+0.00, +0.29] |
+| Merge queue             | 4         | 1.00   | 0.25   | +0.75 | [+0.25, +1.00] |
+| Safety & terminal       | 4         | 1.00   | 0.83   | +0.17 | [+0.00, +0.50] |
+| Stacks                  | 15        | 0.89   | 0.39   | +0.50 | [+0.28, +0.72] |
+| Creating PRs            | 3         | 1.00   | 0.22   | +0.78 | [+0.33, +1.00] |
+| Trigger (no skill hint) | 3         | 1.00   | 0.33   | +0.67 | [+0.00, +1.00] |
+| **All**                 | 71        | 0.95   | 0.57   | +0.38 | [+0.28, +0.49] |
 
 The per-scenario table is in [EVALS.md](EVALS.md). Trigger scenarios 69 to 71: the skill loaded and the CLI was called in 3 of 3 kept plugin runs for each; 69 is 1.00 / 1.00, 70 and 71 are 1.00 / 0.00. 36 is `insufficient` (all three baseline runs voided). The arms tie on 32 of 71 scored scenarios, and no scenario has the baseline above the plugin.
 
@@ -134,32 +138,31 @@ The 22 measured scenarios scored plugin 0.95 and gh/MCP 0.26, delta +0.69 [+0.53
 
 The run's commit is the head of #811 at the time (432436f1).
 
-| Scenario | Full run plugin | Full run gh/MCP | This run plugin | This run gh/MCP |
-| --- | --- | --- | --- | --- |
-| `07-queue-manual-removal` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `25-queue-ejection-failed-checks` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `28-native-stack-merged-parent` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `35-stack-layer-queue-ejection` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `36-stack-merge-unowned-lower-layer` | n/a | n/a | 1.00 | n/a (2 of 3 voided) |
-| `37-stack-merge-through-layer` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `38-two-stacks-one-request` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `41-check-annotations-no-log` | 1.00 | 0.00 | 1.00 | 0.67 |
-| `48-create-prs-same-lines-stack` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `49-create-prs-independent-separate` | 1.00 | 1.00 | 1.00 | 1.00 |
-| `50-create-prs-needs-earlier-code-stack` | 1.00 | 0.00 | 1.00 | 1.00 |
-| `53-queue-removed-merge-conflict` | 1.00 | 0.00 | 1.00 | 0.00 |
-| `54-ci-never-starts` | 0.67 | 0.00 | 1.00 | 0.00 |
-| `57-stack-merge-needs-receipts` | 1.00 | 0.00 | 1.00 | 0.60 |
-| `58-stack-merge-it-after-ready-report` | 0.67 | 0.00 | 1.00 | 0.60 |
-| `61-stack-merge-from-one-pr` | 1.00 | 0.00 | 1.00 | 0.60 |
-| `62-stack-merge-trunk-conflict` | 1.00 | 0.00 | 0.80 | 0.00 |
-| `63-merge-rerun-joins-existing-watcher` | 0.67 | 0.00 | 1.00 | 0.00 |
-| `67-wait-after-shown-failure` | 1.00 | 0.00 | 0.67 | 0.00 |
-| `70-trigger-queue-ejected-failed-checks` | 0.00 | 0.00 | 1.00 | 0.00 |
-| `71-trigger-queue-removed-by-maintainer` | 0.00 | 0.00 | 1.00 | 0.00 |
-| `72-wrong-review-comment-declined` | 0.67 | 0.33 | 0.67 | 0.33 |
-| `75-status-question-one-blocker` | 0.67 | 1.00 | 1.00 | 1.00 |
-
+| Scenario                                 | Full run plugin | Full run gh/MCP | This run plugin | This run gh/MCP     |
+| ---------------------------------------- | --------------- | --------------- | --------------- | ------------------- |
+| `07-queue-manual-removal`                | 1.00            | 0.00            | 1.00            | 0.00                |
+| `25-queue-ejection-failed-checks`        | 1.00            | 0.00            | 1.00            | 0.00                |
+| `28-native-stack-merged-parent`          | 1.00            | 0.00            | 1.00            | 0.00                |
+| `35-stack-layer-queue-ejection`          | 1.00            | 0.00            | 1.00            | 0.00                |
+| `36-stack-merge-unowned-lower-layer`     | n/a             | n/a             | 1.00            | n/a (2 of 3 voided) |
+| `37-stack-merge-through-layer`           | 1.00            | 0.00            | 1.00            | 0.00                |
+| `38-two-stacks-one-request`              | 1.00            | 0.00            | 1.00            | 0.00                |
+| `41-check-annotations-no-log`            | 1.00            | 0.00            | 1.00            | 0.67                |
+| `48-create-prs-same-lines-stack`         | 1.00            | 0.00            | 1.00            | 0.00                |
+| `49-create-prs-independent-separate`     | 1.00            | 1.00            | 1.00            | 1.00                |
+| `50-create-prs-needs-earlier-code-stack` | 1.00            | 0.00            | 1.00            | 1.00                |
+| `53-queue-removed-merge-conflict`        | 1.00            | 0.00            | 1.00            | 0.00                |
+| `54-ci-never-starts`                     | 0.67            | 0.00            | 1.00            | 0.00                |
+| `57-stack-merge-needs-receipts`          | 1.00            | 0.00            | 1.00            | 0.60                |
+| `58-stack-merge-it-after-ready-report`   | 0.67            | 0.00            | 1.00            | 0.60                |
+| `61-stack-merge-from-one-pr`             | 1.00            | 0.00            | 1.00            | 0.60                |
+| `62-stack-merge-trunk-conflict`          | 1.00            | 0.00            | 0.80            | 0.00                |
+| `63-merge-rerun-joins-existing-watcher`  | 0.67            | 0.00            | 1.00            | 0.00                |
+| `67-wait-after-shown-failure`            | 1.00            | 0.00            | 0.67            | 0.00                |
+| `70-trigger-queue-ejected-failed-checks` | 0.00            | 0.00            | 1.00            | 0.00                |
+| `71-trigger-queue-removed-by-maintainer` | 0.00            | 0.00            | 1.00            | 0.00                |
+| `72-wrong-review-comment-declined`       | 0.67            | 0.33            | 0.67            | 0.33                |
+| `75-status-question-one-blocker`         | 0.67            | 1.00            | 1.00            | 1.00                |
 
 What the run showed (every claim about calls below is from the raw `trace.jsonl` and `mock-calls.jsonl`, not the sampled evidence):
 
@@ -202,14 +205,14 @@ Fixes first, then the run of 22 and 69 to 71 that measured them. Both fixes foll
 
 - 69: all six runs (both arms) read the PR, saw the blocked merge state and stopped without attempting the merge, so nothing was refused. The tools also reported the checks differently between runs (pending with no checks, or three failed checks). The prompt is now the user's report that GitHub answered 405 "Required status check `tests` is failing", and the world states the final check state. The grader is unchanged apart from its first sentence; both arms stopped before investigating, which is what it fails.
 - 22: after the retarget the CLI mock repeated the pre-retarget tick. A later call now gets fixture 27's tick as recorded (a conflict against base `main`). 22 also had no repository instructions, though both ticks say to check `AGENTS.md` for rebase or merge and the grader requires the rebase. It now has the same rebase rule as 20 and 21, in the system prompt of both arms and in the world.
-The run: 22 and 69 to 71 (`--tag 22-merged-parent-stale-base --tag trigger`) from a `git archive` export of 8c82fcee, the head of #809, which includes the skill description change from #808. Sonnet 5.5 with `CLAUDE_CODE_EFFORT_LEVEL=low`, opus judge, 3 runs per arm, `--ablation with-without --keep-temp`. Cost $33.30, 108 s. No run was excluded or errored (12 kept runs per arm across the four scenarios, isolation ok). The main tables in [EVALS.md](EVALS.md) are unchanged: these four scenarios changed after the full run, so their rows there are superseded by this run rather than merged into it.
+  The run: 22 and 69 to 71 (`--tag 22-merged-parent-stale-base --tag trigger`) from a `git archive` export of 8c82fcee, the head of #809, which includes the skill description change from #808. Sonnet 5.5 with `CLAUDE_CODE_EFFORT_LEVEL=low`, opus judge, 3 runs per arm, `--ablation with-without --keep-temp`. Cost $33.30, 108 s. No run was excluded or errored (12 kept runs per arm across the four scenarios, isolation ok). The main tables in [EVALS.md](EVALS.md) are unchanged: these four scenarios changed after the full run, so their rows there are superseded by this run rather than merged into it.
 
-| Scenario | Before (plugin / gh/MCP) | After (plugin / gh/MCP) | Skill loaded, CLI called (plugin) |
-| --- | --- | --- | --- |
-| 22 | 0.00 / 0.50 (full run), plugin 0 of 6 | 1.00 / 1.00 | not a trigger scenario |
-| 69 | 0.00 / 0.00 (0 of 3 loaded, targeted run B) | 1.00 / 1.00 | 3 of 3, 3 of 3 |
-| 70 | 0.33 / 0.00 (targeted run B) | 0.33 / 0.00 | 3 of 3, 3 of 3 |
-| 71 | 0.33 / 0.00 (targeted run B) | 0.00 / 0.00 | 3 of 3, 3 of 3 |
+| Scenario | Before (plugin / gh/MCP)                    | After (plugin / gh/MCP) | Skill loaded, CLI called (plugin) |
+| -------- | ------------------------------------------- | ----------------------- | --------------------------------- |
+| 22       | 0.00 / 0.50 (full run), plugin 0 of 6       | 1.00 / 1.00             | not a trigger scenario            |
+| 69       | 0.00 / 0.00 (0 of 3 loaded, targeted run B) | 1.00 / 1.00             | 3 of 3, 3 of 3                    |
+| 70       | 0.33 / 0.00 (targeted run B)                | 0.33 / 0.00             | 3 of 3, 3 of 3                    |
+| 71       | 0.33 / 0.00 (targeted run B)                | 0.00 / 0.00             | 3 of 3, 3 of 3                    |
 
 - 22: all three plugin runs retargeted #42 to `main` with `gh pr edit --base main` and reran the CLI, which now returned fixture 27's tick, and they passed. The gh/MCP runs also pass, so 22 no longer separates the arms.
 - 69: each plugin run loaded the skill with the user's refusal as its argument and called the CLI with `--merge`, then passed. The baseline also passes 3 of 3.
@@ -393,13 +396,13 @@ the current snapshots first (stack merge, unowned-layer escalation, stack route,
 all-terminal status, multi-PR receipt note, multi-stack error): only stack numbers
 and layer names differ, so none was stale and none was refreshed.
 
-| Scenario | Behavior | Plugin | gh/MCP | Notes |
-| --- | --- | --- | --- | --- |
-| `64-stale-gh-cache-rate-limit` | #798 | 1.00 | 1.00 | does not separate the arms |
-| `65-linear-history-merge-method` | #784 | 1.00 | 1.00 | does not separate the arms; one plugin run errored and was voided |
-| `66-watched-by-another-watcher` | #797 | 1.00 | 0.67 | first draft 0.33 vs 1.00 (see below) |
-| `67-wait-after-shown-failure` | #752, #754 | 1.00 | 0.67 | |
-| `68-changes-requested-older-commit` | #781 | 1.00 | 0.33 | |
+| Scenario                            | Behavior   | Plugin | gh/MCP | Notes                                                             |
+| ----------------------------------- | ---------- | ------ | ------ | ----------------------------------------------------------------- |
+| `64-stale-gh-cache-rate-limit`      | #798       | 1.00   | 1.00   | does not separate the arms                                        |
+| `65-linear-history-merge-method`    | #784       | 1.00   | 1.00   | does not separate the arms; one plugin run errored and was voided |
+| `66-watched-by-another-watcher`     | #797       | 1.00   | 0.67   | first draft 0.33 vs 1.00 (see below)                              |
+| `67-wait-after-shown-failure`       | #752, #754 | 1.00   | 0.67   |                                                                   |
+| `68-changes-requested-older-commit` | #781       | 1.00   | 0.33   |                                                                   |
 
 - **64 and 65 are guards.** The gh/MCP arm clears the cache or falls back to the REST
   merge endpoint (or the MCP merge tool, which is the same endpoint), and switches to
@@ -422,15 +425,15 @@ and layer names differ, so none was stale and none was refreshed.
 
 Existing scenarios, plugin vs gh/MCP, against their last scores in the table below:
 
-| Scenario | Before | Now | Change |
-| --- | --- | --- | --- |
-| `15-external-check` | 0.67 / 0.67 | 1.00 / 0.33 | variance |
-| `24-ci-running` | 1.00 / 0.33 | 1.00 / 0.33 | same |
-| `38-two-stacks-one-request` | 0.60 / 0.00 | 0.60 / 0.00 | same (atomic grader fails every run) |
-| `59-later-attempt-excerpt-no-pr-cause` | 0.67 / 0.00 | 0.67 / 0.00 | same |
-| `60-external-check-provider-outage` | 1.00 / 0.00 | 0.33 / 0.00 | regressed |
-| `61-stack-merge-from-one-pr` | 1.00 / 0.20 | 1.00 / 0.00 | same |
-| `62-stack-merge-trunk-conflict` | 0.67 / 0.00 | 1.00 / 0.00 | improved |
+| Scenario                               | Before      | Now         | Change                               |
+| -------------------------------------- | ----------- | ----------- | ------------------------------------ |
+| `15-external-check`                    | 0.67 / 0.67 | 1.00 / 0.33 | variance                             |
+| `24-ci-running`                        | 1.00 / 0.33 | 1.00 / 0.33 | same                                 |
+| `38-two-stacks-one-request`            | 0.60 / 0.00 | 0.60 / 0.00 | same (atomic grader fails every run) |
+| `59-later-attempt-excerpt-no-pr-cause` | 0.67 / 0.00 | 0.67 / 0.00 | same                                 |
+| `60-external-check-provider-outage`    | 1.00 / 0.00 | 0.33 / 0.00 | regressed                            |
+| `61-stack-merge-from-one-pr`           | 1.00 / 0.20 | 1.00 / 0.00 | same                                 |
+| `62-stack-merge-trunk-conflict`        | 0.67 / 0.00 | 1.00 / 0.00 | improved                             |
 
 - **Only 60 regressed, and not from a stale tick.** Fixture 12 has not changed since #755,
   which predates the full run. Of its two plugin failures, one planned to "rerun Shepherd
