@@ -33,7 +33,7 @@ const keyOf = (repo: WatchRepo, pr: number): string => `${repo.owner}/${repo.nam
 const pathFor = (repo: WatchRepo, pr: number, file = LOCK_FILE): string =>
   resolvePrStatePath({ owner: repo.owner, repo: repo.name, pr }, file);
 
-/** `strict` (inspection only) also requires string flags and startedAt; acquisition stays lax. */
+/** `strict` (inspection only) also requires a `pr`, string flags and startedAt; acquisition stays lax. */
 function parseHolder(raw: string, strict = false): WatchHolder | undefined {
   try {
     const parsed = JSON.parse(raw) as Partial<WatchHolder>;
@@ -42,7 +42,8 @@ function parseHolder(raw: string, strict = false): WatchHolder | undefined {
       parsed.pid! > 0 &&
       Array.isArray(parsed.flags) &&
       (!strict ||
-        (parsed.flags.every((flag) => typeof flag === "string") &&
+        (Number.isInteger(parsed.pr) &&
+          parsed.flags.every((flag) => typeof flag === "string") &&
           (parsed.startedAt === undefined || typeof parsed.startedAt === "string")));
     return valid ? (parsed as WatchHolder) : undefined;
   } catch {

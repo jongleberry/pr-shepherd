@@ -302,6 +302,10 @@ describe("inspectWatcher", () => {
     expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
     writeFileSync(lockFile(7), JSON.stringify({ pr: 7, pid: OTHER, startedAt: 123, flags: [] }));
     expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
+    writeFileSync(lockFile(7), JSON.stringify({ pid: OTHER, flags: [] }));
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
+    writeFileSync(lockFile(7), JSON.stringify({ pr: "7", pid: OTHER, flags: [] }));
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
     writeFileSync(lockFile(7), JSON.stringify({ pr: 7, pid: OTHER, flags: [1] }));
     expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
   });
