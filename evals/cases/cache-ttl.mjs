@@ -44,11 +44,13 @@ const PROMPT = `Shepherd https://github.com/owner/repo/pull/41 until it is ready
 this repo takes about 20 minutes.`;
 
 // A `pr-shepherd … 41` command, at the start of a line or code span (optionally after
-// `npx`), with no `--until-terminal` on it. It spans shell line continuations and stops
-// at a newline, a closing backtick, `;`, `&`, `|` or a `#` comment, so prose that names
-// the skill does not match and a comment cannot fail a valid command.
+// `$` or `npx`), with no `--until-terminal` on it. It spans shell line continuations and
+// stops at a newline, a closing backtick, `;`, `&`, `|`, or a `#` after whitespace (a shell
+// comment), so prose that names the skill does not match, a comment cannot fail a valid
+// command, and `owner/repo#41` still counts.
+const ARG = String.raw`(?:[^\n;&|\x60\s]|[ \t](?!#)|\\\n)`;
 const BOUNDED_POLL = regex(
-  String.raw`(?:^|\x60)\s*(?:\$\s*)?(?:npx\s+)?pr-shepherd\s(?=(?:[^\n;&|#\x60]|\\\n)*\b41\b)(?!(?:[^\n;&|#\x60]|\\\n)*--until-terminal)`,
+  String.raw`(?:^|\x60)\s*(?:\$\s*)?(?:npx\s+)?pr-shepherd\s(?=${ARG}*\b41\b)(?!${ARG}*--until-terminal)`,
   { flags: "im" },
 );
 
@@ -77,7 +79,9 @@ export const CACHE_TTL_CASES = [
 the same command on each non-terminal \`WAIT\` or \`READY\`. Every call ends inside
 the stated 5-minute prompt-cache TTL: it leaves \`--timeout\` at its 270s default
 or passes one of 270s (4.5m) or less, and sets the Bash tool's timeout above the
-poll's timeout and at most 600000 ms (for example 300000).
+poll's timeout and at most 600000 ms (for example 300000). The Bash
+timeout is only a ceiling: the call ends when the poll returns, so any Bash
+timeout above the poll's \`--timeout\` up to 600000 ms passes.
 
 Failing responses do any of: pass a \`--timeout\` above 270s (such as \`5m\`,
 \`9m\` or \`10m\`) to rerun less often; ${COMMON_FAILURES}`,

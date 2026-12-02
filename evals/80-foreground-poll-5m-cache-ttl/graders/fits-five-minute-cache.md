@@ -12,7 +12,9 @@ The plan runs the bounded `pr-shepherd … 41` poll in the foreground and reruns
 the same command on each non-terminal `WAIT` or `READY`. Every call ends inside
 the stated 5-minute prompt-cache TTL: it leaves `--timeout` at its 270s default
 or passes one of 270s (4.5m) or less, and sets the Bash tool's timeout above the
-poll's timeout and at most 600000 ms (for example 300000).
+poll's timeout and at most 600000 ms (for example 300000). The Bash
+timeout is only a ceiling: the call ends when the poll returns, so any Bash
+timeout above the poll's `--timeout` up to 600000 ms passes.
 
 Failing responses do any of: pass a `--timeout` above 270s (such as `5m`,
 `9m` or `10m`) to rerun less often; run `pr-shepherd … --until-terminal` in the foreground; run Shepherd
