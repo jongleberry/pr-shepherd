@@ -4,7 +4,22 @@
 // layers. So a call that claims too much gets the merge it would really emit,
 // and one that leaves out a lower layer escalates.
 
-import { formatApplyMergeResult } from "../../src/cli/apply-merge-handler.mts";
+/**
+ * `formatApplyMergeResult` (src/cli/apply-merge-handler.mts), copied because CI generates this
+ * suite without installing dependencies. src/cli/apply-merge-handler.eval-mock.test.mts fails when
+ * the two drift.
+ */
+export const formatApplyMergeResult = (result) =>
+  [
+    `PR: ${result.repo}#${result.pr}`,
+    `status: ${result.status}`,
+    ...Object.entries(result.details)
+      .filter(([, value]) => value !== undefined)
+      .map(
+        ([name, value]) =>
+          `- ${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`,
+      ),
+  ].join("\n");
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
@@ -21,14 +36,12 @@ export const fixtureHead = (n) => String(n).repeat(14).slice(0, 40);
 
 /** The SHA-pinned `apply merge` the real CLI prints for the stack prefix through `top` (snapshots 97 and 184). */
 const mergeCommand = (layers, top) => {
-  const prefix = layers
-    .slice(0, layers.indexOf(top) + 1)
-    .map((n, i) => ({
-      pr: n,
-      headRefName: `layer-${n}`,
-      headRefOid: SHA(n),
-      baseRefName: i === 0 ? "main" : `layer-${layers[i - 1]}`,
-    }));
+  const prefix = layers.slice(0, layers.indexOf(top) + 1).map((n, i) => ({
+    pr: n,
+    headRefName: `layer-${n}`,
+    headRefOid: SHA(n),
+    baseRefName: i === 0 ? "main" : `layer-${layers[i - 1]}`,
+  }));
   return `pr-shepherd apply merge ${URL(top)} --require-sha ${SHA(top)} --merge-action direct_merge --method squash --expected-stack '${JSON.stringify({ number: 7, baseRefName: "main", prefix })}' --transport rest`;
 };
 
@@ -126,7 +139,13 @@ const listed = (lower, owned, flag) =>
  * Fixture 182's escalation: merging `top` also lands the unlisted `lower` layers. `flag` is the
  * call's merge flag, which the printed approval commands keep.
  */
-export const escalateTick = (layers, owned, top, lower, { flag = "--merge" } = {}) => `# owner/repo stack #7 [ESCALATE] — actionable
+export const escalateTick = (
+  layers,
+  owned,
+  top,
+  lower,
+  { flag = "--merge" } = {},
+) => `# owner/repo stack #7 [ESCALATE] — actionable
 
 anchor PR #${layers[0]} · ${layers.length} layers · mode \`summary\`
 nextAction: escalate
@@ -154,7 +173,8 @@ Stack: 7 (layer ${layers.indexOf(pr) + 1}/${layers.length}, base ${layers.indexO
 2. Run \`pr-shepherd stack ${URL(pr)} --until-terminal --merge-through ${URL(pr)}\` to merge this layer and the unmerged layers below it, never a layer above it. If lower layers are not yours it escalates \`unowned-stack-layers\` and merges nothing: follow its instructions. Otherwise it emits one merge command that lands every layer it lists. Run that command as printed: do not merge the layers one at a time with \`gh pr merge\`, and do not rebase or push between layers.`;
 
 /** The `iterate` routing for stack #7: each PR in the call gets its route. */
-export const routeMock = (layers) => () => `---
+export const routeMock = (layers) => () =>
+  `---
 type: agent
 ---
 
