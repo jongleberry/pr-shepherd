@@ -22,8 +22,8 @@ export interface MergeRequestRecord {
   replacementToken?: string;
 }
 type Key = { owner: string; repo: string; pr: number };
-const path = (key: Key) => resolvePrStatePath(key, "merge-async.json");
-const generation = (record: MergeRequestRecord) =>
+export const mergeRequestPath = (key: Key) => resolvePrStatePath(key, "merge-async.json");
+export const mergeRequestGeneration = (record: MergeRequestRecord) =>
   createHash("sha256")
     .update(
       JSON.stringify([
@@ -40,20 +40,20 @@ const generation = (record: MergeRequestRecord) =>
     .digest("hex")
     .slice(0, 24);
 const statusPath = (key: Key, record: MergeRequestRecord) =>
-  resolvePrStatePath(key, `merge-async-status-${generation(record)}.json`);
+  resolvePrStatePath(key, `merge-async-status-${mergeRequestGeneration(record)}.json`);
 
 export async function readMergeRequest(key: Key): Promise<MergeRequestRecord | null> {
   let raw: string;
   try {
-    raw = await readFile(path(key), "utf8");
+    raw = await readFile(mergeRequestPath(key), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
-  const record = parseRecord(raw);
+  const record = parseMergeRequest(raw);
   try {
-    const status = parseRecord(await readFile(statusPath(key, record), "utf8"));
-    if (generation(status) !== generation(record))
+    const status = parseMergeRequest(await readFile(statusPath(key, record), "utf8"));
+    if (mergeRequestGeneration(status) !== mergeRequestGeneration(record))
       throw new Error("Asynchronous merge status does not match its persisted intent");
     return status;
   } catch (error) {
@@ -62,7 +62,7 @@ export async function readMergeRequest(key: Key): Promise<MergeRequestRecord | n
   }
 }
 
-function parseRecord(raw: string): MergeRequestRecord {
+export function parseMergeRequest(raw: string): MergeRequestRecord {
   const record = JSON.parse(raw) as MergeRequestRecord;
   if (
     record?.version !== 1 ||
@@ -91,9 +91,9 @@ function parseRecord(raw: string): MergeRequestRecord {
 
 /** Persist intent exclusively before contacting GitHub; another process cannot submit it twice. */
 export async function claimMergeRequest(key: Key, record: MergeRequestRecord): Promise<boolean> {
-  await mkdir(dirname(path(key)), { recursive: true });
+  await mkdir(dirname(mergeRequestPath(key)), { recursive: true });
   try {
-    await writeFile(path(key), `${JSON.stringify(record)}\n`, { flag: "wx" });
+    await writeFile(mergeRequestPath(key), `${JSON.stringify(record)}\n`, { flag: "wx" });
     return true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
@@ -116,7 +116,7 @@ export async function replaceFailedMergeRequest(
       ))
   )
     return false;
-  const stem = resolvePrStatePath(key, `merge-async-successor-${generation(previous)}`);
+  const stem = resolvePrStatePath(key, `merge-async-successor-${mergeRequestGeneration(previous)}`);
   const candidate = { ...next, replacementToken: randomUUID() };
   const source = `${stem}-${candidate.replacementToken}.json`;
   let created = false;
@@ -132,7 +132,7 @@ export async function replaceFailedMergeRequest(
       published = true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      persisted = parseRecord(await readFile(`${stem}.json`, "utf8"));
+      persisted = parseMergeRequest(await readFile(`${stem}.json`, "utf8"));
       if (!persisted.replacementToken)
         throw new Error("Merge successor has no recovery token; reconcile its outcome");
       if (
@@ -147,7 +147,7 @@ export async function replaceFailedMergeRequest(
     if (JSON.stringify(await readMergeRequest(key)) !== JSON.stringify(previous)) return false;
     try {
       // Never recreate this source: its absence means another caller already consumed the intent.
-      await rename(`${stem}-${persisted.replacementToken}.json`, path(key));
+      await rename(`${stem}-${persisted.replacementToken}.json`, mergeRequestPath(key));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
       throw error;
@@ -164,21 +164,11 @@ export async function replaceFailedMergeRequest(
  * surfaced to the caller, and a rerun starts a fresh guarded attempt instead of replaying it.
  */
 export async function clearMergeRequest(key: Key): Promise<void> {
-  await rm(path(key), { force: true });
-}
-
-/** Retire a request only while the path still holds exactly the record the caller read. */
-export async function clearMergeRequestIf(
-  key: Key,
-  expected: MergeRequestRecord,
-): Promise<boolean> {
-  if (JSON.stringify(await readMergeRequest(key)) !== JSON.stringify(expected)) return false;
-  await clearMergeRequest(key);
-  return true;
+  await rm(mergeRequestPath(key), { force: true });
 }
 
 export async function writeMergeRequest(key: Key, record: MergeRequestRecord): Promise<void> {
-  await writeRecord(path(key), record);
+  await writeRecord(mergeRequestPath(key), record);
 }
 
 /** A delayed status poll can update only its own intent, never a later main request. */

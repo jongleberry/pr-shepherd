@@ -1,17 +1,31 @@
-import { describe, expect, it } from "vitest";
-import { key, input } from "../../test-helpers/github/merge-boundary-support.mts";
-import {
-  claimMergeRequest,
-  clearMergeRequestIf,
-  readMergeRequest,
-  type MergeRequestRecord,
-} from "./merge-request.mts";
+import * as fs from "node:fs/promises";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { directory, key, input } from "../../test-helpers/github/merge-boundary-support.mts";
+import { claimMergeRequest, readMergeRequest, type MergeRequestRecord } from "./merge-request.mts";
+import { clearMergeRequestIf } from "./merge-request-clear.mts";
 
+vi.mock("node:fs/promises", { spy: true });
+const actual = await vi.importActual<typeof fs>("node:fs/promises");
 const record = (startedAtUnix: number): MergeRequestRecord => ({
   version: 1,
   options: input,
   startedAtUnix,
 });
+const mainPath = () => join(directory, key.owner, key.repo, String(key.pr), "merge-async.json");
+
+/** Runs `race` once, right after the first read of the request, as a paused process would. */
+function raceAfterFirstRead(race: () => Promise<void>) {
+  let fired = false;
+  vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
+    const result = await actual.readFile(...args);
+    if (!fired && String(args[0]).includes("merge-async.json")) {
+      fired = true;
+      await race();
+    }
+    return result;
+  });
+}
 
 describe("clearMergeRequestIf", () => {
   it("removes the request it was given", async () => {
@@ -25,9 +39,42 @@ describe("clearMergeRequestIf", () => {
     await claimMergeRequest(key, record(2));
     await expect(clearMergeRequestIf(key, record(1))).resolves.toBe(false);
     await expect(readMergeRequest(key)).resolves.toEqual(record(2));
+    expect(await fs.readdir(join(directory, key.owner, key.repo, String(key.pr)))).toEqual([
+      "merge-async.json",
+    ]);
   });
 
   it("leaves nothing to remove when the request is already gone", async () => {
     await expect(clearMergeRequestIf(key, record(1))).resolves.toBe(false);
+  });
+
+  it("restores a record it cannot read instead of destroying it", async () => {
+    await fs.mkdir(join(directory, key.owner, key.repo, String(key.pr)), { recursive: true });
+    await fs.writeFile(mainPath(), "corrupt");
+    await expect(clearMergeRequestIf(key, record(1))).resolves.toBe(false);
+    await expect(fs.readFile(mainPath(), "utf8")).resolves.toBe("corrupt");
+  });
+
+  it("never deletes a newer claim made by a process that ran while this one paused", async () => {
+    const mine = record(1);
+    await claimMergeRequest(key, mine);
+    raceAfterFirstRead(async () => {
+      await fs.rm(mainPath(), { force: true });
+      await claimMergeRequest(key, record(2));
+    });
+    await clearMergeRequestIf(key, mine);
+    await expect(readMergeRequest(key)).resolves.toEqual(record(2));
+  });
+
+  it("drops a mismatched moved copy when a newer claim already holds the path", async () => {
+    await claimMergeRequest(key, record(2));
+    raceAfterFirstRead(async () => {
+      await claimMergeRequest(key, record(3));
+    });
+    await expect(clearMergeRequestIf(key, record(1))).resolves.toBe(false);
+    await expect(readMergeRequest(key)).resolves.toEqual(record(3));
+    expect(await fs.readdir(join(directory, key.owner, key.repo, String(key.pr)))).toEqual([
+      "merge-async.json",
+    ]);
   });
 });

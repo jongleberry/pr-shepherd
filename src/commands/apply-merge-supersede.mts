@@ -1,5 +1,6 @@
 import type { RestMergeOptions } from "../github/rest-merge.mts";
-import { clearMergeRequestIf, type MergeRequestRecord } from "../state/merge-request.mts";
+import { clearMergeRequestIf } from "../state/merge-request-clear.mts";
+import type { MergeRequestRecord } from "../state/merge-request.mts";
 
 /**
  * The retry an unreadable `default` status named (`direct_merge` with a method, same head)
