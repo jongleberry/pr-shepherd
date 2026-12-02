@@ -41,7 +41,9 @@ Pick the subcommand from the first word of \`args\`:
 - \`suggest\`: SUGGEST.
 - anything else: ITERATE, but only when every argument is a PR number, PR URL
   or \`owner/repo#N\`, or one of \`--until-terminal\`, \`--merge\`,
-  \`--merge-ready\`, \`--merge-through PR\` and \`--format json|text\`, or
+  \`--merge-ready\`, \`--merge-through PR\`, \`--format json|text\` and the timing options
+  \`--timeout\`, \`--interval\` and \`--debounce\` (each with a duration such as \`270s\`
+  or \`9m\`), or
   there are no arguments. If any other word or flag appears, a first word that
   is not a subcommand included, print exactly \`error: unrecognized arguments\`
   then \`exit code 2\`, and nothing else. Never compose an answer for a call

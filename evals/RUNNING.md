@@ -327,6 +327,15 @@ stay in. After the tables it prints one line per trigger scenario with how many 
 plugin runs loaded the skill (the `skill-fired` grader) and how many called the CLI.
 The first full run read 0 of 9; the description is unchanged.
 
+The two scenarios tagged `cache-ttl` (79 and 80, category "Waiting") check the foreground wait
+rule in `references/waiting.md`. Their `host` field adds a sentence to the system prompt in both
+arms, as a real harness does: the next pass runs as a foreground subagent with a Bash tool
+(per-call timeout, 600000 ms maximum) and states its prompt-cache TTL (5 minutes in 79, 1 hour
+in 80). The prompt, host and grader are tool-neutral, as the arm-isolation check requires. The
+grader checks the wait's time bound (Shepherd's `--timeout`) and the stated Bash timeout: the
+5-minute run keeps the bound at or under 270s, the 1-hour run raises it above 270s and keeps it
+at or under 570s, and both state a Bash timeout at least 30s above the bound.
+
 `analyze.mjs` prints the category and scenario tables with bootstrap 95%
 intervals. A scenario's interval resamples its runs. The category and All intervals
 resample scenarios with replacement, then runs within each chosen scenario, so a

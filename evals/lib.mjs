@@ -378,9 +378,6 @@ export function writeCase(spec, outDir = EVALS_DIR) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, "graders"), { recursive: true });
   const base = spec.fixture || spec.plan ? APPEND_SYSTEM_PROMPT : APPEND_SYSTEM_PROMPT_NEG;
-  // `host` states the harness a plan runs in (tool limits, cache TTL) in the system prompt,
-  // where a real harness says it, rather than in the user's message.
-  const append = spec.host ? `${base}\n\n${spec.host}` : base;
 
   const frontmatter = [
     "---",
@@ -391,7 +388,7 @@ export function writeCase(spec, outDir = EVALS_DIR) {
     `allowed_tools: ${ALLOWED_TOOLS}`,
     `tags: [${[...spec.tags, `tier:${spec.tier}`, `area:${spec.area}`].join(", ")}]`,
     `append_system_prompt: |`,
-    ...append.split("\n").map((l) => (l ? `  ${l}` : "")),
+    ...base.split("\n").map((l) => (l ? `  ${l}` : "")),
     "---",
   ].join("\n");
 
