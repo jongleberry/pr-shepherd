@@ -8,7 +8,7 @@ current results see [README.md](README.md). For the suite design see
 
 ## 2026-12-01: foreground poll bound under a stated prompt-cache TTL (outcome scenarios 79 and 80)
 
-The new outcome scenarios `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` replace fixture cases 80 and 81. Each one states the host's prompt-cache TTL in the system prompt and asks the agent to wait for 20 minutes of CI in the foreground. The run used `--tag cache-ttl` with Sonnet 5.5 and an opus judge, 3 runs per arm, and `--ablation with-without`, for $3.46 over 12 runs (272 s). The results directory is not kept in the repository.
+The new outcome scenarios `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` replace fixture cases 80 and 81. Each one states the host's prompt-cache TTL in the system prompt and asks the agent to wait for 20 minutes of CI in the foreground. The run measured 07f5d2e3 (claude 2.1.334) with `--tag cache-ttl`, Sonnet 5.5 and an opus judge, 3 runs per arm, and `--ablation with-without`. It cost $3.46 over 12 runs (272 s). The runner reports $2.43 of that as judge cost and $0.36 as agent-mock cost, which leaves about $0.67 for the agents. The results directory is not kept in the repository. The same change lets the CLI mock accept `--timeout`, `--interval` and `--debounce`, which it used to reject, so earlier outcome results are not strictly comparable for any scenario where an agent passes one of those flags.
 
 | Scenario | Plugin | gh/MCP | Δ |
 | --- | --- | --- | --- |
