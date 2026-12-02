@@ -261,7 +261,8 @@ describe("cached repository merge method", () => {
     expect(result).toMatchObject({ status: "merged", merge_route: "cached-method" });
     expect(asyncSubmissions()).toHaveLength(0);
     expect(syncRequests()[0]?.body).toEqual({ sha: mergeHead, merge_method: "squash" });
-    expect(repoReads()).toHaveLength(0);
+    // A cache hit re-reads the settings: the cached method must still be the only one allowed.
+    expect(repoReads()).toHaveLength(1);
     await expect(readMergeRequest(key)).resolves.toBeNull();
     expect(formatApplyMergeResult(result)).toContain("merge_route: cached-method");
   });

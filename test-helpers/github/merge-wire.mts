@@ -41,6 +41,12 @@ export async function mergeWire() {
     pollBody: pendingMerge(),
     /** Runs when a synchronous merge request arrives, before it is answered. */
     onSync: undefined as (() => void) | undefined,
+    /** Runs when a status read arrives, before it is answered (another run acting meanwhile). */
+    onPoll: undefined as (() => void) | undefined,
+    /** When set, a repository settings read answers only once the returned promise settles. */
+    repoHold: undefined as (() => Promise<void>) | undefined,
+    /** When set, the synchronous merge answers only once this settles (an in-flight request). */
+    syncHold: undefined as Promise<void> | undefined,
     syncStatus: 405,
     syncBody: { message: "Pull Request is not mergeable" } as Record<string, unknown>,
     failMutation: false,
@@ -53,8 +59,12 @@ export async function mergeWire() {
     }
     const route = request.path.split("?")[0]!;
     if (route === "/repos/owner/repo") {
-      response.statusCode = fixture.repoStatus;
-      response.end(JSON.stringify(fixture.repoStatus === 200 ? fixture.repoSettings : {}));
+      const reply = () => {
+        response.statusCode = fixture.repoStatus;
+        response.end(JSON.stringify(fixture.repoStatus === 200 ? fixture.repoSettings : {}));
+      };
+      if (fixture.repoHold) void fixture.repoHold().then(reply);
+      else reply();
       return;
     }
     if (route === "/repos/owner/repo/branches/main") {
@@ -77,9 +87,14 @@ export async function mergeWire() {
       response.end(JSON.stringify(fixture.submitBody));
     } else if (request.path.endsWith("/merge") && request.method === "PUT") {
       fixture.onSync?.();
-      response.statusCode = fixture.syncStatus;
-      response.end(JSON.stringify(fixture.syncBody));
+      const reply = () => {
+        response.statusCode = fixture.syncStatus;
+        response.end(JSON.stringify(fixture.syncBody));
+      };
+      if (fixture.syncHold) void fixture.syncHold.then(reply);
+      else reply();
     } else if (request.path.includes("/merge-async/")) {
+      fixture.onPoll?.();
       response.statusCode = fixture.pollStatus;
       if (fixture.mergedOnExpiry) fixture.snapshot.merged = true;
       response.end(JSON.stringify(fixture.pollBody));

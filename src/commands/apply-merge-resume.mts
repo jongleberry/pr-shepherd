@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import {
@@ -5,7 +6,14 @@ import {
   matchesRestMergeRequest,
   type RestMergeOptions,
 } from "../github/rest-merge.mts";
-import { writeMergeRequestStatus, type MergeRequestRecord } from "../state/merge-request.mts";
+import {
+  mergeRequestGeneration,
+  readMergeRequest,
+  writeMergeRequestStatus,
+  type MergeRequestRecord,
+} from "../state/merge-request.mts";
+import { withMergeRequestLock } from "../state/merge-request-lock.mts";
+import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import {
   settleSyncMerge,
@@ -39,7 +47,19 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
         "Asynchronous merge status does not match the persisted guarded request.",
         true,
       );
-    await writeMergeRequestStatus(key, { ...existing, response });
+    // A readable status ends the unreadable episode: the `direct_merge` retry may no longer
+    // supersede this request.
+    const recorded = await updateMergeRequestStatusLocked(key, existing, (current) => {
+      const { statusUnreadable: _readable, ...readable } = current;
+      return { ...readable, response, statusRevision: randomUUID() };
+    });
+    // Only a write under the lock proves no unreadable marker remains; reporting pending while one
+    // might would let the `direct_merge` retry supersede a request GitHub just reported.
+    if (!recorded && response.status === "pending")
+      return failed(
+        "The asynchronous merge status is readable, but another `apply merge` run held the merge-request lock, so the readable status was not recorded. Rerun this command.",
+        true,
+      );
     return project(response);
   } catch (error) {
     // 404: the UUID expired. 403: the token cannot read merge-async status at all (for example a
@@ -52,6 +72,7 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       return project(
         mergedResponse(latest, "Pull request is merged; its asynchronous status was unreadable."),
       );
+    if (existing.syncMergeSent) return failed(syncSentMessage(pr), true);
     // The synchronous route guards the head SHA itself. A direct merge names its method; a
     // `default` request has none, so a repository without a merge queue and with exactly one
     // allowed method supplies it. Queue, method-less, and native-stack requests otherwise have no
@@ -69,7 +90,13 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     }
     // The pending request may still execute, so the outcome stays uncertain. The marker lets the
     // `direct_merge` retry named in the message replace this request instead of being blocked by it.
-    await writeMergeRequestStatus(key, { ...existing, statusUnreadable: true });
+    // A readable status another run recorded since this run read the request is newer than this
+    // refusal, even when its response is unchanged, so it keeps the marker off.
+    await updateMergeRequestStatusLocked(key, existing, (current) =>
+      current.statusRevision === existing.statusRevision
+        ? { ...current, statusUnreadable: true }
+        : null,
+    );
     return failed(unroutedDefaultMessage(error.status, resolution), true);
   }
 }
@@ -77,15 +104,52 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
 const unreadableStatusMessage = (status: number) =>
   `The asynchronous merge status is unavailable (${status}). The PR is not merged; its request outcome is unknown and no duplicate was submitted.`;
 
-function syncFallback(
+const syncSentMessage = (pr: number) =>
+  `The synchronous merge fallback was already sent for this request and its outcome is unconfirmed. The PR is not merged; no duplicate was submitted. Once the outcome is reconciled, \`pr-shepherd admin clean pr ${pr}\` removes the request record so a new one can be submitted.`;
+
+/**
+ * Sends the synchronous fallback at most once per request: under the merge-request lock the record
+ * must still be the one read, without a sent marker, and the marker is written before the PUT.
+ * A concurrent resumer, or a repeat after an unconfirmed answer, then reports `uncertain`.
+ */
+async function syncFallback(
   ctx: ResumeContext,
   method: NonNullable<RestMergeOptions["mergeMethod"]>,
 ): Promise<ApplyMergeResult> {
-  const { repo, pr, key, options, factory } = ctx;
+  const { repo, pr, key, existing, options, factory } = ctx;
+  const owned = await withMergeRequestLock(
+    key,
+    async () => {
+      const current = await readMergeRequest(key);
+      if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(existing))
+        return "changed";
+      if (current.syncMergeSent) return "sent";
+      // A readable status recorded since this run's refused read is newer than that refusal.
+      if (current.statusRevision !== existing.statusRevision) return "readable";
+      // The sent fallback owns this request now, so the unreadable marker no longer invites a
+      // `direct_merge` retry to supersede it.
+      const { statusUnreadable: _routed, ...sending } = current;
+      await writeMergeRequestStatus(key, { ...sending, syncMergeSent: true });
+      return "owned";
+    },
+    () => "changed" as const,
+  );
+  if (owned === "sent") return factory.failed(syncSentMessage(pr), true);
+  if (owned === "readable")
+    return factory.failed(
+      "Another `apply merge` run read this request's status after this run's status read was refused, so no synchronous fallback was sent. Rerun this command to resume the request.",
+      true,
+    );
+  if (owned === "changed")
+    return factory.failed(
+      "Another merge request is already being submitted; resume this command after its outcome is recorded.",
+      true,
+    );
   return settleSyncMerge({
     repo,
     pr,
     key,
+    record: existing,
     method,
     options,
     factory,

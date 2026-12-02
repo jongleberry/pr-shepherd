@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mergeResultFactory } from "./apply-merge-output.mts";
 import {
   validateApplyMergeOptions,
@@ -11,7 +12,8 @@ import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
-import { supersedeUnreadableDefault } from "./apply-merge-supersede.mts";
+import { supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
+import { claimMergeRequestLocked } from "../state/merge-request-claim.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
 import { getGithubTransport } from "../github/transport.mts";
@@ -22,8 +24,6 @@ import {
   type RestMergeResponse,
 } from "../github/rest-merge.mts";
 import {
-  claimMergeRequest,
-  replaceFailedMergeRequest,
   readMergeRequest,
   writeMergeRequest,
   type MergeRequestRecord,
@@ -79,21 +79,21 @@ async function submitApplyMerge(
     ...(input.expectedStack && { expectedStack: input.expectedStack }),
   };
   const { failed, project } = mergeResultFactory(pr, repo, options);
-  let existing = await readMergeRequest(key);
+  const existing = await readMergeRequest(key);
   const pull = await readPull(repo, pr);
   if (pull.merged === true) return project(mergedResponse(pull, "Pull request is merged."));
   if (pull.head?.sha !== input.requireSha)
     return failed("Current PR head does not match --require-sha; no merge request was submitted.");
   if (pull.state !== "open" || pull.draft !== false)
     return failed("Pull request must be open and ready for review.");
-  existing = await supersedeUnreadableDefault(key, existing, options);
+  const supersede = supersedesUnreadableDefault(existing, options);
   const replaceFailed =
     existing &&
     !existing.uncertain &&
     ((existing.response?.status === "failed" && !sameMergeOptions(existing.options, options)) ||
       (existing.response?.status === "enqueued" &&
         existing.options.requireSha !== options.requireSha));
-  if (existing && !replaceFailed) {
+  if (existing && !replaceFailed && !supersede) {
     if (!sameMergeOptions(existing.options, options))
       return failed(
         "A persisted asynchronous merge request has different options; reconcile its outcome before requesting another merge.",
@@ -125,27 +125,27 @@ async function submitApplyMerge(
     version: 1,
     options,
     startedAtUnix: Math.floor(Date.now() / 1000),
+    claimId: randomUUID(),
   };
   await validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   const cachedMethod = existing ? undefined : await cachedDefaultMethod(repo, pull, options);
-  if (
-    !(existing
-      ? await replaceFailedMergeRequest(key, existing, record)
-      : await claimMergeRequest(key, record))
-  )
+  if (!(await claimMergeRequestLocked(key, existing, record, supersede)))
     return failed(
       "Another merge request is already being submitted; resume this command after its outcome is recorded.",
       true,
     );
   // Recovery may have selected an older durable intent; retain its unique generation token.
+  // Until this run records a response, no other run can replace or retire the claim (each needs a
+  // response, a UUID, or an unreadable-status marker), so the writes below need no lock.
   record = (await readMergeRequest(key))!;
   if (cachedMethod)
     return settleSyncMerge({
       repo,
       pr,
       key,
+      record,
       method: cachedMethod,
       options,
       factory: { failed, project },
@@ -188,5 +188,10 @@ async function submitApplyMerge(
     ...(response.details.uuid && response.status === "pending" && { uuid: response.details.uuid }),
     response,
   });
-  return project(response);
+  return {
+    ...project(response),
+    ...(record.supersededUuid && {
+      note: `Superseded the unreadable default request ${record.supersededUuid}; it may still execute, and both requests are guarded by the same head SHA.`,
+    }),
+  };
 }

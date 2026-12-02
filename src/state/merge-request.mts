@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { link, mkdir, rename, rm, unlink, writeFile } from "./guarded-fs.mts";
+import { link, mkdir, rename, unlink, writeFile } from "./guarded-fs.mts";
 import { dirname } from "node:path";
 import { resolvePrStatePath } from "./base.mts";
 import type { RestMergeOptions, RestMergeResponse } from "../github/rest-merge.mts";
@@ -18,8 +18,16 @@ export interface MergeRequestRecord {
   uncertain?: true;
   /** A `default` request whose asynchronous status read was refused and could not be routed. */
   statusUnreadable?: true;
+  /** The synchronous fallback was sent for this request; its outcome is not yet confirmed. */
+  syncMergeSent?: true;
+  /** The UUID of the unreadable `default` request this one superseded; it may still execute. */
+  supersededUuid?: string;
   /** Identifies the one consumable source of a permanently recorded successor. */
   replacementToken?: string;
+  /** Unique per fresh claim, so a successor never shares a generation with the request it replaced. */
+  claimId?: string;
+  /** Changes on every readable status write, so an older refused read can tell it was overtaken. */
+  statusRevision?: string;
 }
 type Key = { owner: string; repo: string; pr: number };
 export const mergeRequestPath = (key: Key) => resolvePrStatePath(key, "merge-async.json");
@@ -35,11 +43,12 @@ export const mergeRequestGeneration = (record: MergeRequestRecord) =>
         ...(record.options.expectedStack
           ? [restMergeStackGuardKey(record.options.expectedStack)]
           : []),
+        ...(record.claimId ? [{ claimId: record.claimId }] : []),
       ]),
     )
     .digest("hex")
     .slice(0, 24);
-const statusPath = (key: Key, record: MergeRequestRecord) =>
+export const mergeRequestStatusPath = (key: Key, record: MergeRequestRecord) =>
   resolvePrStatePath(key, `merge-async-status-${mergeRequestGeneration(record)}.json`);
 
 export async function readMergeRequest(key: Key): Promise<MergeRequestRecord | null> {
@@ -52,7 +61,7 @@ export async function readMergeRequest(key: Key): Promise<MergeRequestRecord | n
   }
   const record = parseMergeRequest(raw);
   try {
-    const status = parseMergeRequest(await readFile(statusPath(key, record), "utf8"));
+    const status = parseMergeRequest(await readFile(mergeRequestStatusPath(key, record), "utf8"));
     if (mergeRequestGeneration(status) !== mergeRequestGeneration(record))
       throw new Error("Asynchronous merge status does not match its persisted intent");
     return status;
@@ -62,7 +71,9 @@ export async function readMergeRequest(key: Key): Promise<MergeRequestRecord | n
   }
 }
 
-export function parseMergeRequest(raw: string): MergeRequestRecord {
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function parseMergeRequest(raw: string): MergeRequestRecord {
   const record = JSON.parse(raw) as MergeRequestRecord;
   if (
     record?.version !== 1 ||
@@ -70,10 +81,10 @@ export function parseMergeRequest(raw: string): MergeRequestRecord {
     !["direct_merge", "merge_queue", "default"].includes(record.options.mergeAction) ||
     !Number.isSafeInteger(record.startedAtUnix) ||
     (record.uuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.uuid)) ||
-    (record.replacementToken !== undefined &&
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        record.replacementToken,
-      ))
+    (record.supersededUuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.supersededUuid)) ||
+    [record.replacementToken, record.claimId, record.statusRevision].some(
+      (token) => token !== undefined && !UUID_V4.test(token),
+    )
   ) {
     throw new Error(
       "Invalid asynchronous merge state; outcome must be reconciled before another request",
@@ -158,22 +169,13 @@ export async function replaceFailedMergeRequest(
   }
 }
 
-/**
- * Retire a request whose asynchronous status can no longer be read, once the synchronous fallback
- * has answered. A merged PR is detected from the pull itself, so no record is needed; a refusal is
- * surfaced to the caller, and a rerun starts a fresh guarded attempt instead of replaying it.
- */
-export async function clearMergeRequest(key: Key): Promise<void> {
-  await rm(mergeRequestPath(key), { force: true });
-}
-
 export async function writeMergeRequest(key: Key, record: MergeRequestRecord): Promise<void> {
   await writeRecord(mergeRequestPath(key), record);
 }
 
 /** A delayed status poll can update only its own intent, never a later main request. */
 export async function writeMergeRequestStatus(key: Key, record: MergeRequestRecord): Promise<void> {
-  await writeRecord(statusPath(key, record), record);
+  await writeRecord(mergeRequestStatusPath(key, record), record);
 }
 
 async function writeRecord(destination: string, record: MergeRequestRecord): Promise<void> {
