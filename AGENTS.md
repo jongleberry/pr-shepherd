@@ -22,15 +22,15 @@ From v1.0.0 on, the public surface (CLI commands and flags, MCP tools, the libra
 
 ## Setup
 
-**Before any `npx pr-shepherd` or `/pr-shepherd:*` invocation in this worktree**, verify `bin/` and `node_modules/` exist. If either is missing, run this source checkout's package-manager install command. This checkout uses npm (`package-lock.json`), so run:
+**Before any `pnpm exec pr-shepherd` or `/pr-shepherd:*` invocation in this worktree**, verify `bin/` and `node_modules/` exist. If either is missing, run this source checkout's package-manager install command. This checkout uses pnpm (`pnpm-lock.yaml`, pinned by the `packageManager` field; enable it with `corepack enable` if `pnpm` is missing), so run:
 
 ```bash
-npm install
+pnpm install
 ```
 
-`npm install` triggers the `prepare` script, which builds `bin/` automatically. Do not skip this step — without it, `npx pr-shepherd` falls through to any globally installed binary, which may lack recent subcommands. Run `npm run build` directly only when you need to rebuild after editing TypeScript without reinstalling dependencies.
+`pnpm install` triggers the `prepare` script, which builds `bin/` automatically. Do not skip this step — without it, `pnpm exec pr-shepherd` falls through to any globally installed binary, which may lack recent subcommands. Run `pnpm run build` directly only when you need to rebuild after editing TypeScript without reinstalling dependencies.
 
-`npm install` runs husky, which sets `core.hooksPath` to `.husky/_` and wires up `.husky/pre-push` (lint + typecheck + format:check). Husky overrides any existing local `core.hooksPath`. Bypass with `git push --no-verify`.
+`pnpm install` runs husky, which sets `core.hooksPath` to `.husky/_` and wires up `.husky/pre-push` (lint + typecheck + format:check). Husky overrides any existing local `core.hooksPath`. Bypass with `git push --no-verify`.
 
 ## Output format invariant
 
@@ -68,7 +68,7 @@ Denied or unverifiable review replies, thread resolutions, and bot-review dismis
 
 ## Dogfooding
 
-During development, run the CLI from this repository root with `npx pr-shepherd` (after the source checkout's package-manager install command and build; currently `npm install && npm run build`).
+During development, run the CLI from this repository root with `pnpm exec pr-shepherd` (after the source checkout's package-manager install command and build; currently `pnpm install && pnpm run build`).
 This ensures you are using the built local CLI from this checkout rather than any globally installed version.
 Use it from the same worktree/repository so it picks up the skills and configuration checked into this local checkout.
 
@@ -122,7 +122,7 @@ The per-worktree debug log lives as a peer at:
 $PR_SHEPHERD_STATE_DIR/<owner>/<repo>/worktrees/<basename>-<sha8>.md
 ```
 
-Print the path with `npx pr-shepherd admin log-file`. Disable with `PR_SHEPHERD_LOG_DISABLED=1`.
+Print the path with `pnpm exec pr-shepherd admin log-file`. Disable with `PR_SHEPHERD_LOG_DISABLED=1`.
 
 One file per id (the filename hashes the id so IDs differing only in case do
 not collide on case-insensitive filesystems) — file existence is the marker.

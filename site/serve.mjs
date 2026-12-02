@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Tiny zero-dependency static server for previewing site/dist locally.
-// Usage: npm run site:build && npm run site:serve
+// Usage: pnpm run site:build && pnpm run site:serve
 
 import { createServer } from "node:http";
 import { readdirSync, readFileSync } from "node:fs";

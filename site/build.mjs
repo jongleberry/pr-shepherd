@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Build site/content/**/*.md into site/dist/. Imports only marked, yaml, and node:* —
-// never the package's own exports — so this keeps working under `npm ci --ignore-scripts`,
+// never the package's own exports — so this keeps working under `pnpm install --frozen-lockfile --ignore-scripts`,
 // which never builds bin/.
 //
 // The build fails loudly (non-zero exit) on a broken internal link, a broken docs/*.md
