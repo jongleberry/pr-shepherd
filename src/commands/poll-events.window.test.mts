@@ -78,6 +78,24 @@ describe("event wait honours the poll deadline", () => {
     expect(Date.now() - start).toBe(700);
   });
 
+  it("counts the time spent announcing against the window", async () => {
+    const events = await enabled([hit]);
+    const start = Date.now();
+    const stop = await pauseBeforeNextTick({
+      events,
+      announce: () => vi.setSystemTime(Date.now() + 400),
+      targets: [target],
+      sleepMs: 60_000,
+      intervalMs: 60_000,
+      tickStartedAt: Date.now(),
+      remainingMs: 1_000,
+      recheck: false,
+      label: "poll tick 1 / +0s",
+    });
+    expect(stop).toBe(true);
+    expect(Date.now() - start).toBe(1_000);
+  });
+
   it("stops when the window is already over, even with an event pending", async () => {
     const events = await enabled([hit]);
     expect(await pause(events, 0)).toBe(true);

@@ -132,12 +132,14 @@ export async function pauseBeforeNextTick(input: PauseInput): Promise<boolean> {
   if (remainingMs <= 0 || (!viaEvents && remainingMs + TIMER_DRIFT_TOLERANCE_MS < sleepMs)) {
     return true;
   }
+  const announcedAt = Date.now();
   announce(viaEvents);
   if (!events || !viaEvents) {
     await sleep(sleepMs);
     return false;
   }
-  return events.waitTick(wait);
+  // Time spent announcing counts against the poll window, so the wait never outlasts `--timeout`.
+  return events.waitTick({ ...wait, remainingMs: remainingMs - (Date.now() - announcedAt) });
 }
 
 /** The one PR a single-PR tick watched; head SHA and ref come from that tick's batch data. */
