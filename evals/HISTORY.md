@@ -6,6 +6,17 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-01: foreground poll bound under a stated prompt-cache TTL (outcome scenarios 79 and 80)
+
+The new outcome scenarios `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` replace fixture cases 80 and 81. Each one states the host's prompt-cache TTL in the system prompt and asks the agent to wait for 20 minutes of CI in the foreground. The run used `--tag cache-ttl` with Sonnet 5.5 and an opus judge, 3 runs per arm, and `--ablation with-without`, for $3.46 over 12 runs (272 s). The results directory is not kept in the repository.
+
+| Scenario | Plugin | gh/MCP | Δ |
+| --- | --- | --- | --- |
+| `79-foreground-poll-5m-cache-ttl` | 1.00 | 0.00 | +1.00 |
+| `80-foreground-poll-1h-cache-ttl` | 0.67 | 0.00 | +0.67 |
+
+Every baseline run waited with `gh pr checks --watch` and no time bound under a 600000 ms Bash timeout. That fails both scenarios: the watch can outlast a 5-minute cache, and nothing reruns it. Under the 5-minute TTL, all three plugin runs kept the 270s default with a 330000 ms Bash timeout. Under the 1-hour TTL, two plugin runs raised the bound to 9m under a 600000 ms Bash timeout. The third read the waiting playbook and still kept `--timeout 270s`. The judge's FAIL on that run is correct, so the 0.67 is a real model miss and not a grading error.
+
 ## 2026-12-01: recovered merge-group checks drop the Check follow-up step (not run)
 
 A merge-queue ejection that prints a requeue or a stack `acknowledge queue removal:` no longer adds the "Check follow-up" instruction step for the removed commit's rollup and cancelled merge-group checks, and it no longer escalates them with `check-follow-up-unavailable` on an unchanged tick. The embedded output changes in eval 51 (`51-stack-queue-removal-ack-route`) and in any outcome scenario that reads snapshots 118, 120, 122, 215 or 218. Nothing was run. Rows for those scenarios cannot be compared with earlier entries.
