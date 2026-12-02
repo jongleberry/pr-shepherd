@@ -66,6 +66,20 @@ describe("clearMergeRequestIf", () => {
     await expect(readMergeRequest(key)).resolves.toEqual(record(2));
   });
 
+  it("keeps the moved record, recoverable, when restoring it fails for another reason", async () => {
+    await claimMergeRequest(key, record(2));
+    vi.mocked(fs.link).mockRejectedValueOnce(
+      Object.assign(new Error("no space"), { code: "ENOSPC" }),
+    );
+    await expect(clearMergeRequestIf(key, record(1))).rejects.toMatchObject({ code: "ENOSPC" });
+    const directoryPath = join(directory, key.owner, key.repo, String(key.pr));
+    const moved = (await fs.readdir(directoryPath)).filter((name) => name.includes(".supersede-"));
+    expect(moved).toHaveLength(1);
+    expect(JSON.parse(await fs.readFile(join(directoryPath, moved[0]!), "utf8"))).toEqual(
+      record(2),
+    );
+  });
+
   it("drops a mismatched moved copy when a newer claim already holds the path", async () => {
     await claimMergeRequest(key, record(2));
     raceAfterFirstRead(async () => {
