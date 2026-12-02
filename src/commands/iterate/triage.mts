@@ -409,7 +409,9 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
   const recoveredQueueCheck = (check: AgentCheck): boolean =>
     requeueCommit !== undefined &&
     check.scope === "merge_group" &&
-    check.commitOid === requeueCommit;
+    check.commitOid === requeueCommit &&
+    // A paused approval gate needs a human whatever the requeue judged.
+    check.conclusion !== "ACTION_REQUIRED";
   const manualFollowUpChecks = failingAgentChecks.filter(
     (check) =>
       !releasedCheckNames.has(check.name) &&

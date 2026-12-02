@@ -128,6 +128,20 @@ describe("merge-group ejection with evidence-free rollup and cancelled checks", 
     expect(second.triage.queueRemovalAcknowledgment).toBeDefined();
   });
 
+  it("still escalates an approval-required check on the removed queue commit", async () => {
+    const report = ejectedReport([
+      mergeGroupCheck({ name: "explain-analyze", logExcerpt: "EXPLAIN plan gate flaked" }),
+      mergeGroupCheck({ name: "deploy-gate", runId: "126", conclusion: "ACTION_REQUIRED" }),
+    ]);
+    mockRunCheck.mockResolvedValue(report);
+
+    const result = await runIterate(makeOpts({ merge: true }));
+
+    expect(result.action).toBe("escalate");
+    if (result.action !== "escalate") return;
+    expect(result.escalate.triggers).toContain("check-follow-up-unavailable");
+  });
+
   it("still escalates when every merge-group failure lacks evidence", async () => {
     const report = ejectedReport([
       mergeGroupCheck({ name: "backend" }),
