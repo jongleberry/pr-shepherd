@@ -29,7 +29,7 @@ interface WaitTickInput {
 
 export interface PollEvents {
   engaged(targets: readonly WatchTarget[]): boolean;
-  /** Wait for the next tick. Returns true when the poll window elapsed with no event. */
+  /** Wait for the next tick. Returns true when the poll window elapsed, with or without an event. */
   waitTick(input: WaitTickInput): Promise<boolean>;
   close(): void;
 }
@@ -92,10 +92,9 @@ function createPollEvents(verbose: boolean): PollEvents | undefined {
       note(
         `[${input.label}] woke on ${atDeadline ? `${input.deadlineReason ?? "time-based"} deadline` : describe(wake, degraded)}`,
       );
-      return (
-        wake.kind === "timer" &&
-        Date.now() - waitStart + TIMER_DRIFT_TOLERANCE_MS >= input.remainingMs
-      );
+      // An event whose settle or minimum gap runs into the end of the window is clamped to that
+      // end by the waiter; the window is over then, so no tick starts after `--timeout`.
+      return Date.now() - waitStart + TIMER_DRIFT_TOLERANCE_MS >= input.remainingMs;
     },
   };
 }
