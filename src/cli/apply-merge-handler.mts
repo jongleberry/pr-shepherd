@@ -68,6 +68,7 @@ export function formatApplyMergeResult(result: ApplyMergeResult): string {
   const lines = [`PR: ${result.repo}#${result.pr}`, `status: ${result.status}`];
   if (result.uncertain) lines.push("uncertain: true");
   if (result.note) lines.push(`note: ${result.note}`);
+  if (result.merge_route) lines.push(`merge_route: ${result.merge_route}`);
   for (const [name, value] of Object.entries(result.details)) {
     if (value !== undefined)
       lines.push(`- ${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`);

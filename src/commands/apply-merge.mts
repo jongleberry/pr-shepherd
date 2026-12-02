@@ -10,6 +10,7 @@ import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
+import { cachedDefaultMerge } from "./apply-merge-default-route.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
 import { getGithubTransport } from "../github/transport.mts";
@@ -20,6 +21,7 @@ import {
   type RestMergeResponse,
 } from "../github/rest-merge.mts";
 import {
+  clearMergeRequest,
   claimMergeRequest,
   replaceFailedMergeRequest,
   readMergeRequest,
@@ -37,6 +39,8 @@ export interface ApplyMergeResult extends RestMergeResponse {
   /** A mutation may already have reached GitHub. No new request will be issued. */
   uncertain?: true;
   note?: string;
+  /** Present only when the merge left the asynchronous route: a synchronous fallback or cached method. */
+  merge_route?: "sync-fallback" | "cached-method";
 }
 /** Submit one guarded asynchronous request, or resume its existing UUID without resubmitting. */
 export async function runApplyMerge(input: ApplyMergeInput): Promise<ApplyMergeResult> {
@@ -75,13 +79,27 @@ async function submitApplyMerge(
     ...(input.expectedStack && { expectedStack: input.expectedStack }),
   };
   const { failed, project } = mergeResultFactory(pr, repo, options);
-  const existing = await readMergeRequest(key);
+  let existing = await readMergeRequest(key);
   const pull = await readPull(repo, pr);
   if (pull.merged === true) return project(mergedResponse(pull, "Pull request is merged."));
   if (pull.head?.sha !== input.requireSha)
     return failed("Current PR head does not match --require-sha; no merge request was submitted.");
   if (pull.state !== "open" || pull.draft !== false)
     return failed("Pull request must be open and ready for review.");
+  // The retry an unreadable `default` status named (`direct_merge` with a method, same head)
+  // supersedes that request; both are SHA-guarded, so a late execution of the old one only makes
+  // the new one a refused no-op.
+  if (
+    existing?.statusUnreadable &&
+    existing.options.mergeAction === "default" &&
+    options.mergeAction === "direct_merge" &&
+    options.mergeMethod &&
+    !options.expectedStack &&
+    existing.options.requireSha === options.requireSha
+  ) {
+    await clearMergeRequest(key);
+    existing = null;
+  }
   const replaceFailed =
     existing &&
     !existing.uncertain &&
@@ -122,6 +140,10 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
   };
   await validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
+  if (!existing) {
+    const cached = await cachedDefaultMerge(repo, pr, pull, options, { failed, project });
+    if (cached) return cached;
+  }
   if (
     !(existing
       ? await replaceFailedMergeRequest(key, existing, record)

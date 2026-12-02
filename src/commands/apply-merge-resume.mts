@@ -6,12 +6,19 @@ import {
   requestRestSyncMerge,
   type RestMergeOptions,
 } from "../github/rest-merge.mts";
+import { clearRepoMergeMethod } from "../state/merge-method-cache.mts";
 import {
   clearMergeRequest,
   writeMergeRequestStatus,
   type MergeRequestRecord,
 } from "../state/merge-request.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
+import {
+  isMethodRefusal,
+  rememberRepoMergeMethod,
+  resolveDefaultMergeMethod,
+  unroutedDefaultMessage,
+} from "./apply-merge-default-route.mts";
 import type { mergeResultFactory } from "./apply-merge-output.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
 
@@ -51,16 +58,30 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       return project(
         mergedResponse(latest, "Pull request is merged; its asynchronous status was unreadable."),
       );
-    // The synchronous route guards the head SHA itself; queue, default, method-less, and native
-    // stack requests have no synchronous equivalent, so their unknown outcome stays blocked.
-    if (options.mergeAction !== "direct_merge" || !options.mergeMethod || options.expectedStack)
-      return failed(
-        `The asynchronous merge status is unavailable (${error.status}). The PR is not merged; its request outcome is unknown and no duplicate was submitted.`,
-        true,
-      );
-    return syncFallback(ctx, options.mergeMethod);
+    // The synchronous route guards the head SHA itself. A direct merge names its method; a
+    // `default` request has none, so a repository without a merge queue and with exactly one
+    // allowed method supplies it. Queue, method-less, and native-stack requests otherwise have no
+    // synchronous equivalent, so their unknown outcome stays blocked.
+    if (options.expectedStack || options.mergeAction === "merge_queue")
+      return failed(unreadableStatusMessage(error.status), true);
+    if (options.mergeAction === "direct_merge")
+      return options.mergeMethod
+        ? syncFallback(ctx, options.mergeMethod)
+        : failed(unreadableStatusMessage(error.status), true);
+    const resolution = await resolveDefaultMergeMethod(repo, latest);
+    if (resolution.kind === "method") {
+      await rememberRepoMergeMethod(repo, resolution.method, error.status);
+      return syncFallback(ctx, resolution.method);
+    }
+    // The pending request may still execute, so the outcome stays uncertain. The marker lets the
+    // `direct_merge` retry named in the message replace this request instead of being blocked by it.
+    await writeMergeRequestStatus(key, { ...existing, statusUnreadable: true });
+    return failed(unroutedDefaultMessage(error.status, resolution), true);
   }
 }
+
+const unreadableStatusMessage = (status: number) =>
+  `The asynchronous merge status is unavailable (${status}). The PR is not merged; its request outcome is unknown and no duplicate was submitted.`;
 
 async function syncFallback(
   ctx: ResumeContext,
@@ -73,19 +94,24 @@ async function syncFallback(
       mergeMethod,
     });
     await clearMergeRequest(key);
-    return factory.project({
-      ...response,
-      details: {
-        ...response.details,
-        message:
-          `${response.details.message ?? ""} (merged synchronously: the asynchronous status was unreadable)`.trim(),
-      },
-    });
+    return {
+      ...factory.project({
+        ...response,
+        details: {
+          ...response.details,
+          message:
+            `${response.details.message ?? ""} (merged synchronously: the asynchronous status was unreadable)`.trim(),
+        },
+      }),
+      merge_route: "sync-fallback",
+    };
   } catch (error) {
     // A definite refusal (not mergeable, head changed) retires the stale request so the next
     // command starts a fresh guarded attempt; an unknown outcome keeps the record and retries.
     if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500)
       await clearMergeRequest(key);
+    if (options.mergeAction === "default" && isMethodRefusal(error))
+      await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
     throw error;
   }
 }

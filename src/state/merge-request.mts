@@ -16,6 +16,8 @@ export interface MergeRequestRecord {
   uuid?: string;
   response?: RestMergeResponse;
   uncertain?: true;
+  /** A `default` request whose asynchronous status read was refused and could not be routed. */
+  statusUnreadable?: true;
   /** Identifies the one consumable source of a permanently recorded successor. */
   replacementToken?: string;
 }

@@ -21,8 +21,18 @@ export async function mergeWire() {
       merged: false,
       draft: false,
       head: { sha: mergeHead },
+      base: { ref: "main" },
       merge_commit_sha: "b".repeat(40),
     },
+    repoSettings: {
+      allow_merge_commit: false,
+      allow_squash_merge: true,
+      allow_rebase_merge: false,
+    } as Record<string, unknown>,
+    /** Rules of the base branch; a `merge_queue` entry marks a queue repository. */
+    rules: [] as Array<{ type: string }>,
+    /** Branch rules answer this status when it is not 200. */
+    rulesStatus: 200,
     submitStatus: 202,
     submitBody: pendingMerge(),
     pollStatus: 200,
@@ -35,6 +45,22 @@ export async function mergeWire() {
   const wire = await githubWire((request, response) => {
     if (request.path.includes("/stacks?")) {
       response.end("[]");
+      return;
+    }
+    const route = request.path.split("?")[0]!;
+    if (route === "/repos/owner/repo") {
+      response.end(JSON.stringify(fixture.repoSettings));
+      return;
+    }
+    if (route === "/repos/owner/repo/branches/main") {
+      response.end(
+        JSON.stringify({ commit: { sha: "e".repeat(40) }, protection: { enabled: false } }),
+      );
+      return;
+    }
+    if (route === "/repos/owner/repo/rules/branches/main") {
+      response.statusCode = fixture.rulesStatus;
+      response.end(JSON.stringify(fixture.rulesStatus === 200 ? fixture.rules : {}));
       return;
     }
     if (request.path.endsWith("/merge-async") && request.method === "PUT") {
