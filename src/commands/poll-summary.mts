@@ -306,7 +306,10 @@ async function runAggregatePollCore(
       intervalMs,
       label: `aggregate poll tick ${tick} / +${Math.round(elapsedMs / 1000)}s`,
       tickStartedAt,
-      remainingMs: opts.untilTerminal || debounceUntil !== null ? Infinity : timeoutMs - elapsedMs,
+      // Re-read the clock after the awaited deadline read, as poll.mts does, so the event wait
+      // never gets more window than is really left before --timeout.
+      remainingMs:
+        opts.untilTerminal || debounceUntil !== null ? Infinity : timeoutMs - (Date.now() - start),
       announce: () => {
         const statusSignature = summaryStatusSignature(last!);
         if (!opts.quietStatus || hasFix || statusSignature !== lastStatusSignature) {
