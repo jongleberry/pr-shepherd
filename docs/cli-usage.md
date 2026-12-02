@@ -26,6 +26,7 @@ pr-shepherd playbook [name] [--format text|json]
 pr-shepherd suggest [PR] --thread-id ID --message MSG [groups...]
 pr-shepherd admin clean <pr|stack|branch|current|repo|all> [value] [--dry-run] [--format text|json]
 pr-shepherd admin log-file [--format text|json]
+pr-shepherd admin watch-status <PR> [--format text|json]
 ```
 
 `PR` may be a number, `owner/repo#N`, or a GitHub pull request URL. Multiple explicit PRs must resolve to one repository. `pr-shepherd stack PR` selects the complete native GitHub stack containing that PR, ordered bottom to top, but a single PR owns only itself; a stack number (`stack owner/repo#N`) owns every layer, and `stack PR PR ...` owns only the listed PRs of one stack (ownership is declared, not derived from the author). Refs spanning several stacks fail with one exact command per stack. When `PR` is omitted, Shepherd infers the current branch's open PR. A qualified PR selects the GitHub target; the working directory stays the local git, config, rules, and log context.
@@ -46,6 +47,7 @@ pr-shepherd admin log-file [--format text|json]
 | `suggest`              | Build ordered, `git apply --check`-validated patches from review suggestions. Never edits files or git history.                                                                                                    |
 | `admin clean`          | Remove local Shepherd state (`pr`, `stack`, `branch`, `current`, `repo`, or `all`; `stack <number>` removes the stack merge approval record).                                                                      |
 | `admin log-file`       | Print the append-only per-worktree debug log path.                                                                                                                                                                 |
+| `admin watch-status`   | Read-only: report whether a live pr-shepherd watches one PR (exit `17` if so, `0` if not). See [Watcher lock](actions.md#watcher-lock).                                                                            |
 
 ### Apply subcommand details
 

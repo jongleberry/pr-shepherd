@@ -1,5 +1,6 @@
 /* eslint-disable max-lines */
 import { LOG_FILE_USAGE } from "./help-log-file-page.mts";
+import { WATCH_STATUS_USAGE } from "./help-watch-status-page.mts";
 import { DEFAULT_USAGE, ITERATE_USAGE, STACK_USAGE } from "./help-iterate-poll-pages.mts";
 
 export const COMMAND_USAGE = {
@@ -153,8 +154,9 @@ Administrative state and diagnostics commands.
 Usage:
   pr-shepherd admin clean <pr|stack|branch|current|repo|all> [value] [flags]
   pr-shepherd admin log-file [--format text|json]
+  pr-shepherd admin watch-status <PR> [--format text|json]
 
-Run 'pr-shepherd admin <clean|log-file> --help' for command-specific details.
+Run 'pr-shepherd admin <clean|log-file|watch-status> --help' for command-specific details.
 --help, -h                      Print this help and exit before any I/O.`,
 
   "admin clean": `pr-shepherd admin clean
@@ -175,6 +177,8 @@ When CLAUDE_CODE_REMOTE=true, state is the durable copy under the git common dir
 --help, -h                      Print this help and exit before any cleanup.`,
 
   "admin log-file": LOG_FILE_USAGE,
+
+  "admin watch-status": WATCH_STATUS_USAGE,
 
   iterate: ITERATE_USAGE,
 

@@ -1,0 +1,41 @@
+import { EXIT } from "../exit-codes.mts";
+import { getRepoInfo } from "../github/client.mts";
+import { readLiveWatcher } from "../state/watch-lock.mts";
+import { parseCommonArgs } from "./args.mts";
+import { USAGE } from "./help.mts";
+import { rejectUnknownFlags } from "./unknown-flags.mts";
+
+/** `admin watch-status <PR>`: prints whether a live watcher holds the PR; exit 17 if so, else 0. */
+export async function handleWatchStatus(args: string[]): Promise<void> {
+  const command = "admin watch-status";
+  if (rejectUnknownFlags(args, command, [])) return;
+  const { prNumber, global, extra } = parseCommonArgs(args);
+  if (prNumber === undefined || extra.length > 0) {
+    process.stderr.write(`pr-shepherd: ${command}: exactly one PR is required.\n`);
+    process.stderr.write(`${USAGE[command]}\n`);
+    process.exitCode = EXIT.USAGE;
+    return;
+  }
+  if (global.format !== "text" && global.format !== "json") {
+    process.stderr.write(`pr-shepherd: ${command}: --format must be "text" or "json".\n`);
+    process.exitCode = EXIT.USAGE;
+    return;
+  }
+  const repo = global.targetRepository ?? (await getRepoInfo());
+  const holder = readLiveWatcher(repo, prNumber);
+  const name = `${repo.owner}/${repo.name}`;
+  if (global.format === "json") {
+    const report = holder
+      ? { repo: name, pr: prNumber, watched: true, pid: holder.pid, flags: holder.flags }
+      : { repo: name, pr: prNumber, watched: false };
+    process.stdout.write(`${JSON.stringify(report)}\n`);
+  } else if (holder) {
+    const flags = holder.flags.length > 0 ? holder.flags.join(" ") : "none";
+    process.stdout.write(
+      `${name}#${prNumber} is watched by PID ${holder.pid} (flags: ${flags}).\n`,
+    );
+  } else {
+    process.stdout.write(`${name}#${prNumber} is not watched.\n`);
+  }
+  if (holder) process.exitCode = EXIT.WATCHED;
+}

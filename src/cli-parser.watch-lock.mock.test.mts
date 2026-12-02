@@ -19,6 +19,7 @@ vi.mock("./commands/stack-targets.mts", async (importOriginal) => ({
 }));
 
 import { main } from "./cli-parser.mts";
+import { setupLog } from "./log/setup.mts";
 import { runAggregatePoll, runPollSummary } from "./commands/poll-summary.mts";
 import { runIterate } from "./commands/iterate/index.mts";
 import { EXIT } from "./exit-codes.mts";
@@ -64,6 +65,28 @@ afterEach(() => {
 /** A holder in this process stands in for another live watcher. */
 const holdAsOther = (pr: number, flags: string[] = ["--until-terminal"]) =>
   acquireWatchLock(repo, pr, flags);
+
+describe("admin watch-status", () => {
+  it("routes before log setup and exits 17 for a held PR, 0 otherwise", async () => {
+    holdAsOther(42, ["--merge"]);
+    await main(["node", "shepherd", "admin", "watch-status", "42"]);
+    expect(out.join("")).toContain(`#42 is watched by PID ${process.pid} (flags: --merge).`);
+    expect(process.exitCode).toBe(EXIT.WATCHED);
+    out.length = 0;
+    process.exitCode = undefined;
+    await main(["node", "shepherd", "admin", "watch-status", "43"]);
+    expect(out.join("")).toContain("#43 is not watched.");
+    expect(process.exitCode).toBeUndefined();
+    expect(vi.mocked(setupLog)).not.toHaveBeenCalled();
+    expect(mockIterate).not.toHaveBeenCalled();
+  });
+
+  it("prints its help without reading any lock", async () => {
+    await main(["node", "shepherd", "admin", "watch-status", "--help"]);
+    expect(out.join("")).toContain("pr-shepherd admin watch-status");
+    expect(process.exitCode).toBeUndefined();
+  });
+});
 
 describe("single PR", () => {
   it("refuses a PR another watcher holds: no poll, instructions, exit 17", async () => {

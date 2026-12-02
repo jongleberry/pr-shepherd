@@ -134,6 +134,15 @@ function takeOverIfStale(repo: WatchRepo, pr: number, mine: WatchHolder): boolea
   return (current === undefined || isStale(current)) && takeOver(repo, pr, mine);
 }
 
+/**
+ * The live process watching `pr`, or undefined when none does. Read-only: it creates no
+ * directory or file, takes no lock, and leaves a stale lock for the next watcher to take over.
+ */
+export function readLiveWatcher(repo: WatchRepo, pr: number): WatchHolder | undefined {
+  const holder = readHolder(pathFor(repo, pr));
+  return holder && !isStale(holder) ? holder : undefined;
+}
+
 /** Removes this process's lock for `pr`; another process's lock is never touched. */
 export function releaseWatchLock(repo: WatchRepo, pr: number): void {
   held.delete(keyOf(repo, pr));

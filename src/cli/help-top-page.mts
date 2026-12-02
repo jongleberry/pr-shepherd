@@ -18,6 +18,7 @@ Usage:
   pr-shepherd suggest [PR] --thread-id ID --message MSG [groups...]
   pr-shepherd admin clean <pr|stack|branch|current|repo|all> [value] [flags]
   pr-shepherd admin log-file [--format text|json]
+  pr-shepherd admin watch-status <PR> [--format text|json]
 
 Commands:
   [PR ...]             Poll one PR or an explicit same-repository set.
@@ -34,6 +35,7 @@ Commands:
   playbook             Print a playbook named by an instruction pointer.
   admin clean          Remove pr-shepherd state files.
   admin log-file       Print the per-worktree debug log path.
+  admin watch-status   Report, read-only, whether a live pr-shepherd watches a PR (exit 17 if so).
 
 PR argument:
   PR may be a number, owner/repo#number, or a GitHub pull request URL.

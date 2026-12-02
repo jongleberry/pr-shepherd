@@ -27,6 +27,7 @@ import { resolvePrStatePath } from "./base.mts";
 import { readProcessStart } from "./process-start.mts";
 import {
   acquireWatchLock,
+  readLiveWatcher,
   releaseAllWatchLocks,
   releaseWatchLock,
   verifyWatchLock,
@@ -282,5 +283,20 @@ describe("verifyWatchLock", () => {
     expect(verifyWatchLock(repo, 7, [])).toEqual({ acquired: false, holder: theirs });
     releaseAllWatchLocks();
     expect(JSON.parse(readFileSync(lockFile(7), "utf8"))).toEqual(theirs);
+  });
+});
+
+describe("readLiveWatcher", () => {
+  it("returns a live holder, and undefined for none, a dead holder, or a corrupt file", () => {
+    expect(readLiveWatcher(repo, 7)).toBeUndefined();
+    mockKill({});
+    const holder = { pr: 7, pid: OTHER, startedAt: "start-A", flags: ["--merge"] };
+    writeLock(7, holder);
+    expect(readLiveWatcher(repo, 7)).toEqual(holder);
+    mockKill({ [OTHER]: "ESRCH" });
+    expect(readLiveWatcher(repo, 7)).toBeUndefined();
+    expect(JSON.parse(readFileSync(lockFile(7), "utf8")).pid).toBe(OTHER);
+    writeFileSync(lockFile(7), "not json");
+    expect(readLiveWatcher(repo, 7)).toBeUndefined();
   });
 });
