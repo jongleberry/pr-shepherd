@@ -123,13 +123,14 @@ Direct review operations forward every supplied ID without iterate's author, cap
 
 #### Merge results
 
-A merge result is `{ pr, repo, status, details, uncertain? }`:
+A merge result is `{ pr, repo, status, details, uncertain?, note?, merge_route? }`:
 
-| Field       | Values                                                                                                            |
-| ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| `status`    | `pending`, `enqueued`, `merged`, or `failed`. Pending and enqueued are not merged.                                |
-| `details`   | May include `message`, `uuid`, `expected_head_sha`, `merge_action`, `merge_method`, `bypass_rules`, merged `sha`. |
-| `uncertain` | `uncertain: true` marks an outcome that needs reconciliation before another request.                              |
+| Field         | Values                                                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`      | `pending`, `enqueued`, `merged`, or `failed`. Pending and enqueued are not merged.                                                                                                                                              |
+| `details`     | May include `message`, `uuid`, `expected_head_sha`, `merge_action`, `merge_method`, `bypass_rules`, merged `sha`.                                                                                                               |
+| `uncertain`   | `uncertain: true` marks an outcome that needs reconciliation before another request.                                                                                                                                            |
+| `merge_route` | Present only when the merge left the asynchronous route: `sync-fallback` (the status read was refused, so the SHA-guarded synchronous merge ran) or `cached-method` (the repository's remembered method skipped `merge-async`). |
 
 The CLI prints the same result as text or JSON. Rerunning the same request resumes its persisted UUID and returns the recorded result; it never submits twice.
 

@@ -10,6 +10,8 @@ import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
+import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
+import { supersedeUnreadableDefault } from "./apply-merge-supersede.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
 import { getGithubTransport } from "../github/transport.mts";
@@ -37,6 +39,8 @@ export interface ApplyMergeResult extends RestMergeResponse {
   /** A mutation may already have reached GitHub. No new request will be issued. */
   uncertain?: true;
   note?: string;
+  /** Present only when the merge left the asynchronous route: a synchronous fallback or cached method. */
+  merge_route?: "sync-fallback" | "cached-method";
 }
 /** Submit one guarded asynchronous request, or resume its existing UUID without resubmitting. */
 export async function runApplyMerge(input: ApplyMergeInput): Promise<ApplyMergeResult> {
@@ -75,13 +79,14 @@ async function submitApplyMerge(
     ...(input.expectedStack && { expectedStack: input.expectedStack }),
   };
   const { failed, project } = mergeResultFactory(pr, repo, options);
-  const existing = await readMergeRequest(key);
+  let existing = await readMergeRequest(key);
   const pull = await readPull(repo, pr);
   if (pull.merged === true) return project(mergedResponse(pull, "Pull request is merged."));
   if (pull.head?.sha !== input.requireSha)
     return failed("Current PR head does not match --require-sha; no merge request was submitted.");
   if (pull.state !== "open" || pull.draft !== false)
     return failed("Pull request must be open and ready for review.");
+  existing = await supersedeUnreadableDefault(key, existing, options);
   const replaceFailed =
     existing &&
     !existing.uncertain &&
@@ -122,6 +127,9 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
   };
   await validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
+  // Decided before the claim, but the synchronous merge only runs after it, so the durable
+  // cross-process claim covers this route like every other.
+  const cachedMethod = existing ? undefined : await cachedDefaultMethod(repo, pull, options);
   if (
     !(existing
       ? await replaceFailedMergeRequest(key, existing, record)
@@ -133,6 +141,17 @@ async function submitApplyMerge(
     );
   // Recovery may have selected an older durable intent; retain its unique generation token.
   record = (await readMergeRequest(key))!;
+  if (cachedMethod)
+    return settleSyncMerge({
+      repo,
+      pr,
+      key,
+      method: cachedMethod,
+      options,
+      factory: { failed, project },
+      suffix: "(merged synchronously with the cached repository merge method)",
+      route: "cached-method",
+    });
   let response: RestMergeResponse;
   try {
     response = await requestRestMerge(repo, pr, options);

@@ -21,12 +21,26 @@ export async function mergeWire() {
       merged: false,
       draft: false,
       head: { sha: mergeHead },
+      base: { ref: "main" },
       merge_commit_sha: "b".repeat(40),
     },
+    repoSettings: {
+      allow_merge_commit: false,
+      allow_squash_merge: true,
+      allow_rebase_merge: false,
+    } as Record<string, unknown>,
+    /** The repository settings answer this status when it is not 200. */
+    repoStatus: 200,
+    /** Rules of the base branch; a `merge_queue` entry marks a queue repository. */
+    rules: [] as Array<{ type: string }>,
+    /** Branch rules answer this status when it is not 200. */
+    rulesStatus: 200,
     submitStatus: 202,
     submitBody: pendingMerge(),
     pollStatus: 200,
     pollBody: pendingMerge(),
+    /** Runs when a synchronous merge request arrives, before it is answered. */
+    onSync: undefined as (() => void) | undefined,
     syncStatus: 405,
     syncBody: { message: "Pull Request is not mergeable" } as Record<string, unknown>,
     failMutation: false,
@@ -37,6 +51,23 @@ export async function mergeWire() {
       response.end("[]");
       return;
     }
+    const route = request.path.split("?")[0]!;
+    if (route === "/repos/owner/repo") {
+      response.statusCode = fixture.repoStatus;
+      response.end(JSON.stringify(fixture.repoStatus === 200 ? fixture.repoSettings : {}));
+      return;
+    }
+    if (route === "/repos/owner/repo/branches/main") {
+      response.end(
+        JSON.stringify({ commit: { sha: "e".repeat(40) }, protection: { enabled: false } }),
+      );
+      return;
+    }
+    if (route === "/repos/owner/repo/rules/branches/main") {
+      response.statusCode = fixture.rulesStatus;
+      response.end(JSON.stringify(fixture.rulesStatus === 200 ? fixture.rules : {}));
+      return;
+    }
     if (request.path.endsWith("/merge-async") && request.method === "PUT") {
       if (fixture.failMutation) {
         response.destroy();
@@ -45,6 +76,7 @@ export async function mergeWire() {
       response.statusCode = fixture.submitStatus;
       response.end(JSON.stringify(fixture.submitBody));
     } else if (request.path.endsWith("/merge") && request.method === "PUT") {
+      fixture.onSync?.();
       response.statusCode = fixture.syncStatus;
       response.end(JSON.stringify(fixture.syncBody));
     } else if (request.path.includes("/merge-async/")) {
