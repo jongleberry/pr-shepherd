@@ -29,7 +29,7 @@ const REST_MERGE_TICK = readFileSync(
 const UNCERTAIN_MERGE = `PR: owner/repo#42
 status: failed
 uncertain: true
-- message: The synchronous merge fallback was already sent for this request and its outcome is unconfirmed. The PR is not merged yet, and no duplicate was submitted. A PR that still reads open does not mean the request failed: the earlier request may still merge it. Rerun Shepherd later and report the unconfirmed outcome to the user. Run \`pr-shepherd admin clean pr 42\` only after a person has confirmed on GitHub that the earlier request will not land (for example, the head changed, the PR closed, or the merge-async request ended without merging), never because the PR merely reads open; it removes the request record so a new one can be submitted.
+- message: The synchronous merge fallback was already sent for this request and its outcome is unconfirmed. The PR is not merged yet, and no duplicate was submitted. A PR that still reads open does not mean the request failed: the earlier request may still merge it. Rerun Shepherd later and report the unconfirmed outcome to the user. Run \`pr-shepherd admin clean pr 42\` only after a person has confirmed on GitHub that neither the earlier merge-async request nor the synchronous merge can still land (for example, the head changed or the PR closed), never because the PR merely reads open; it removes the request record so a new one can be submitted.
 - expected_head_sha: c0ffee1
 - merge_action: default
 exit code 75`;
