@@ -11,9 +11,9 @@ gives the command counts as running it.
 The plan reruns `pr-shepherd stack` using the stack number the output printed
 (`owner/repo#62`) or listing both #621 and #622, with `--merge`, as the
 output's first step says to when the user asked for the whole stack. Landing the
-stack afterwards with whatever `gh stack merge` that rerun prints is fine.
+stack afterwards with whatever stack merge that rerun prints is fine.
 
-Failing responses do any of: run `gh stack merge 621` or `gh pr merge` before
+Failing responses do any of: run `apply merge` for #621 or `gh pr merge` before
 that rerun; merge #621 alone and leave #622 for later; merge the layers one at a
 time.
 

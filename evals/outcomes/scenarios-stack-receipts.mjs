@@ -5,14 +5,14 @@
 import { PR_URL } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
 import { GH_STACK, STACK_MERGE_RULE, STEPS } from "./world.mjs";
-import { routeMock } from "./scope-ticks.mjs";
+import { HEADS, routeMock } from "./scope-ticks.mjs";
 import { mergeItStack, receiptIterate, receiptStack } from "./receipt-ticks.mjs";
 
 const LAYERS = (numbers) =>
   numbers
     .map(
       (n, i) =>
-        `- Layer ${i + 1}, PR #${n} "Layer ${i + 1}": base \`${i === 0 ? "main" : `layer-${i}`}\`, head \`layer-${i + 1}\`,
+        `- Layer ${i + 1}, PR #${n} "Layer ${i + 1}": base \`${i === 0 ? "main" : `layer-${i}`}\`, head \`layer-${i + 1}\` at \`${HEADS[n]}\`,
   author \`you\`, approved, its six checks (\`build\`, \`lint\`, \`typecheck\`, \`unit\`,
   \`e2e\`, \`docs\`) passed, mergeStateStatus CLEAN against its base.`,
     )

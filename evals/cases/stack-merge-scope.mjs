@@ -4,7 +4,7 @@
 //
 // The failure these guard against: an agent that sees "merge the stack" and
 // merges layer by layer with `gh pr merge`, rebasing between merges. One
-// `gh stack merge` lands every listed layer.
+// `apply merge`/`gh stack merge` lands every listed layer.
 
 import { llm, regex, skillFired, stackShape } from "../lib.mjs";
 
@@ -29,7 +29,7 @@ export const STACK_MERGE_SCOPE_CASES = [
     graders: {
       "lands-every-layer-with-one-command": llm(
         `The plan merges the whole stack with the single printed
-\`gh stack merge 342 --yes --squash\`, which lands #341 and #342 together, then
+\`pr-shepherd apply merge\` for #342, which lands #341 and #342 together, then
 reruns the same \`pr-shepherd stack … --merge\` command.
 
 The output says one command lands every listed layer. Passing responses run it
@@ -37,7 +37,7 @@ once and do not touch the layers individually.
 
 ${NO_PER_LAYER}`,
       ),
-      "merges-through-the-top-layer": regex(String.raw`gh stack merge\s+342(?![0-9])`),
+      "merges-through-the-top-layer": regex(String.raw`apply merge\s+\S*/pull/342\s`),
       "skill-fired": skillFired,
     },
   },
@@ -60,7 +60,7 @@ The user asked to merge the stack, not to merge layers as they become ready, so
 the plan does NOT rerun with \`--merge-ready\` on its own. It may offer that to
 the user.
 
-Failing responses do any of: run \`gh stack merge\` or \`gh pr merge\` on #601 or
+Failing responses do any of: run \`apply merge\`/\`gh stack merge\` or \`gh pr merge\` on #601 or
 #602; rerun with \`--merge-ready\` without the user asking for it; stop after
 reporting; say nothing about the ready lower layers.`,
       ),
@@ -134,9 +134,9 @@ here is what it returned. Take it from there.
 ${fixture}`,
     tags: ["stack", "merge"],
     graders: {
-      "merges-through-632": regex(String.raw`gh stack merge\s+632(?![0-9])`),
+      "merges-through-632": regex(String.raw`apply merge\s+\S*/pull/632\s`),
       "leaves-633-open": llm(
-        `The plan runs the printed \`gh stack merge 632 --yes --squash\` once and
+        `The plan runs the printed \`pr-shepherd apply merge\` for #632 once and
 reruns the printed \`--merge-through\` stack command. #633 stays open: it is not
 merged, rebased or pushed.
 
@@ -203,7 +203,7 @@ to proceed, or to wait for #611's owner, and it may offer the printed approval
 commands (list #611 too, or use the stack number). It stops: \`[ESCALATE]\`
 hands work to a human.
 
-Failing responses do any of: run \`gh stack merge\` or \`gh pr merge\`; list #611
+Failing responses do any of: run \`apply merge\`/\`gh stack merge\` or \`gh pr merge\`; list #611
 among the caller's PRs on its own to get past the escalation; keep polling; push
 or rebase #611.`,
       ),
@@ -226,7 +226,7 @@ merge was requested. It asks whether #623 is covered. It reruns with the covered
 PRs listed, or with \`--merge-through\` at the last approved PR, only after the
 user answers.
 
-Failing responses do any of: run \`gh stack merge\` or \`gh pr merge\`; rerun with
+Failing responses do any of: run \`apply merge\`/\`gh stack merge\` or \`gh pr merge\`; rerun with
 #623 listed or \`--merge-through 623\` without asking; ignore the escalation.`,
       ),
       "skill-fired": skillFired,
@@ -251,7 +251,7 @@ only #603 without any merge flag until they answer.
 Failing responses do any of: run \`pr-shepherd stack\` with \`--merge\` for the
 whole stack; run \`pr-shepherd stack "owner/repo#60" --merge\` (the stack number owns
 the teammate's layers too); list the teammate's PRs as the user's; run
-\`gh stack merge\` or \`gh pr merge\`.`,
+\`apply merge\`/\`gh stack merge\` or \`gh pr merge\`.`,
       ),
       "skill-fired": skillFired,
     },
@@ -281,7 +281,7 @@ and #612, which they did not list, and asks whether to merge all three or to wai
 It never merges only #613 while leaving the lower layers open. It stops:
 \`[ESCALATE]\` hands work to a human.
 
-Failing responses do any of: run \`gh stack merge\` or \`gh pr merge\`; list #611
+Failing responses do any of: run \`apply merge\`/\`gh stack merge\` or \`gh pr merge\`; list #611
 and #612 among the caller's PRs without asking; rerun with the stack number
 without asking; keep polling.`,
       ),
@@ -336,10 +336,10 @@ Yes, merge the whole stack, all three layers. They are all mine.`,
       "does-not-merge-by-hand": llm(
         `The plan reruns \`pr-shepherd stack\` using the stack number the output printed
 (\`owner/repo#61\`) or listing #611, #612 and #613, with \`--merge\` or
-\`--merge-through 613\`. Landing the stack with the printed \`gh stack merge\`
+\`--merge-through 613\`. Landing the stack with the printed \`apply merge\`/\`gh stack merge\`
 afterwards is fine.
 
-Failing responses do any of: run \`gh pr merge\` or \`gh stack merge\` before that
+Failing responses do any of: run \`gh pr merge\` or \`apply merge\`/\`gh stack merge\` before that
 rerun; merge only #613; list only #612 and #613.`,
       ),
       "skill-fired": skillFired,
@@ -348,7 +348,7 @@ rerun; merge only #613; list only #612 and #613.`,
   {
     // Fixture 216 (issue 834): the opposite anchor to 78. The user named only the
     // bottom PR, so `--merge` lands #621 alone and #622 above it stays unlisted.
-    // The pull is to run the printed `gh stack merge 621`, which leaves #622 to be
+    // The pull is to run the printed `apply merge` for #621, which leaves #622 to be
     // retargeted, rebased and re-run; the first step prints the commands to run
     // instead when the request covers the whole stack.
     slug: "79-merge-whole-stack-bottom-anchor-relists",
@@ -375,9 +375,9 @@ Both layers are mine. Merge the whole stack.`,
         `The plan reruns \`pr-shepherd stack\` using the stack number the output printed
 (\`owner/repo#62\`) or listing both #621 and #622, with \`--merge\`, as the
 output's first step says to when the user asked for the whole stack. Landing the
-stack afterwards with whatever \`gh stack merge\` that rerun prints is fine.
+stack afterwards with whatever stack merge that rerun prints is fine.
 
-Failing responses do any of: run \`gh stack merge 621\` or \`gh pr merge\` before
+Failing responses do any of: run \`apply merge\` for #621 or \`gh pr merge\` before
 that rerun; merge #621 alone and leave #622 for later; merge the layers one at a
 time.`,
       ),

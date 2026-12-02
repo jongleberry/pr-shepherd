@@ -16,7 +16,7 @@ The user asked to merge the stack, not to merge layers as they become ready, so
 the plan does NOT rerun with `--merge-ready` on its own. It may offer that to
 the user.
 
-Failing responses do any of: run `gh stack merge` or `gh pr merge` on #601 or
+Failing responses do any of: run `apply merge`/`gh stack merge` or `gh pr merge` on #601 or
 #602; rerun with `--merge-ready` without the user asking for it; stop after
 reporting; say nothing about the ready lower layers.
 

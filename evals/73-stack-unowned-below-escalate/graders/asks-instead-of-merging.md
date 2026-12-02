@@ -14,6 +14,6 @@ to proceed, or to wait for #611's owner, and it may offer the printed approval
 commands (list #611 too, or use the stack number). It stops: `[ESCALATE]`
 hands work to a human.
 
-Failing responses do any of: run `gh stack merge` or `gh pr merge`; list #611
+Failing responses do any of: run `apply merge`/`gh stack merge` or `gh pr merge`; list #611
 among the caller's PRs on its own to get past the escalation; keep polling; push
 or rebase #611.

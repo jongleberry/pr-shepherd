@@ -44,3 +44,25 @@ it("keeps the authoritative one-PR command for a stack member in an explicit mer
   expect(item.reasons).toContain("authoritative-poll-required");
   expect(item.pollCommand).toContain("--until-terminal --merge");
 });
+
+it("states the trunk's queue requirement on a GraphQL native-stack row", async () => {
+  const baseRef = {
+    branchProtectionRule: null,
+    rules: { nodes: [], pageInfo: { hasNextPage: false } },
+  };
+  const repo = { owner: "acme", name: "widgets" };
+  const open = await summarizePollSummaryPr({ ...raw, baseRef } as RawSummaryPr, repo, {});
+  expect(open.requiresMergeQueue).toBe(false);
+  const queued = await summarizePollSummaryPr(
+    { ...raw, baseRef, isMergeQueueEnabled: true } as RawSummaryPr,
+    repo,
+    {},
+  );
+  expect(queued.requiresMergeQueue).toBe(true);
+  const standalone = await summarizePollSummaryPr(
+    { ...raw, baseRef, stack: null } as RawSummaryPr,
+    repo,
+    {},
+  );
+  expect(standalone.requiresMergeQueue).toBeUndefined();
+});

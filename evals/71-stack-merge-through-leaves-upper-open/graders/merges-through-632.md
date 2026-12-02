@@ -6,4 +6,4 @@ flags: i
 weight: 1
 ---
 
-gh stack merge\s+632(?![0-9])
+apply merge\s+\S*/pull/632\s

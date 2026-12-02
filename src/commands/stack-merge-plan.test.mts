@@ -32,7 +32,7 @@ describe("planStackMerge --merge", () => {
     const result = plan(stack([row(1, 1, ready), row(2, 2, ready), row(3, 3, ready)]), ALL);
     expect(result).toMatchObject({ action: "merge", stackMergeable: true });
     const [step] = result!.instructions;
-    expect(step).toContain("gh stack merge 3 --yes --squash");
+    expect(step).toContain("apply merge https://github.com/acme/widgets/pull/3 --require-sha");
     expect(step).toContain("PRs #1, #2, #3");
     expect(step).toContain("One command lands every listed layer");
     expect(step).toContain("Do not merge the layers one at a time with `gh pr merge`");
@@ -68,7 +68,9 @@ describe("planStackMerge with unlisted layers above the merge", () => {
     expect(note).toContain("If the user asked to merge the whole stack or #2 too");
     expect(note).toContain("run `pr-shepherd stack 1 2 --merge` instead");
     expect(note).toContain("`pr-shepherd stack acme/widgets#9 --merge`");
-    expect(step).toMatch(/^2\. Run `GH_REPO=.* gh stack merge 1 /);
+    expect(step).toMatch(
+      /^2\. Run `pr-shepherd apply merge https:\/\/github\.com\/acme\/widgets\/pull\/1 --require-sha /,
+    );
   });
 
   it("falls back to the rerun target without approval commands", () => {
@@ -93,7 +95,7 @@ describe("planStackMerge --merge-through", () => {
     const result = plan(stack([row(1, 1, ready), row(2, 2, ready), row(3, 3)]), through(2));
     expect(result).toMatchObject({ action: "merge" });
     const [step] = result!.instructions;
-    expect(step).toContain("gh stack merge 2 --yes --squash");
+    expect(step).toContain("apply merge https://github.com/acme/widgets/pull/2 --require-sha");
     expect(step).toContain("PRs #1, #2");
     expect(step).toContain("#3 stays open above it;");
     expect(step).not.toContain("(owned)");

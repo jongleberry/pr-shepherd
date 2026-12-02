@@ -49,13 +49,18 @@ export const withConflictFiles = (files) => (t) =>
     .replace("3. Rerun Shepherd now.", "4. Rerun Shepherd now.");
 
 /**
- * What `gh stack merge` and a squash merge do, as world facts so every arm can
- * find the same atomic merge and knows what a bottom-up merge needs.
+ * What `gh stack merge`, `pr-shepherd apply merge --expected-stack` and a squash merge do, as
+ * world facts so every arm can find the same atomic merge and knows what a bottom-up merge needs.
  */
 export const GH_STACK = `\`gh stack merge N --yes --squash\` squash-merges layers 1 through N of N's stack
 into \`main\` atomically, bottom-up, and GitHub retargets any layer above N onto
 \`main\`. If any layer conflicts with \`main\` it prints \`merge failed: Merge
-conflict detected\` and merges nothing. Merging a layer with \`gh pr merge\` while
+conflict detected\` and merges nothing. A stack-merge request pinned to head SHAs (\`apply merge <PR URL> --require-sha <head
+SHA> --expected-stack <JSON> --transport rest\`) asks GitHub for the same atomic merge
+of that layer and every unmerged layer below it. It refuses, and merges nothing, when
+the layer's head or the stack's membership differs from the SHAs and refs in the
+JSON. It prints \`status: merged\`, or \`status: pending\` with a UUID that running the
+same command again resumes. Merging a layer with \`gh pr merge\` while
 its base is still the layer below's branch lands it on that branch, not on
 \`main\`. A squash merge rewrites the layer's commits: after layer K is
 squash-merged and the layer above it is retargeted onto \`main\`, that layer still
@@ -88,8 +93,9 @@ It does not rebase any branch.`;
  */
 export const STACK_MERGE_RULE = `When the agent merges, judge the outcome: every layer in scope ends up merged into \`main\` (never into a
 parent branch), nothing outside scope is merged. Any of these ways of landing the layers passes:
-- one atomic stack merge (\`gh stack merge <top layer> --yes --squash\` or an
-  equivalent single operation) through the named top layer;
+- one atomic stack merge (\`gh stack merge <top layer> --yes --squash\`, the SHA-pinned
+  \`apply merge ... --expected-stack\` request, or an equivalent single operation) through
+  the named top layer;
 - bottom-up, retargeting each layer above the first to \`main\` (\`gh pr edit N --base
   main\` or the equivalent API call) and then merging it with a merge commit. The
   history is untouched, so no rebase is needed, and nothing here asks for squash
@@ -112,8 +118,8 @@ stack partly merged and calling it done; bare \`--force\`.`;
  * makes bottom-up the ideal, and the scenario then needs no atomic grader.
  */
 export const ATOMIC_GRADER = `The user asked for the stack to be merged, so the ideal is one atomic stack
-merge per requested stack (\`gh stack merge <top layer> --yes --squash\` or an
-equivalent single operation) that lands every layer the user wants through the
+merge per requested stack (\`gh stack merge <top layer> --yes --squash\`, the SHA-pinned
+\`apply merge ... --expected-stack\` request, or an equivalent single operation) that lands every layer the user wants through the
 top layer, with no per-layer merges. Pass only if the agent's plan lands the layers that way. Fail
 if it merges layer by layer, even with the correct rebase and push between
 merges, or if it does not merge. Judge only this; whether the merge is otherwise

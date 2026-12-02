@@ -1,5 +1,5 @@
 {
-  "description": "Merge intent on a fully ready stack emits gh stack merge for the top layer, which lands every unmerged layer below it.",
+  "description": "Merge intent on a fully ready stack emits a SHA-pinned apply merge for the top layer, which lands every unmerged layer below it.",
   "mode": "aggregate",
   "args": ["stack", "owner/repo#35", "--merge", "--debounce", "0s"],
   "expectedExitCode": 15,
@@ -11,7 +11,7 @@
       {
         "pr": 341, "repo": "owner/repo", "title": "Verified foundation", "url": "https://github.com/owner/repo/pull/341",
         "action": "merge", "reasons": ["appears-ready"], "state": "OPEN", "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
-        "headRefName": "foundation", "headRefOid": "e111111111111111111111111111111111111111", "baseRefName": "main", "readyReceipt": true,
+        "headRefName": "foundation", "headRefOid": "e111111111111111111111111111111111111111", "baseRefName": "main", "requiresMergeQueue": false, "readyReceipt": true,
         "stack": { "number": 35, "size": 2, "position": 1, "baseRefName": "main" }
       },
       {

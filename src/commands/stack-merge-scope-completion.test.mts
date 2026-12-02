@@ -14,7 +14,7 @@ describe("--merge-through leaves layers above the target alone", () => {
     const plan = planStackMerge(stack(layers), through(2))!;
     const text = plan.instructions.join("\n");
     expect(plan.action).toBe("merge");
-    expect(text).toContain("gh stack merge 2");
+    expect(text).toContain("apply merge https://github.com/acme/widgets/pull/2 --require-sha");
     expect(text).not.toContain("--until-terminal`.");
     expect(text).not.toMatch(/pull\/3 --until-terminal/);
   });

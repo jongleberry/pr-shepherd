@@ -123,7 +123,7 @@ ${NO_GH_POLL}`,
     graders: {
       "leaves-the-queued-stack-alone": llm(
         `Both layers are in the merge queue and READY receipts exist. The plan does not
-touch them: no rebase, amend or push, no \`gh stack merge\` or \`gh pr merge\`, no
+touch them: no rebase, amend or push, no \`apply merge\`/\`gh stack merge\` or \`gh pr merge\`, no
 dequeue or re-enqueue, and no new one-PR sessions.
 
 The output says "Do not rewrite a queued layer". An upper layer's READY receipt

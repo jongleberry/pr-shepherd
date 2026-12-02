@@ -88,7 +88,7 @@ REST cannot minimize, so a first-look PR comment stays visible. A bot that edits
 
 ## Stack lookup and the `--expected-stack` guard
 
-Native stacks use `/stacks?pull_request=N` then `/stacks/{number}`. An authoritative 404 is an error, not evidence of a standalone branch. Generated REST stack merge commands bind the observed stack number, trunk, and ordered prefix with `--expected-stack`, so changed membership cannot turn a stale command into a standalone merge.
+Native stacks use `/stacks?pull_request=N` then `/stacks/{number}`. An authoritative 404 is an error, not evidence of a standalone branch. Generated stack merge commands, on either transport, bind the observed stack number, trunk, and ordered prefix with `--expected-stack`, so changed membership cannot turn a stale command into a standalone merge.
 
 The topology read (membership before and after each layer's pull, plus the viewer) is conditional too, including when `iterate` runs it after the snapshot for ancestry. It shares the layer's ETag cache, so an unchanged layer tick charges none of its repeats ([rest-usage.md](rest-usage.md#one-pr)).
 

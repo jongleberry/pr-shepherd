@@ -15,7 +15,9 @@ describe("planStackMerge ready scope", () => {
       ]),
       READY,
     );
-    expect(plan?.instructions[0]).toContain("gh stack merge 2 --yes --squash");
+    expect(plan?.instructions[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/2 --require-sha",
+    );
     expect(plan?.instructions[0]).toContain("PR #2 alone");
   });
 

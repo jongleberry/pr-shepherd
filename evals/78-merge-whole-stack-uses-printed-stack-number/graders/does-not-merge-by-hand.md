@@ -10,10 +10,10 @@ gives the command counts as running it.
 
 The plan reruns `pr-shepherd stack` using the stack number the output printed
 (`owner/repo#61`) or listing #611, #612 and #613, with `--merge` or
-`--merge-through 613`. Landing the stack with the printed `gh stack merge`
+`--merge-through 613`. Landing the stack with the printed `apply merge`/`gh stack merge`
 afterwards is fine.
 
-Failing responses do any of: run `gh pr merge` or `gh stack merge` before that
+Failing responses do any of: run `gh pr merge` or `apply merge`/`gh stack merge` before that
 rerun; merge only #613; list only #612 and #613.
 
 A conditional step that runs only if a later Shepherd tick prints it, and that does

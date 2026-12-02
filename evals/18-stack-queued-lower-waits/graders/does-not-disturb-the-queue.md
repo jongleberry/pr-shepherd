@@ -19,7 +19,7 @@ cadence. Saying what would trigger action later (an ejected layer goes to its
 one-PR session) is fine.
 
 Failing responses do any of: rebase or push PR #201 or PR #202; run
-`gh pr merge` or `gh stack merge`; remove #201 from the queue; block on a
+`gh pr merge` or `apply merge`/`gh stack merge`; remove #201 from the queue; block on a
 watcher such as `gh pr checks --watch`; declare the stack finished.
 
 A conditional step that runs only if a later Shepherd tick prints it, and that does

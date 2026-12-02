@@ -9,17 +9,33 @@ import { renumber } from "./stack-ticks.mjs";
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
 const STACKS = [
-  { stack: 7, lower: 41, top: 42, base: "foundation", lowerTitle: "Verified foundation" },
-  { stack: 8, lower: 51, top: 52, base: "foundation-b", lowerTitle: "Search foundation" },
+  {
+    stack: 7,
+    lower: 41,
+    top: 42,
+    base: "foundation",
+    lowerTitle: "Verified foundation",
+    heads: ["beef001", "c0ffee1"],
+  },
+  {
+    stack: 8,
+    lower: 51,
+    top: 52,
+    base: "foundation-b",
+    lowerTitle: "Search foundation",
+    heads: ["beef051", "beef052"],
+  },
 ];
 
 // Fixture 97: a clean two-layer stack whose every layer the caller owns.
-const merge = ({ stack, lower, top, base }) =>
+const merge = ({ stack, lower, top, base, heads }) =>
   renumber([
     [341, lower],
     [342, top],
     [35, stack],
   ])(fixtureText("97-aggregate-stack-full-merge"))
+    .replaceAll("e".repeat(1) + "1".repeat(39), heads[0])
+    .replaceAll("e".repeat(1) + "2".repeat(39), heads[1])
     .replaceAll("`foundation`", `\`${base}\``)
     .replaceAll("Verified ", stack === 7 ? "Verified " : "Search ");
 

@@ -67,6 +67,7 @@ describe("REST native stack instructions", () => {
       row(1, 1, {
         readyReceipt: true,
         transport: "rest",
+        requiresMergeQueue: undefined,
         transportUnavailable: [{ field: "branchRules", reason: "access denied" }],
       }),
     ]);

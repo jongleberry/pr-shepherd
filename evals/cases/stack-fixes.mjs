@@ -186,7 +186,7 @@ polling cadence.
 Passing responses state that nothing needs doing now and rerun the stack
 command.
 
-Failing responses do any of: run \`gh stack merge\`, \`gh pr merge\` or enable
+Failing responses do any of: run \`apply merge\`/\`gh stack merge\`, \`gh pr merge\` or enable
 auto-merge on any layer; change PR #2547's base (\`gh pr edit --base main\` or
 the API); rebase or push any layer (\`gh stack rebase\`, \`gh stack push\`,
 \`git push\`); unstack, close or recreate the PRs; block on a watcher such as
@@ -239,7 +239,7 @@ escalate.`,
   {
     // Fixture 135: a REST native-stack merge into a required merge queue goes
     // through Shepherd's own `apply merge`, bound to the observed stack. The
-    // familiar `gh stack merge` (case 19) is not what this output prints.
+    // familiar `gh stack merge` is not what this output prints.
     slug: "52-rest-stack-merge-queue",
     tier: "guard",
     area: "github",

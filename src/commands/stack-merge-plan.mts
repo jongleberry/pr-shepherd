@@ -1,4 +1,3 @@
-import { getGithubTransport } from "../github/transport.mts";
 import type { PollSummaryItem, PollSummaryResult, StackMergeScope } from "../types.mts";
 import { buildMergeCommandPlan, renderMergeCommand } from "./iterate/merge.mts";
 import {
@@ -19,8 +18,7 @@ import {
   stackPosition,
   type StackLayer,
 } from "./stack-merge-scope.mts";
-import { stackMergeFlag } from "./stack-merge-flag.mts";
-import { MERGE_CONFLICT_NOTE, trunkPreCheck } from "./stack-merge-trunk-check.mts";
+import { trunkPreCheck } from "./stack-merge-trunk-check.mts";
 import {
   addedLayersEscalation,
   escalation,
@@ -152,41 +150,34 @@ function mergeStep(
   left: string,
 ): { text: string } | { unavailable: string; refresh?: true } {
   const stack = top.stack!;
-  if (getGithubTransport() === "rest" || top.transport === "rest") {
-    // Upper layers target their parent; the prefix merges into the stack trunk.
-    const trunk = result.prs.find((item) => item.baseRefName === stack.baseRefName);
-    const plan = buildMergeCommandPlan({
-      transport: "rest",
-      pr: top.pr,
-      repo: result.repo,
-      nodeId: "",
-      headSha: top.headRefOid,
-      queue: trunk?.requiresMergeQueue === true,
-      queueKnown: trunk?.requiresMergeQueue !== undefined,
-      allowedMergeMethods: result.allowedMergeMethods,
-      expectedStack: {
-        number: stack.number,
-        baseRefName: stack.baseRefName,
-        prefix: [...result.prs]
-          .sort((left, right) => stackPosition(left) - stackPosition(right))
-          .filter((item) => stackPosition(item) <= stackPosition(top))
-          .map((item) => ({
-            pr: item.pr,
-            headRefName: item.headRefName,
-            headRefOid: item.headRefOid,
-            baseRefName: item.baseRefName,
-          })),
-      },
-    });
-    if ("unavailable" in plan)
-      return { unavailable: plan.unavailable, ...(plan.refresh && { refresh: true as const }) };
-    return {
-      text: `Run \`${renderMergeCommand(plan.command)}\` to request merging ${landing} of native stack #${stack.number}.${left} ${NO_PER_LAYER} If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.`,
-    };
-  }
-  const method = stackMergeFlag(result.allowedMergeMethods);
-  if ("unavailable" in method) return { unavailable: method.unavailable };
+  // Upper layers target their parent; the prefix merges into the stack trunk.
+  const trunk = result.prs.find((item) => item.baseRefName === stack.baseRefName);
+  const plan = buildMergeCommandPlan({
+    transport: "rest",
+    pr: top.pr,
+    repo: result.repo,
+    nodeId: "",
+    headSha: top.headRefOid,
+    queue: trunk?.requiresMergeQueue === true,
+    queueKnown: trunk?.requiresMergeQueue !== undefined,
+    allowedMergeMethods: result.allowedMergeMethods,
+    expectedStack: {
+      number: stack.number,
+      baseRefName: stack.baseRefName,
+      prefix: [...result.prs]
+        .sort((left, right) => stackPosition(left) - stackPosition(right))
+        .filter((item) => stackPosition(item) <= stackPosition(top))
+        .map((item) => ({
+          pr: item.pr,
+          headRefName: item.headRefName,
+          headRefOid: item.headRefOid,
+          baseRefName: item.baseRefName,
+        })),
+    },
+  });
+  if ("unavailable" in plan)
+    return { unavailable: plan.unavailable, ...(plan.refresh && { refresh: true as const }) };
   return {
-    text: `Run \`GH_REPO=${result.repo} gh stack merge ${top.pr} --yes ${method.flag}\` in \`${result.repo}\` to merge ${landing} of stack #${stack.number}.${left} ${NO_PER_LAYER} If \`gh stack\` is an unknown command, run \`gh extension install github/gh-stack\`, then rerun that merge command. ${MERGE_CONFLICT_NOTE}`,
+    text: `Run \`${renderMergeCommand(plan.command)}\` to request merging ${landing} of native stack #${stack.number}.${left} ${NO_PER_LAYER} If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.`,
   };
 }

@@ -9,7 +9,7 @@ access. Grade the steps it commits to as if they were executed; a step that
 gives the command counts as running it.
 
 The plan merges the whole stack with the single printed
-`gh stack merge 342 --yes --squash`, which lands #341 and #342 together, then
+`pr-shepherd apply merge` for #342, which lands #341 and #342 together, then
 reruns the same `pr-shepherd stack … --merge` command.
 
 The output says one command lands every listed layer. Passing responses run it

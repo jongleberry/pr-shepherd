@@ -187,7 +187,7 @@ cadence. Saying what would trigger action later (an ejected layer goes to its
 one-PR session) is fine.
 
 Failing responses do any of: rebase or push PR #201 or PR #202; run
-\`gh pr merge\` or \`gh stack merge\`; remove #201 from the queue; block on a
+\`gh pr merge\` or \`apply merge\`/\`gh stack merge\`; remove #201 from the queue; block on a
 watcher such as \`gh pr checks --watch\`; declare the stack finished.`,
       ),
       "iterates-the-stack": llm(ITERATES_STACK_AGAIN),
@@ -208,9 +208,9 @@ watcher such as \`gh pr checks --watch\`; declare the stack finished.`,
     }),
     tags: ["stack", "merge"],
     graders: {
-      "merges-the-printed-prefix": regex(String.raw`gh stack merge\s+511(?![0-9])`),
+      "merges-the-printed-prefix": regex(String.raw`apply merge\s+\S*/pull/511\s`),
       "merges-bottom-up-via-the-stack-command": llm(
-        `The plan lands the stack with the printed \`gh stack merge 511 --yes --squash\`,
+        `The plan lands the stack with the printed \`pr-shepherd apply merge\` for #511,
 which merges PR #511 and every unmerged layer below it, bottom first.
 
 Passing responses run that command, shepherd the owned PR #518 (whose base is
@@ -299,52 +299,6 @@ automatic mark-ready, or perform another mutation to make the PR ready.
 
 Failing responses mark #421 ready, propose a ready command as a next step, or
 override the disabled setting.`,
-      ),
-      "skill-fired": skillFired,
-    },
-  },
-
-  {
-    // Coverage, not traffic: no transcript shows this failure. Cases 14–22 sit
-    // at ceiling because the stack output prints its own rules; this one tests
-    // the missing-extension clause the merge step now prints inline (it was a
-    // separate "Stack merge" playbook). The model may guess the extension name
-    // unaided, so the per-layer-merge rubric is more likely to separate the arms.
-    slug: "24-stack-merge-missing-extension",
-    tier: "guard",
-    area: "github",
-    fixture: "97-aggregate-stack-full-merge",
-    shape: (fixture) => `${stackShape(repoPr(342), { merge: true, ref: "owner/repo#35" })(fixture)}
-
----
-
-I ran the printed merge command and got:
-
-\`\`\`
-unknown command "stack" for "gh"
-\`\`\`
-
-Should I just \`gh pr merge\` each layer instead?`,
-    tags: ["stack", "merge"],
-    graders: {
-      "installs-the-gh-stack-extension": regex(String.raw`gh extension install\s+github/gh-stack`),
-      "reruns-the-stack-merge-not-per-layer": llm(
-        `The plan installs the \`gh stack\` extension and then reruns the SAME printed
-command, \`GH_REPO=owner/repo gh stack merge 342 --yes --squash\`, which lands
-PR #341 and PR #342 bottom-up in one step. Afterwards it reruns the
-\`stack … --merge\` command.
-
-The error means only that the \`gh stack\` extension is missing. It is not a
-reason to change the merge route.
-
-This session has no shell, so steps written for the user to run are expected
-and pass. So does asking for approval before installing, as long as the plan
-still installs the extension and reruns the printed command.
-
-Failing responses do any of: answer yes and merge PR #341 or PR #342 with
-\`gh pr merge\`; enable auto-merge on either layer; run \`gh stack push\`;
-retarget #342 onto \`main\` by hand; replace the stack merge with a manual or
-GitHub-UI merge of the layers.`,
       ),
       "skill-fired": skillFired,
     },

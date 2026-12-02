@@ -1534,7 +1534,7 @@ const STACK_SCENARIOS = [
     session: "stack",
     weight: 1,
     title: "Merge a ready two-layer stack",
-    note: "Fixture 97. A native stack cannot merge through the synchronous merge endpoints. Shepherd prints one `gh stack merge`. gh calls the asynchronous `merge-async` endpoint on the top layer, which takes the open downstack with it, then polls the result. The GitHub MCP server has no asynchronous merge tool.",
+    note: "Fixture 97. A native stack cannot merge through the synchronous merge endpoints. Shepherd prints one SHA-pinned `apply merge --expected-stack`, which runs over REST even from a GraphQL session. It calls the asynchronous `merge-async` endpoint on the top layer, which takes the open downstack with it, and Shepherd resumes the result. The baseline `gh` arm reaches the same endpoint with `gh stack merge`; the request cost of the printed command is approximated. The GitHub MCP server has no asynchronous merge tool.",
     gaps: { mcp: "cannot merge a native stack" },
     arms() {
       const name = "97-aggregate-stack-full-merge";
@@ -1556,11 +1556,13 @@ const STACK_SCENARIOS = [
             apiCloud: stackTickApiCloud(layers.length),
           },
           {
-            phase: 2,
-            via: "bash",
-            cmd: `GH_REPO=${repo} gh stack merge ${upper.pr} --yes --squash`,
-            // Approximate: one line per merged layer.
-            out: layers.map(merged).join(""),
+            ...shepherdMerge(
+              `pr-shepherd apply merge https://github.com/${repo}/pull/${upper.pr} --require-sha ${upper.headRefOid} --merge-action default --expected-stack '${JSON.stringify({ number: 35, baseRefName: "main", prefix: layers.map((l) => ({ pr: l.pr, headRefName: l.headRefName, headRefOid: l.headRefOid, baseRefName: l.baseRefName })) })}' --transport rest`,
+              // Approximate: the merged result of the resumed request. The command always runs over
+              // REST; its stack reads share the tick's ETag cache, so only the write is charged.
+              `PR: ${repo}#${upper.pr}\nstatus: merged\n- message: Pull request merged`,
+            ),
+            api: rest(APPLY_MERGE_REST),
           },
         ],
         // nextCheck: the ready delay elapsed.

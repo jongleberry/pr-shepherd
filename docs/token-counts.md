@@ -53,7 +53,7 @@ A `TRIAGE` tick that names CI triage loads about 1,714 skill tokens (1,012 + 702
 | Ready delay (`10-ready-delay-countdown`)                                             |         188 |               102 |
 | Stack merge (`97-aggregate-stack-full-merge`)                                        |         306 |               225 |
 
-The stack merge example prints its `gh stack` extension check inline instead of naming a playbook.
+The stack merge example prints its `apply merge` command inline instead of naming a playbook.
 
 ## Before on-demand playbooks
 

@@ -6,6 +6,30 @@
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
+/** The heads the stack scenarios' worlds give layers #40-#43, so a pinned command names the world's head. */
+export const HEADS = { 40: "beef000", 41: "beef001", 42: "c0ffee1", 43: "beef003" };
+const SHA = (n) => HEADS[n] ?? String(n).padStart(40, "0");
+
+/** Rewrite a recorded tick's fixture heads to the world's: `[[fixture sha, world sha], ...]`. */
+export const withHeads = (pairs) => (text) =>
+  pairs.reduce((out, [from, to]) => out.replaceAll(from, to), text);
+
+/** The 40-character head a fixture gives layer `n`: `n` repeated. */
+export const fixtureHead = (n) => String(n).repeat(14).slice(0, 40);
+
+/** The SHA-pinned `apply merge` the real CLI prints for the stack prefix through `top` (snapshots 97 and 184). */
+const mergeCommand = (layers, top) => {
+  const prefix = layers
+    .slice(0, layers.indexOf(top) + 1)
+    .map((n, i) => ({
+      pr: n,
+      headRefName: `layer-${n}`,
+      headRefOid: SHA(n),
+      baseRefName: i === 0 ? "main" : `layer-${layers[i - 1]}`,
+    }));
+  return `pr-shepherd apply merge ${URL(top)} --require-sha ${SHA(top)} --merge-action direct_merge --method squash --expected-stack '${JSON.stringify({ number: 7, baseRefName: "main", prefix })}' --transport rest`;
+};
+
 const layerRows = (layers, owned) =>
   layers
     .map(
@@ -44,7 +68,7 @@ ${layerRows(layers, owned)}
 
 ## Instructions
 
-1. Run \`GH_REPO=owner/repo gh stack merge ${top} --yes --squash\` in \`owner/repo\` to merge PRs ${merged.map((n) => `#${n}`).join(", ")} of stack #7.${stays} One command lands every listed layer. Do not merge the layers one at a time with \`gh pr merge\`, and do not rebase or push between layers; GitHub retargets the remaining layers itself. If \`gh stack\` is an unknown command, run \`gh extension install github/gh-stack\`, then rerun that merge command. If \`gh stack merge\` reports \`Merge conflict detected\`, nothing was merged. Do not rerun the merge; update the stack from its bottom layer onto trunk with \`gh stack rebase\`, then \`gh stack push\`, following the Branch update playbook, and rerun the stack command.
+1. Run \`${mergeCommand(layers, top)}\` to request merging PRs ${merged.map((n) => `#${n}`).join(", ")} of native stack #7.${stays} One command lands every listed layer. Do not merge the layers one at a time with \`gh pr merge\`, and do not rebase or push between layers; GitHub retargets the remaining layers itself. If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.
 2. After the merge attempt, rerun \`pr-shepherd stack ${rerunArgs(layers, owned, through)}\`; GitHub retargets the next layer onto \`main\`. Shepherd any layer that GitHub rejects or ejects.`;
 };
 

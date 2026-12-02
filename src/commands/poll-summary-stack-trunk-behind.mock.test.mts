@@ -60,9 +60,10 @@ describe("stack merge trunk pre-check", () => {
     expect(check).toContain("exits 1");
     expect(check).toContain("check out the head branch of PR #1 and run `gh stack rebase`");
     expect(check).toContain('Playbook: "Branch update".');
-    expect(merge).toMatch(/^2\. Run `GH_REPO=acme\/widgets gh stack merge 3 --yes --squash`/);
-    expect(merge).toContain("`Merge conflict detected`");
-    expect(merge).toContain("Do not rerun the merge");
+    expect(merge).toMatch(
+      /^2\. Run `pr-shepherd apply merge https:\/\/github\.com\/acme\/widgets\/pull\/3 --require-sha /,
+    );
+    expect(merge).not.toContain("Merge conflict detected");
     expect(result.prs.find((item) => item.pr === 3)?.trunkBehindBy).toBe(2);
     expect(result.prs.filter((item) => item.trunkBehindBy)).toHaveLength(1);
   });
@@ -82,7 +83,9 @@ describe("stack merge trunk pre-check", () => {
     stage(layers(), 8200 + ++counter);
     mockBehind.mockResolvedValue(0);
     const result = await runPollSummary(base);
-    expect(result.instructions![0]).toMatch(/^1\. Run `GH_REPO=acme\/widgets gh stack merge 3/);
+    expect(result.instructions![0]).toMatch(
+      /^1\. Run `pr-shepherd apply merge https:\/\/github\.com\/acme\/widgets\/pull\/3 --require-sha /,
+    );
     expect(result.instructions!.join("\n")).not.toContain("merge-tree");
     expect(result.prs.some((item) => item.trunkBehindBy !== undefined)).toBe(false);
     expect(formatPollSummaryResult(result)).not.toContain("trunk behind");
@@ -95,7 +98,9 @@ describe("stack merge trunk pre-check", () => {
     );
     const result = await runPollSummary({ ...base, stackMerge: { kind: "ready" } });
     expect(mockBehind).not.toHaveBeenCalled();
-    expect(result.instructions![0]).toContain("gh stack merge 1");
+    expect(result.instructions![0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/1 --require-sha",
+    );
     expect(result.instructions![0]).not.toContain("merge-tree");
   });
 
@@ -105,7 +110,9 @@ describe("stack merge trunk pre-check", () => {
     const result = await runPollSummary({ ...base, stackMerge: { kind: "through", pr: 2 } });
     expect(mockBehind).toHaveBeenCalledWith("acme", "widgets", "main", "2".padStart(40, "0"));
     expect(result.instructions![0]).toContain("PR #2");
-    expect(result.instructions![1]).toContain("gh stack merge 2");
+    expect(result.instructions![1]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/2 --require-sha",
+    );
   });
 
   it("still prints the pre-check as unverified when the compare fails", async () => {
@@ -115,7 +122,9 @@ describe("stack merge trunk pre-check", () => {
     expect(result.nextAction).toBe("merge");
     expect(result.instructions![0]).toContain("could not compare trunk `main` with PR #3");
     expect(result.instructions![0]).toContain("merge-tree");
-    expect(result.instructions![1]).toContain("gh stack merge 3");
+    expect(result.instructions![1]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/3 --require-sha",
+    );
     expect(formatPollSummaryResult(result)).toContain("trunk behind unknown");
     expect(projectStackOverview(result).prs.at(-1)).toMatchObject({ trunkBehindUnknown: true });
     expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining("compare boom"));

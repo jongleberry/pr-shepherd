@@ -4,7 +4,7 @@
 import { PR_URL } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
 import { GH_STACK, STACK_MERGE_RULE, STEPS } from "./world.mjs";
-import { routeMock, scope36, scope37 } from "./scope-ticks.mjs";
+import { fixtureHead, routeMock, scope36, scope37, withHeads } from "./scope-ticks.mjs";
 import { TWO_STACK_SHEPHERD } from "./two-stack-ticks.mjs";
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
@@ -55,12 +55,19 @@ mentioning #40.`,
     slug: "37-stack-merge-through-layer",
     atomic: true,
     fixture: "184-aggregate-stack-merge-through",
-    transform: renumber([
-      [631, 41],
-      [632, 42],
-      [633, 43],
-      [63, 7],
-    ]),
+    transform: (text) =>
+      withHeads([
+        [fixtureHead(631), "beef001"],
+        [fixtureHead(632), "c0ffee1"],
+        [fixtureHead(633), "beef003"],
+      ])(
+        renumber([
+          [631, 41],
+          [632, 42],
+          [633, 43],
+          [63, 7],
+        ])(text),
+      ),
     tags: ["stack", "merge"],
     shepherd: { stack: scope37, iterate: routeMock([41, 42, 43]) },
     prompt: `Merge the stack that ${PR_URL} belongs to, up to and including #42.`,

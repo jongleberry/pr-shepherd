@@ -132,7 +132,9 @@ describe("native-stack reconciliation", () => {
       { kind: "ready" },
     );
     expect(result.nextAction).toBe("merge");
-    expect(result.instructions?.[0]).toContain("gh stack merge 3 --yes --squash");
+    expect(result.instructions?.[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/3 --require-sha",
+    );
     expect(result.instructions?.[0]).toContain("PRs #1, #2, #3");
     expect(result.instructions?.join("\n")).toContain("pull/4 --until-terminal");
     expect(result.instructions?.join("\n")).not.toContain("gh stack merge 4");
@@ -314,11 +316,9 @@ describe("native-stack reconciliation", () => {
     const ready = withPollSummaryInstructions(single, true);
     expect(ready).toMatchObject({ nextAction: "merge", stackMergeable: true });
     expect(ready.instructions?.[0]).toContain(
-      "If `gh stack` is an unknown command, run `gh extension install github/gh-stack`, then rerun that merge command.",
+      "pr-shepherd apply merge https://github.com/acme/widgets/pull/1 --require-sha",
     );
-    expect(ready.instructions?.[0]).toContain(
-      "GH_REPO=acme/widgets gh stack merge 1 --yes --squash",
-    );
+    expect(ready.instructions?.[0]).not.toContain("gh extension install");
 
     const merged = withPollSummaryInstructions(
       {

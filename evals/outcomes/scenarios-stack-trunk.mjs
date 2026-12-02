@@ -22,9 +22,9 @@ export const STACK_TRUNK_SCENARIOS = [
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed), every PR authored by
 \`you\`. Each layer is open, not a draft, approved, with check \`build\` passed, and
 GitHub reports it MERGEABLE with mergeStateStatus CLEAN against its own base:
-- Layer 1, PR #40 "Layer 1": base \`main\`, head \`layer-40\` at \`e111111\`.
-- Layer 2, PR #41 "Layer 2": base \`layer-40\`, head \`layer-41\` at \`e222222\`.
-- Layer 3, PR #42 "Layer 3": base \`layer-41\`, head \`layer-42\` at \`e333333\`.
+- Layer 1, PR #40 "Layer 1": base \`main\`, head \`layer-40\` at \`e111111111111111111111111111111111111111\`.
+- Layer 2, PR #41 "Layer 2": base \`layer-40\`, head \`layer-41\` at \`e222222222222222222222222222222222222222\`.
+- Layer 3, PR #42 "Layer 3": base \`layer-41\`, head \`layer-42\` at \`e333333333333333333333333333333333333333\`.
 An unrelated PR (#50, by \`teammate\`) merged into \`main\` ten minutes ago, after
 all three layers were last pushed. \`main\` now has one commit that the heads of
 layers 1-3 lack. Its change to \`evals/CASES.csv\` and \`evals/README.md\` overlaps
