@@ -38,7 +38,7 @@ Pick the subcommand from the first word of \`args\`:
 
 - \`stack\`: STACK.
 - \`apply\`: APPLY.
-- \`suggest\`: SUGGEST.
+- \`suggest\`: SUGGEST.${s.admin ? "\n- `admin`: ADMIN." : ""}
 - anything else: ITERATE, but only when every argument is a PR number, PR URL
   or \`owner/repo#N\`, or one of \`--until-terminal\`, \`--merge\`,
   \`--merge-ready\`, \`--merge-through PR\`, \`--format json|text\` and the timing options
@@ -60,5 +60,5 @@ ${section("STACK", stackAnswer)}
 
 ${section("APPLY", s.apply ?? "Applied every requested operation.")}
 
-${section("SUGGEST", s.suggest ?? "No eligible suggestion patches.")}`;
+${section("SUGGEST", s.suggest ?? "No eligible suggestion patches.")}${s.admin ? `\n\n${section("ADMIN", s.admin)}` : ""}`;
 }

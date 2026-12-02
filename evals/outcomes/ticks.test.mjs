@@ -88,6 +88,9 @@ describe("shape", () => {
 
 describe("hand-written ticks", () => {
   const known = snapshotShapes();
+  // Printed by the real `apply merge` formatter's `uncertain` message (apply-merge-resume.mts),
+  // which no snapshot records.
+  known.add("admin clean ARG");
   const bodies = SCENARIOS.map((spec) => [spec.slug, mockBody(spec)]);
 
   it("finds the shapes the snapshots print", () => {

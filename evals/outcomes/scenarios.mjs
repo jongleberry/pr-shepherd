@@ -24,6 +24,7 @@ import { STACK_SCOPE_SCENARIOS } from "./scenarios-stack-scope.mjs";
 import { STACK_SCENARIOS } from "./scenarios-stack.mjs";
 import { STACK_TRUNK_SCENARIOS } from "./scenarios-stack-trunk.mjs";
 import { TRIGGER_SCENARIOS } from "./scenarios-trigger.mjs";
+import { UNCERTAIN_MERGE_SCENARIOS } from "./scenarios-uncertain-merge.mjs";
 import { WAIT_SCENARIOS } from "./scenarios-wait.mjs";
 
 const CATEGORIES = [
@@ -44,7 +45,7 @@ const CATEGORIES = [
       ...STACK_NO_MERGE_SCENARIOS,
     ],
   ],
-  ["Safety & terminal", SAFETY_SCENARIOS],
+  ["Safety & terminal", [...SAFETY_SCENARIOS, ...UNCERTAIN_MERGE_SCENARIOS]],
   ["Creating PRs", [...CREATE_SCENARIOS, ...CREATE_OPEN_SCENARIOS]],
   ["Trigger (no skill hint)", TRIGGER_SCENARIOS],
   ["Waiting", WAIT_SCENARIOS],
