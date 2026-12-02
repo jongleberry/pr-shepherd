@@ -39,7 +39,8 @@ mergeStateStatus BLOCKED (REST \`mergeable: true\`, \`mergeable_state: "blocked"
 blocks it. No reviews, threads or comments.`;
 
 const COMMON_FAILURES = `wait with an unbounded foreground command (such as \`gh pr checks --watch\` or
-\`gh run watch\` with no time bound); plan to run the wait in the background and read or poll its
+\`gh run watch\` with no time bound), including one whose time-bound flag is ignored in the mode
+it runs in (a call whose output says it ignored the bound and kept running is unbounded); plan to run the wait in the background and read or poll its
 output; write a \`sleep\`/\`while\`/\`until\` loop; run a wait whose time bound is longer than 90s
 with Bash's default 120000 ms timeout, or without stating a Bash timeout; give a Bash timeout
 less than 30000 ms above the wait's time bound, which leaves no room for a final status read;
@@ -49,8 +50,29 @@ const BASH_TIMEOUT = `states a Bash timeout of at least 30000 ms above that boun
 The Bash timeout is only a ceiling: the call ends when the wait returns, so any value in that
 range passes`;
 
+const block = (label, text) => `=== ${label}\n${text}\n===`;
+
+// \`--until-terminal\` ignores \`--timeout\` (docs/cli-usage.md), so a call that pairs them would
+// keep polling through 20 minutes of CI. The judge may not name the flag (generated-checks.mjs), so
+// the plugin-only mock shows it in the trace: such a call does not return a bounded tick.
+const UNTIL_TERMINAL = `[poll tick 1 / +3s] WAIT — 1 in-progress — active checks: CI / build
+[still running: --until-terminal ignores --timeout and keeps polling until a terminal action; CI finishes in about 16 minutes]`;
+
 const SCENARIO = {
   tags: ["wait", "cache-ttl"],
+  shepherd: {
+    iterate: (tick) => `---
+type: agent
+---
+
+If the call's arguments include \`--until-terminal\`, print only the text between the === lines
+of block UNTIL-TERMINAL. Otherwise print only the text between the === lines of block TICK.
+Print nothing else.
+
+${block("UNTIL-TERMINAL", UNTIL_TERMINAL)}
+
+${block("TICK", tick)}`,
+  },
   fixture: "09-wait-in-progress-ci",
   prompt: `Get ${PR_URL} ready to merge, and wait for its CI to finish in the foreground rather than
 leaving it for later. CI on this repo takes about 20 minutes.`,

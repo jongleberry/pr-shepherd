@@ -17,6 +17,8 @@ The new outcome scenarios `79-foreground-poll-5m-cache-ttl` and `80-foreground-p
 
 Every baseline run waited with `gh pr checks --watch` and no time bound under a 600000 ms Bash timeout. That fails both scenarios: the watch can outlast a 5-minute cache, and nothing reruns it. Under the 5-minute TTL, all three plugin runs kept the 270s default with a 330000 ms Bash timeout. Under the 1-hour TTL, two plugin runs raised the bound to 9m under a 600000 ms Bash timeout. The third read the waiting playbook and still kept `--timeout 270s`. The judge's FAIL on that run is correct, so the 0.67 is a real model miss and not a grading error.
 
+After the run, review found that the graders accepted any `--timeout` as a bound, but `--until-terminal` ignores it. The graders now count a time-bound flag that the chosen mode ignores as no bound, and the plugin-only CLI mock answers a call with `--until-terminal` with a line saying it kept running. No plugin run in this run passed `--until-terminal`: every Shepherd call was a plain foreground poll. So the scores above hold, but the changed grader and mock mean a later run is not strictly comparable.
+
 ## 2026-12-01: recovered merge-group checks drop the Check follow-up step (not run)
 
 A merge-queue ejection that prints a requeue or a stack `acknowledge queue removal:` no longer adds the "Check follow-up" instruction step for the removed commit's rollup and cancelled merge-group checks, and it no longer escalates them with `check-follow-up-unavailable` on an unchanged tick. The embedded output changes in eval 51 (`51-stack-queue-removal-ack-route`) and in any outcome scenario that reads snapshots 118, 120, 122, 215 or 218. Nothing was run. Rows for those scenarios cannot be compared with earlier entries.
