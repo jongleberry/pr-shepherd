@@ -53,11 +53,11 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       const { statusUnreadable: _readable, ...readable } = current;
       return { ...readable, response, statusRevision: randomUUID() };
     });
-    // Reporting a pending request while its unreadable marker stays on disk would let the
-    // `direct_merge` retry supersede a request GitHub just reported.
+    // Only a write under the lock proves no unreadable marker remains; reporting pending while one
+    // might would let the `direct_merge` retry supersede a request GitHub just reported.
     if (!recorded && response.status === "pending")
       return failed(
-        "The asynchronous merge status is readable again, but another `apply merge` run held the merge-request lock, so the request is still marked unreadable. Rerun this command.",
+        "The asynchronous merge status is readable, but another `apply merge` run held the merge-request lock, so the readable status was not recorded. Rerun this command.",
         true,
       );
     return project(response);
@@ -124,6 +124,8 @@ async function syncFallback(
       if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(existing))
         return "changed";
       if (current.syncMergeSent) return "sent";
+      // A readable status recorded since this run's refused read is newer than that refusal.
+      if (current.statusRevision !== existing.statusRevision) return "readable";
       // The sent fallback owns this request now, so the unreadable marker no longer invites a
       // `direct_merge` retry to supersede it.
       const { statusUnreadable: _routed, ...sending } = current;
@@ -133,6 +135,11 @@ async function syncFallback(
     () => "changed" as const,
   );
   if (owned === "sent") return factory.failed(syncSentMessage(pr), true);
+  if (owned === "readable")
+    return factory.failed(
+      "Another `apply merge` run read this request's status after this run's status read was refused, so no synchronous fallback was sent. Rerun this command to resume the request.",
+      true,
+    );
   if (owned === "changed")
     return factory.failed(
       "Another merge request is already being submitted; resume this command after its outcome is recorded.",

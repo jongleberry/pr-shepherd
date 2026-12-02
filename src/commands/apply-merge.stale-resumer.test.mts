@@ -4,11 +4,49 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { apply, harness, input, key } from "../../test-helpers/github/merge-boundary-support.mts";
 import { mergeHead, mergeUuid } from "../../test-helpers/github/merge-wire.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
-import { mergeRequestPath, readMergeRequest } from "../state/merge-request.mts";
+import {
+  mergeRequestPath,
+  mergeRequestStatusPath,
+  readMergeRequest,
+} from "../state/merge-request.mts";
 import { runApplyMerge } from "./apply-merge.mts";
 
 const syncRequests = () =>
   harness.wire.requests.filter((r) => r.method === "PUT" && r.path.endsWith("/merge"));
+
+describe("a refused read whose request another run read since", () => {
+  it("does not send the synchronous fallback", async () => {
+    await apply();
+    const record = (await readMergeRequest(key))!;
+    // Another run records a readable status while this run's status read is refused.
+    harness.fixture.onPoll = () =>
+      writeFileSync(
+        mergeRequestStatusPath(key, record),
+        JSON.stringify({ ...record, statusRevision: randomUUID() }),
+      );
+    harness.fixture.pollStatus = 403;
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = { merged: true, sha: "d".repeat(40), message: "merged" };
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed", uncertain: true });
+    expect(result.details.message).toContain("no synchronous fallback was sent");
+    expect(syncRequests()).toHaveLength(0);
+    await expect(readMergeRequest(key)).resolves.not.toHaveProperty("syncMergeSent");
+  });
+});
+
+describe("a readable pending status whose record update finds the lock busy", () => {
+  it("reports uncertain even when this run's snapshot had no unreadable marker", async () => {
+    await apply();
+    writeFileSync(
+      mergeRequestPath(key).replace("merge-async.json", "merge-request.lock"),
+      JSON.stringify({ pid: process.pid, token: "other-run" }),
+    );
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed", uncertain: true });
+    expect(result.details.message).toContain("was not recorded");
+  });
+});
 
 describe("a resumer whose request was replaced in the same second", () => {
   it("does not send the fallback for the successor that shares its options and start time", async () => {

@@ -81,7 +81,7 @@ describe("a readable status whose record update finds the lock busy", () => {
     harness.fixture.pollStatus = 200;
     const busy = await applyDefault();
     expect(busy).toMatchObject({ status: "failed", uncertain: true });
-    expect(busy.details.message).toContain("readable again");
+    expect(busy.details.message).toContain("was not recorded");
     rmSync(lockFile());
     await expect(applyDefault()).resolves.toMatchObject({ status: "pending" });
     await expect(readMergeRequest(key)).resolves.not.toHaveProperty("statusUnreadable");
