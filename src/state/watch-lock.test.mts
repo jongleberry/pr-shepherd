@@ -27,7 +27,7 @@ import { resolvePrStatePath } from "./base.mts";
 import { readProcessStart } from "./process-start.mts";
 import {
   acquireWatchLock,
-  readLiveWatcher,
+  inspectWatcher,
   releaseAllWatchLocks,
   releaseWatchLock,
   verifyWatchLock,
@@ -286,17 +286,19 @@ describe("verifyWatchLock", () => {
   });
 });
 
-describe("readLiveWatcher", () => {
-  it("returns a live holder, and undefined for none, a dead holder, or a corrupt file", () => {
-    expect(readLiveWatcher(repo, 7)).toBeUndefined();
+describe("inspectWatcher", () => {
+  it("separates none, live, dead, and unreadable locks", () => {
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "none" });
     mockKill({});
     const holder = { pr: 7, pid: OTHER, startedAt: "start-A", flags: ["--merge"] };
     writeLock(7, holder);
-    expect(readLiveWatcher(repo, 7)).toEqual(holder);
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "live", holder });
     mockKill({ [OTHER]: "ESRCH" });
-    expect(readLiveWatcher(repo, 7)).toBeUndefined();
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "none" });
     expect(JSON.parse(readFileSync(lockFile(7), "utf8")).pid).toBe(OTHER);
     writeFileSync(lockFile(7), "not json");
-    expect(readLiveWatcher(repo, 7)).toBeUndefined();
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
+    writeFileSync(lockFile(7), JSON.stringify({ pr: 7, pid: "x", flags: [] }));
+    expect(inspectWatcher(repo, 7)).toEqual({ state: "unreadable" });
   });
 });

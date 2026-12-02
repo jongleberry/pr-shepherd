@@ -1,4 +1,12 @@
-import { linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import { runReadOnly } from "../execution-context.mts";
 import { resolvePrStatePath } from "./base.mts";
@@ -135,15 +143,25 @@ function takeOverIfStale(repo: WatchRepo, pr: number, mine: WatchHolder): boolea
   return (current === undefined || isStale(current)) && takeOver(repo, pr, mine);
 }
 
+export type WatcherInspection =
+  | { state: "none" }
+  | { state: "live"; holder: WatchHolder }
+  /** A lock file exists but cannot be read or is not a valid holder record. */
+  | { state: "unreadable" };
+
 /**
- * The live process watching `pr`, or undefined when none does. Read-only: it creates no
- * directory or file, takes no lock, and leaves a stale lock for the next watcher to take over.
+ * Read-only lock inspection: it creates no directory or file, takes no lock, and leaves a stale
+ * lock for the next watcher to take over. A missing file or a dead holder is `none`; a file that
+ * exists but cannot be read or parsed is `unreadable`, never silently `none`.
  */
-export function readLiveWatcher(repo: WatchRepo, pr: number): WatchHolder | undefined {
+export function inspectWatcher(repo: WatchRepo, pr: number): WatcherInspection {
   // The read-only scope keeps state resolution from creating the shared Linux state directory.
-  return runReadOnly(() => {
-    const holder = readHolder(pathFor(repo, pr));
-    return holder && !isStale(holder) ? holder : undefined;
+  return runReadOnly((): WatcherInspection => {
+    const path = pathFor(repo, pr);
+    if (!existsSync(path)) return { state: "none" };
+    const holder = readHolder(path);
+    if (!holder) return { state: "unreadable" };
+    return isStale(holder) ? { state: "none" } : { state: "live", holder };
   });
 }
 
