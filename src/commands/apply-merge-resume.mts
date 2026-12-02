@@ -5,7 +5,13 @@ import {
   matchesRestMergeRequest,
   type RestMergeOptions,
 } from "../github/rest-merge.mts";
-import { writeMergeRequestStatus, type MergeRequestRecord } from "../state/merge-request.mts";
+import {
+  mergeRequestGeneration,
+  readMergeRequest,
+  writeMergeRequestStatus,
+  type MergeRequestRecord,
+} from "../state/merge-request.mts";
+import { withMergeRequestLock } from "../state/merge-request-lock.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import {
   settleSyncMerge,
@@ -39,7 +45,10 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
         "Asynchronous merge status does not match the persisted guarded request.",
         true,
       );
-    await writeMergeRequestStatus(key, { ...existing, response });
+    // A readable status ends the unreadable episode: the `direct_merge` retry may no longer
+    // supersede this request.
+    const { statusUnreadable: _readable, ...readable } = existing;
+    await writeMergeRequestStatus(key, { ...readable, response });
     return project(response);
   } catch (error) {
     // 404: the UUID expired. 403: the token cannot read merge-async status at all (for example a
@@ -52,6 +61,7 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       return project(
         mergedResponse(latest, "Pull request is merged; its asynchronous status was unreadable."),
       );
+    if (existing.syncMergeSent) return failed(SYNC_SENT_MESSAGE, true);
     // The synchronous route guards the head SHA itself. A direct merge names its method; a
     // `default` request has none, so a repository without a merge queue and with exactly one
     // allowed method supplies it. Queue, method-less, and native-stack requests otherwise have no
@@ -77,15 +87,42 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
 const unreadableStatusMessage = (status: number) =>
   `The asynchronous merge status is unavailable (${status}). The PR is not merged; its request outcome is unknown and no duplicate was submitted.`;
 
-function syncFallback(
+const SYNC_SENT_MESSAGE =
+  "The synchronous merge fallback was already sent for this request and its outcome is unconfirmed. The PR is not merged; no duplicate was submitted.";
+
+/**
+ * Sends the synchronous fallback at most once per request: under the merge-request lock the record
+ * must still be the one read, without a sent marker, and the marker is written before the PUT.
+ * A concurrent resumer, or a repeat after an unconfirmed answer, then reports `uncertain`.
+ */
+async function syncFallback(
   ctx: ResumeContext,
   method: NonNullable<RestMergeOptions["mergeMethod"]>,
 ): Promise<ApplyMergeResult> {
-  const { repo, pr, key, options, factory } = ctx;
+  const { repo, pr, key, existing, options, factory } = ctx;
+  const owned = await withMergeRequestLock(
+    key,
+    async () => {
+      const current = await readMergeRequest(key);
+      if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(existing))
+        return "changed";
+      if (current.syncMergeSent) return "sent";
+      await writeMergeRequestStatus(key, { ...current, syncMergeSent: true });
+      return "owned";
+    },
+    () => "changed" as const,
+  );
+  if (owned === "sent") return factory.failed(SYNC_SENT_MESSAGE, true);
+  if (owned === "changed")
+    return factory.failed(
+      "Another merge request is already being submitted; resume this command after its outcome is recorded.",
+      true,
+    );
   return settleSyncMerge({
     repo,
     pr,
     key,
+    record: existing,
     method,
     options,
     factory,

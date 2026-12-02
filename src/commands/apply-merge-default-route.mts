@@ -5,7 +5,8 @@ import { restQueueRequirement } from "../github/poll-summary-rest-queue.mts";
 import { readRestBranchRules } from "../github/rest-rules-read.mts";
 import { readRest, restObject, restRepoPath } from "../github/rest-reader-core.mts";
 import { requestRestSyncMerge, type RestMergeOptions } from "../github/rest-merge.mts";
-import { clearMergeRequest } from "../state/merge-request.mts";
+import { clearMergeRequestIf } from "../state/merge-request-clear.mts";
+import type { MergeRequestRecord } from "../state/merge-request.mts";
 import {
   clearRepoMergeMethod,
   readRepoMergeMethod,
@@ -100,8 +101,9 @@ export async function rememberRepoMergeMethod(
 }
 
 /**
- * The method learned earlier for a `default` request, while REST still proves there is no queue.
- * Undefined means the normal asynchronous route applies.
+ * The method learned earlier for a `default` request, while REST still proves there is no queue
+ * and the repository settings still allow only that method. Settings that now allow another or a
+ * different method drop the cache. Undefined means the normal asynchronous route applies.
  */
 export async function cachedDefaultMethod(
   repo: RepoInfo,
@@ -109,13 +111,19 @@ export async function cachedDefaultMethod(
   options: RestMergeOptions,
 ): Promise<MergeMethod | undefined> {
   if (options.mergeAction !== "default" || options.expectedStack) return undefined;
-  const cached = await readRepoMergeMethod({ owner: repo.owner, repo: repo.name });
-  return cached && (await proveNoMergeQueue(repo, pull)) ? cached.method : undefined;
+  const cacheKey = { owner: repo.owner, repo: repo.name };
+  const cached = await readRepoMergeMethod(cacheKey);
+  if (!cached) return undefined;
+  const resolution = await resolveDefaultMergeMethod(repo, pull);
+  if (resolution.kind === "method" && resolution.method === cached.method) return cached.method;
+  if (resolution.kind !== "unknown") await clearRepoMergeMethod(cacheKey);
+  return undefined;
 }
 
 /**
  * The synchronous SHA-guarded merge both routes share, under the request claim the caller holds.
- * Only a merged answer retires the claim and earns the success suffix. A 2xx that did not merge
+ * Only a merged answer retires the claim (only while the path still holds `record`, never a
+ * successor) and earns the success suffix. A 2xx that did not merge
  * keeps the claim, so a repeat reports the unknown outcome instead of resubmitting. A definite 4xx
  * refusal retires it; an unknown outcome (5xx, network) keeps it. A disabled method (405) also
  * drops the repository's cached method.
@@ -124,20 +132,21 @@ export async function settleSyncMerge(ctx: {
   repo: RepoInfo;
   pr: number;
   key: { owner: string; repo: string; pr: number };
+  record: MergeRequestRecord;
   method: MergeMethod;
   options: RestMergeOptions;
   factory: ReturnType<typeof mergeResultFactory>;
   suffix: string;
   route: NonNullable<ApplyMergeResult["merge_route"]>;
 }): Promise<ApplyMergeResult> {
-  const { repo, pr, key, method, options, factory, suffix, route } = ctx;
+  const { repo, pr, key, record, method, options, factory, suffix, route } = ctx;
   try {
     const response = await requestRestSyncMerge(repo, pr, {
       requireSha: options.requireSha,
       mergeMethod: method,
     });
     const merged = response.status === "merged";
-    if (merged) await clearMergeRequest(key);
+    if (merged) await clearMergeRequestIf(key, record);
     return {
       ...factory.project(
         merged
@@ -151,7 +160,7 @@ export async function settleSyncMerge(ctx: {
     };
   } catch (error) {
     if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500)
-      await clearMergeRequest(key);
+      await clearMergeRequestIf(key, record);
     if (options.mergeAction === "default" && isMethodRefusal(error))
       await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
     throw error;

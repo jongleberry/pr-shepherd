@@ -1,42 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { key, input } from "../../test-helpers/github/merge-boundary-support.mts";
-import { mergeHead } from "../../test-helpers/github/merge-wire.mts";
-import { claimMergeRequest, readMergeRequest } from "../state/merge-request.mts";
+import { input } from "../../test-helpers/github/merge-boundary-support.mts";
+import { mergeHead, mergeUuid } from "../../test-helpers/github/merge-wire.mts";
 import type { MergeRequestRecord } from "../state/merge-request.mts";
-import { supersedeUnreadableDefault } from "./apply-merge-supersede.mts";
+import { supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
 
 const retry = {
   requireSha: mergeHead,
   mergeAction: "direct_merge",
   mergeMethod: "squash",
 } as const;
-const unreadable = (startedAtUnix: number): MergeRequestRecord => ({
+const unreadable: MergeRequestRecord = {
   version: 1,
   options: { requireSha: mergeHead, mergeAction: "default" },
-  startedAtUnix,
+  startedAtUnix: 1,
+  uuid: mergeUuid,
   statusUnreadable: true,
-});
+};
 
-describe("supersedeUnreadableDefault", () => {
-  it("retires the unreadable default request for the named direct_merge retry", async () => {
-    const existing = unreadable(1);
-    await claimMergeRequest(key, existing);
-    await expect(supersedeUnreadableDefault(key, existing, retry)).resolves.toBeNull();
-    await expect(readMergeRequest(key)).resolves.toBeNull();
+describe("supersedesUnreadableDefault", () => {
+  it("qualifies the named same-head direct_merge retry of an unreadable default request", () => {
+    expect(supersedesUnreadableDefault(unreadable, retry)).toBe(true);
   });
 
-  it("leaves a newer record another process wrote since it was read", async () => {
-    await claimMergeRequest(key, unreadable(2));
-    await expect(supersedeUnreadableDefault(key, unreadable(1), retry)).resolves.toEqual(
-      unreadable(1),
+  it("does not qualify a readable request, another head, a method-less retry, or no request", () => {
+    const readable = { ...unreadable, statusUnreadable: undefined };
+    expect(supersedesUnreadableDefault(readable, retry)).toBe(false);
+    const otherHead = { ...retry, requireSha: "c".repeat(40) };
+    expect(supersedesUnreadableDefault(unreadable, otherHead)).toBe(false);
+    expect(supersedesUnreadableDefault(unreadable, { ...retry, mergeMethod: undefined })).toBe(
+      false,
     );
-    await expect(readMergeRequest(key)).resolves.toEqual(unreadable(2));
-  });
-
-  it("keeps a request that does not qualify", async () => {
-    const plain = { ...unreadable(1), statusUnreadable: undefined };
-    await claimMergeRequest(key, plain);
-    await expect(supersedeUnreadableDefault(key, plain, retry)).resolves.toBe(plain);
-    await expect(supersedeUnreadableDefault(key, null, input)).resolves.toBeNull();
+    expect(supersedesUnreadableDefault(null, input)).toBe(false);
   });
 });
