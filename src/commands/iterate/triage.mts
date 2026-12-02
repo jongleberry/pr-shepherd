@@ -395,9 +395,17 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
     check.runId !== null && inProgressWorkflowRunIds.has(check.runId);
   const recovery = buildRemovedQueueRecovery(report, failingAgentChecks, opts.merge);
   const requeue = recovery && !("unavailable" in recovery) ? recovery : undefined;
-  // A queue ejection that prints a requeue already judged the removed commit's failures;
+  const acknowledgmentRecovery = buildStackQueueRemovalAcknowledgment(report, failingAgentChecks);
+  const queueRemovalAcknowledgment =
+    acknowledgmentRecovery && !("unavailable" in acknowledgmentRecovery)
+      ? acknowledgmentRecovery
+      : undefined;
+  // A queue ejection that prints a requeue or a stack acknowledgment already judged the removed commit's failures;
   // rollups and cancellations on it carry no evidence of their own and need no investigation.
-  const requeueCommit = requeue ? report.mergeQueue?.latestRemoval?.beforeCommitOid : undefined;
+  const requeueCommit =
+    requeue || queueRemovalAcknowledgment
+      ? report.mergeQueue?.latestRemoval?.beforeCommitOid
+      : undefined;
   const recoveredQueueCheck = (check: AgentCheck): boolean =>
     requeueCommit !== undefined &&
     check.scope === "merge_group" &&
@@ -578,11 +586,6 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
             bottomPr: report.stackBottomPr,
           })
         : undefined;
-  const acknowledgmentRecovery = buildStackQueueRemovalAcknowledgment(report, failingAgentChecks);
-  const queueRemovalAcknowledgment =
-    acknowledgmentRecovery && !("unavailable" in acknowledgmentRecovery)
-      ? acknowledgmentRecovery
-      : undefined;
   const ejectionCommit = currentEjectionCommit(report, failingAgentChecks);
   const queueEjection: QueueEjectionRecovery | undefined = !ejectionCommit
     ? undefined

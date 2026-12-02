@@ -100,6 +100,34 @@ describe("merge-group ejection with evidence-free rollup and cancelled checks", 
     expect(second.triage.requeue).toBeDefined();
   });
 
+  it("keeps the stack acknowledgment on an unchanged tick with the persisted marker", async () => {
+    const report = ejectedReport([
+      mergeGroupCheck({ name: "explain-analyze", logExcerpt: "EXPLAIN plan gate flaked" }),
+      mergeGroupCheck({ name: "backend", runId: "124" }),
+      mergeGroupCheck({ name: "cancel-test", runId: "125", conclusion: "CANCELLED" }),
+    ]);
+    report.mergeStatus = {
+      ...report.mergeStatus,
+      mergeRequirements: {
+        ...report.mergeStatus.mergeRequirements,
+        stack: { number: 7, size: 2, position: 2, baseRefName: "main" },
+      },
+    } as typeof report.mergeStatus;
+    mockRunCheck.mockResolvedValue(report);
+
+    const first = await runIterate(makeOpts({ merge: true }));
+    expect(first.action).toBe("triage");
+    if (first.action !== "triage") return;
+    expect(first.triage.queueRemovalAcknowledgment).toBeDefined();
+
+    mockReadCheckFollowUp.mockResolvedValue(mockWriteCheckFollowUp.mock.calls.at(-1)?.[1]);
+    const second = await runIterate(makeOpts({ merge: true }));
+
+    expect(second.action).toBe("triage");
+    if (second.action !== "triage") return;
+    expect(second.triage.queueRemovalAcknowledgment).toBeDefined();
+  });
+
   it("still escalates when every merge-group failure lacks evidence", async () => {
     const report = ejectedReport([
       mergeGroupCheck({ name: "backend" }),
