@@ -26,6 +26,8 @@ export interface MergeRequestRecord {
   replacementToken?: string;
   /** Unique per fresh claim, so a successor never shares a generation with the request it replaced. */
   claimId?: string;
+  /** Changes on every readable status write, so an older refused read can tell it was overtaken. */
+  statusRevision?: string;
 }
 type Key = { owner: string; repo: string; pr: number };
 export const mergeRequestPath = (key: Key) => resolvePrStatePath(key, "merge-async.json");
@@ -80,7 +82,7 @@ function parseMergeRequest(raw: string): MergeRequestRecord {
     !Number.isSafeInteger(record.startedAtUnix) ||
     (record.uuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.uuid)) ||
     (record.supersededUuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.supersededUuid)) ||
-    [record.replacementToken, record.claimId].some(
+    [record.replacementToken, record.claimId, record.statusRevision].some(
       (token) => token !== undefined && !UUID_V4.test(token),
     )
   ) {

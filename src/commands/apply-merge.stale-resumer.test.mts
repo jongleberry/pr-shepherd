@@ -58,11 +58,9 @@ describe("a refused status read observed before a readable one", () => {
       );
     await applyDefault();
     const record = (await readMergeRequest(key))!;
-    // Another resumer reads a newer, readable status while this one is refused.
-    const readable = {
-      ...record,
-      response: { ...record.response!, details: { ...record.response!.details, readAgain: true } },
-    };
+    // Another resumer reads a newer, readable status while this one is refused; pending status
+    // often answers the same response as before.
+    const readable = { ...record, statusRevision: randomUUID() };
     harness.fixture.onPoll = () =>
       writeFileSync(mergeRequestStatusPath(key, record), JSON.stringify(readable));
     harness.fixture.pollStatus = 403;

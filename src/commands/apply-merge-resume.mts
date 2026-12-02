@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import {
@@ -50,7 +51,7 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     // supersede this request.
     await updateMergeRequestStatusLocked(key, existing, (current) => {
       const { statusUnreadable: _readable, ...readable } = current;
-      return { ...readable, response };
+      return { ...readable, response, statusRevision: randomUUID() };
     });
     return project(response);
   } catch (error) {
@@ -83,9 +84,9 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     // The pending request may still execute, so the outcome stays uncertain. The marker lets the
     // `direct_merge` retry named in the message replace this request instead of being blocked by it.
     // A readable status another run recorded since this run read the request is newer than this
-    // refusal, so it keeps the marker off.
+    // refusal, even when its response is unchanged, so it keeps the marker off.
     await updateMergeRequestStatusLocked(key, existing, (current) =>
-      JSON.stringify(current.response) === JSON.stringify(existing.response)
+      current.statusRevision === existing.statusRevision
         ? { ...current, statusUnreadable: true }
         : null,
     );
