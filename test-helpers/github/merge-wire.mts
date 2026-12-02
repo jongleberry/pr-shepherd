@@ -41,6 +41,8 @@ export async function mergeWire() {
     pollBody: pendingMerge(),
     /** Runs when a synchronous merge request arrives, before it is answered. */
     onSync: undefined as (() => void) | undefined,
+    /** Runs when a status read arrives, before it is answered (another run acting meanwhile). */
+    onPoll: undefined as (() => void) | undefined,
     /** When set, the synchronous merge answers only once this settles (an in-flight request). */
     syncHold: undefined as Promise<void> | undefined,
     syncStatus: 405,
@@ -86,6 +88,7 @@ export async function mergeWire() {
       if (fixture.syncHold) void fixture.syncHold.then(reply);
       else reply();
     } else if (request.path.includes("/merge-async/")) {
+      fixture.onPoll?.();
       response.statusCode = fixture.pollStatus;
       if (fixture.mergedOnExpiry) fixture.snapshot.merged = true;
       response.end(JSON.stringify(fixture.pollBody));

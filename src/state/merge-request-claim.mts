@@ -2,10 +2,12 @@ import { rm } from "./guarded-fs.mts";
 import { withMergeRequestLock } from "./merge-request-lock.mts";
 import {
   claimMergeRequest,
+  mergeRequestGeneration,
   mergeRequestStatusPath,
   readMergeRequest,
   replaceFailedMergeRequest,
   writeMergeRequest,
+  writeMergeRequestStatus,
   type MergeRequestRecord,
 } from "./merge-request.mts";
 
@@ -37,5 +39,27 @@ export async function claimMergeRequestLocked(
       return true;
     },
     () => false,
+  );
+}
+
+/**
+ * Rewrite the status of the request `existing` names from its current state under the lock, so a
+ * marker another run recorded since (such as `syncMergeSent`) is never replaced by a stale
+ * snapshot. Skipped when the request was replaced or retired, or the lock stayed busy: the status
+ * file only caches what the next status read reports again.
+ */
+export async function updateMergeRequestStatusLocked(
+  key: Key,
+  existing: MergeRequestRecord,
+  update: (current: MergeRequestRecord) => MergeRequestRecord,
+): Promise<void> {
+  await withMergeRequestLock(
+    key,
+    async () => {
+      const current = await readMergeRequest(key);
+      if (current && mergeRequestGeneration(current) === mergeRequestGeneration(existing))
+        await writeMergeRequestStatus(key, update(current));
+    },
+    () => undefined,
   );
 }

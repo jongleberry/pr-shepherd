@@ -12,6 +12,7 @@ import {
   type MergeRequestRecord,
 } from "../state/merge-request.mts";
 import { withMergeRequestLock } from "../state/merge-request-lock.mts";
+import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import {
   settleSyncMerge,
@@ -47,8 +48,10 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       );
     // A readable status ends the unreadable episode: the `direct_merge` retry may no longer
     // supersede this request.
-    const { statusUnreadable: _readable, ...readable } = existing;
-    await writeMergeRequestStatus(key, { ...readable, response });
+    await updateMergeRequestStatusLocked(key, existing, (current) => {
+      const { statusUnreadable: _readable, ...readable } = current;
+      return { ...readable, response };
+    });
     return project(response);
   } catch (error) {
     // 404: the UUID expired. 403: the token cannot read merge-async status at all (for example a
@@ -79,7 +82,10 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     }
     // The pending request may still execute, so the outcome stays uncertain. The marker lets the
     // `direct_merge` retry named in the message replace this request instead of being blocked by it.
-    await writeMergeRequestStatus(key, { ...existing, statusUnreadable: true });
+    await updateMergeRequestStatusLocked(key, existing, (current) => ({
+      ...current,
+      statusUnreadable: true,
+    }));
     return failed(unroutedDefaultMessage(error.status, resolution), true);
   }
 }

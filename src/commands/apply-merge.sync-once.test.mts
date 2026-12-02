@@ -1,9 +1,21 @@
+import { writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
-import { apply, harness, input, key } from "../../test-helpers/github/merge-boundary-support.mts";
+import {
+  apply,
+  directory,
+  harness,
+  input,
+  key,
+} from "../../test-helpers/github/merge-boundary-support.mts";
+import { join } from "node:path";
 import { mergeHead, mergeUuid } from "../../test-helpers/github/merge-wire.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
-import { readMergeRequest, writeMergeRequest } from "../state/merge-request.mts";
+import {
+  mergeRequestStatusPath,
+  readMergeRequest,
+  writeMergeRequest,
+} from "../state/merge-request.mts";
 import { readRepoMergeMethod, writeRepoMergeMethod } from "../state/merge-method-cache.mts";
 import { runApplyMerge } from "./apply-merge.mts";
 
@@ -69,6 +81,43 @@ describe("synchronous fallback is sent at most once per request", () => {
     expect(repeat).toMatchObject({ status: "failed", uncertain: true });
     expect(repeat.details.message).toContain("already sent");
     expect(syncRequests()).toHaveLength(1);
+  });
+});
+
+describe("a live run holding the merge-request lock", () => {
+  it("makes a resumer report uncertain instead of sending the fallback", async () => {
+    await apply();
+    writeFileSync(
+      join(directory, "owner", "repo", "1", "merge-request.lock"),
+      JSON.stringify({ pid: process.pid, token: "other-run" }),
+    );
+    harness.fixture.pollStatus = 403;
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = merged;
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed", uncertain: true });
+    expect(result.details.message).toContain("Another merge request");
+    expect(syncRequests()).toHaveLength(0);
+  });
+});
+
+describe("status writes from a stale snapshot", () => {
+  it("keep the sent marker another resumer recorded during a readable status read", async () => {
+    await apply();
+    const record = (await readMergeRequest(key))!;
+    harness.fixture.onPoll = () =>
+      writeFileSync(
+        mergeRequestStatusPath(key, record),
+        JSON.stringify({ ...record, syncMergeSent: true }),
+      );
+    await expect(apply()).resolves.toMatchObject({ status: "pending" });
+    harness.fixture.onPoll = undefined;
+    await expect(readMergeRequest(key)).resolves.toMatchObject({ syncMergeSent: true });
+    harness.fixture.pollStatus = 403;
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = merged;
+    await expect(apply()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(syncRequests()).toHaveLength(0);
   });
 });
 
