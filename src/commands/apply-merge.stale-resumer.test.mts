@@ -4,11 +4,7 @@ import { describe, expect, it } from "vitest";
 import { apply, harness, input, key } from "../../test-helpers/github/merge-boundary-support.mts";
 import { mergeHead, mergeUuid } from "../../test-helpers/github/merge-wire.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
-import {
-  mergeRequestPath,
-  mergeRequestStatusPath,
-  readMergeRequest,
-} from "../state/merge-request.mts";
+import { mergeRequestPath, readMergeRequest } from "../state/merge-request.mts";
 import { runApplyMerge } from "./apply-merge.mts";
 
 const syncRequests = () =>
@@ -52,19 +48,39 @@ describe("a refused status read observed before a readable one", () => {
         bypass_rules: false,
       },
     };
+    harness.fixture.pollBody = harness.fixture.submitBody;
     const applyDefault = () =>
       runWithGithubTransport("rest", () =>
         runApplyMerge({ ...input, mergeAction: "default", mergeMethod: undefined }),
       );
     await applyDefault();
-    const record = (await readMergeRequest(key))!;
-    // Another resumer reads a newer, readable status while this one is refused; pending status
-    // often answers the same response as before.
-    const readable = { ...record, statusRevision: randomUUID() };
-    harness.fixture.onPoll = () =>
-      writeFileSync(mergeRequestStatusPath(key, record), JSON.stringify(readable));
+    // The refused resumer pauses while it resolves the merge method.
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    harness.fixture.repoHold = () => {
+      reached.resolve();
+      return release.promise;
+    };
     harness.fixture.pollStatus = 403;
-    await expect(applyDefault()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    const refused = applyDefault();
+    await reached.promise;
+    harness.fixture.repoHold = undefined;
+    // Another run reads the same pending status, now readable, and records it.
+    harness.fixture.pollStatus = 200;
+    await expect(applyDefault()).resolves.toMatchObject({ status: "pending" });
+    const readable = await readMergeRequest(key);
+    expect(readable?.statusRevision).toBeDefined();
+    release.resolve();
+    await expect(refused).resolves.toMatchObject({ status: "failed", uncertain: true });
     await expect(readMergeRequest(key)).resolves.toEqual(readable);
+    // The direct_merge retry stays blocked: the request is not marked unreadable.
+    await expect(
+      runWithGithubTransport("rest", () =>
+        runApplyMerge({ ...input, mergeAction: "direct_merge", mergeMethod: "squash" }),
+      ),
+    ).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(
+      harness.wire.requests.filter((r) => r.method === "PUT" && r.path.endsWith("/merge-async")),
+    ).toHaveLength(1);
   });
 });

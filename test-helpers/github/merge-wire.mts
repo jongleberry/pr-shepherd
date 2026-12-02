@@ -43,6 +43,8 @@ export async function mergeWire() {
     onSync: undefined as (() => void) | undefined,
     /** Runs when a status read arrives, before it is answered (another run acting meanwhile). */
     onPoll: undefined as (() => void) | undefined,
+    /** When set, a repository settings read answers only once the returned promise settles. */
+    repoHold: undefined as (() => Promise<void>) | undefined,
     /** When set, the synchronous merge answers only once this settles (an in-flight request). */
     syncHold: undefined as Promise<void> | undefined,
     syncStatus: 405,
@@ -57,8 +59,12 @@ export async function mergeWire() {
     }
     const route = request.path.split("?")[0]!;
     if (route === "/repos/owner/repo") {
-      response.statusCode = fixture.repoStatus;
-      response.end(JSON.stringify(fixture.repoStatus === 200 ? fixture.repoSettings : {}));
+      const reply = () => {
+        response.statusCode = fixture.repoStatus;
+        response.end(JSON.stringify(fixture.repoStatus === 200 ? fixture.repoSettings : {}));
+      };
+      if (fixture.repoHold) void fixture.repoHold().then(reply);
+      else reply();
       return;
     }
     if (route === "/repos/owner/repo/branches/main") {
