@@ -22,7 +22,8 @@ export async function readRepoMergeMethod(key: Key): Promise<RepoMergeMethodReco
     const parsed = JSON.parse(await readFile(path(key), "utf8")) as Partial<RepoMergeMethodRecord>;
     return parsed !== null &&
       typeof parsed === "object" &&
-      ["merge", "squash", "rebase"].includes(String(parsed.method))
+      typeof parsed.method === "string" &&
+      ["merge", "squash", "rebase"].includes(parsed.method)
       ? (parsed as RepoMergeMethodRecord)
       : null;
   } catch {

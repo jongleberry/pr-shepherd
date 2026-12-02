@@ -39,6 +39,8 @@ export async function mergeWire() {
     submitBody: pendingMerge(),
     pollStatus: 200,
     pollBody: pendingMerge(),
+    /** Runs when a synchronous merge request arrives, before it is answered. */
+    onSync: undefined as (() => void) | undefined,
     syncStatus: 405,
     syncBody: { message: "Pull Request is not mergeable" } as Record<string, unknown>,
     failMutation: false,
@@ -74,6 +76,7 @@ export async function mergeWire() {
       response.statusCode = fixture.submitStatus;
       response.end(JSON.stringify(fixture.submitBody));
     } else if (request.path.endsWith("/merge") && request.method === "PUT") {
+      fixture.onSync?.();
       response.statusCode = fixture.syncStatus;
       response.end(JSON.stringify(fixture.syncBody));
     } else if (request.path.includes("/merge-async/")) {

@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -254,6 +255,28 @@ describe("cached repository merge method", () => {
     expect(formatApplyMergeResult(result)).toContain("merge_route: cached-method");
   });
 
+  it("holds the request claim during the synchronous merge and settles it afterwards", async () => {
+    await cache();
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = mergedBody;
+    let claimed = false;
+    harness.fixture.onSync = () => {
+      claimed = existsSync(join(directory, "owner", "repo", "1", "merge-async.json"));
+    };
+    await apply();
+    expect(claimed).toBe(true);
+    await expect(readMergeRequest(key)).resolves.toBeNull();
+  });
+
+  it("keeps the claim, and blocks a duplicate, when the cached synchronous outcome is unknown", async () => {
+    await cache();
+    harness.fixture.syncStatus = 502;
+    await expect(apply()).rejects.toMatchObject({ status: 502 });
+    await expect(readMergeRequest(key)).resolves.not.toBeNull();
+    await expect(apply()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(syncRequests()).toHaveLength(1);
+  });
+
   it("drops the cache when the method is refused as not allowed", async () => {
     await cache();
     harness.fixture.syncStatus = 405;
@@ -262,7 +285,7 @@ describe("cached repository merge method", () => {
     await expect(readRepoMergeMethod(key)).resolves.toBeNull();
   });
 
-  it.each(["corrupt", '{"method":"octopus"}', "null"])(
+  it.each(["corrupt", '{"method":"octopus"}', '{"method":["squash"]}', "null"])(
     "ignores an unusable cache file (%s) and submits merge-async",
     async (content) => {
       await mkdir(join(directory, "owner", "repo"), { recursive: true });

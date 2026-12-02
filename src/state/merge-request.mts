@@ -167,6 +167,16 @@ export async function clearMergeRequest(key: Key): Promise<void> {
   await rm(path(key), { force: true });
 }
 
+/** Retire a request only while the path still holds exactly the record the caller read. */
+export async function clearMergeRequestIf(
+  key: Key,
+  expected: MergeRequestRecord,
+): Promise<boolean> {
+  if (JSON.stringify(await readMergeRequest(key)) !== JSON.stringify(expected)) return false;
+  await clearMergeRequest(key);
+  return true;
+}
+
 export async function writeMergeRequest(key: Key, record: MergeRequestRecord): Promise<void> {
   await writeRecord(path(key), record);
 }

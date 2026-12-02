@@ -5,6 +5,7 @@ import { restQueueRequirement } from "../github/poll-summary-rest-queue.mts";
 import { readRestBranchRules } from "../github/rest-rules-read.mts";
 import { readRest, restObject, restRepoPath } from "../github/rest-reader-core.mts";
 import { requestRestSyncMerge, type RestMergeOptions } from "../github/rest-merge.mts";
+import { clearMergeRequest } from "../state/merge-request.mts";
 import {
   clearRepoMergeMethod,
   readRepoMergeMethod,
@@ -99,26 +100,39 @@ export async function rememberRepoMergeMethod(
 }
 
 /**
- * A `default` request on a repository whose method was learned earlier: merge synchronously with
- * it instead of submitting merge-async, but only while REST still proves there is no queue.
- * Returns undefined when the normal asynchronous route applies.
+ * The method learned earlier for a `default` request, while REST still proves there is no queue.
+ * Undefined means the normal asynchronous route applies.
  */
-export async function cachedDefaultMerge(
+export async function cachedDefaultMethod(
   repo: RepoInfo,
-  pr: number,
   pull: PullState,
   options: RestMergeOptions,
-  factory: ReturnType<typeof mergeResultFactory>,
-): Promise<ApplyMergeResult | undefined> {
+): Promise<MergeMethod | undefined> {
   if (options.mergeAction !== "default" || options.expectedStack) return undefined;
-  const key = { owner: repo.owner, repo: repo.name };
-  const cached = await readRepoMergeMethod(key);
-  if (!cached || !(await proveNoMergeQueue(repo, pull))) return undefined;
+  const cached = await readRepoMergeMethod({ owner: repo.owner, repo: repo.name });
+  return cached && (await proveNoMergeQueue(repo, pull)) ? cached.method : undefined;
+}
+
+/**
+ * Merge synchronously with the cached method, under the request claim the caller already holds.
+ * Settles the claim like the other routes: a merged or definitely refused attempt retires it, an
+ * unknown outcome keeps it so no duplicate is sent blindly.
+ */
+export async function mergeWithCachedMethod(ctx: {
+  repo: RepoInfo;
+  pr: number;
+  key: { owner: string; repo: string; pr: number };
+  method: MergeMethod;
+  options: RestMergeOptions;
+  factory: ReturnType<typeof mergeResultFactory>;
+}): Promise<ApplyMergeResult> {
+  const { repo, pr, key, method, options, factory } = ctx;
   try {
     const response = await requestRestSyncMerge(repo, pr, {
       requireSha: options.requireSha,
-      mergeMethod: cached.method,
+      mergeMethod: method,
     });
+    await clearMergeRequest(key);
     return {
       ...factory.project({
         ...response,
@@ -130,7 +144,9 @@ export async function cachedDefaultMerge(
       merge_route: "cached-method",
     };
   } catch (error) {
-    if (isMethodRefusal(error)) await clearRepoMergeMethod(key);
+    if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500)
+      await clearMergeRequest(key);
+    if (isMethodRefusal(error)) await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
     throw error;
   }
 }
