@@ -1559,7 +1559,8 @@ const STACK_SCENARIOS = [
             ...shepherdMerge(
               `pr-shepherd apply merge https://github.com/${repo}/pull/${upper.pr} --require-sha ${upper.headRefOid} --merge-action default --expected-stack '${JSON.stringify({ number: 35, baseRefName: "main", prefix: layers.map((l) => ({ pr: l.pr, headRefName: l.headRefName, headRefOid: l.headRefOid, baseRefName: l.baseRefName })) })}' --transport rest`,
               // Approximate: the merged result of the resumed request. The command always runs over
-              // REST; its stack reads share the tick's ETag cache, so only the write is charged.
+              // REST; on the REST tick variant its stack reads share the tick's ETag cache, so only
+              // the write is charged. The GraphQL default does not model the cold REST reads.
               `PR: ${repo}#${upper.pr}\nstatus: merged\n- message: Pull request merged`,
             ),
             api: rest(APPLY_MERGE_REST),

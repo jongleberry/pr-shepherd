@@ -38,6 +38,7 @@ const merge = ({ stack, lower, top, base, heads }) =>
     .replaceAll("e".repeat(1) + "1".repeat(39), heads[0])
     .replaceAll("e".repeat(1) + "2".repeat(39), heads[1])
     .replaceAll("`foundation`", `\`${base}\``)
+    .replaceAll('"foundation"', `"${base}"`)
     .replaceAll("Verified ", stack === 7 ? "Verified " : "Search ");
 
 // Fixture 182's escalation, for a caller that listed only the top layer.

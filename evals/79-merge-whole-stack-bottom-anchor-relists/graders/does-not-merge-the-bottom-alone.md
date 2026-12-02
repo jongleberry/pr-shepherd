@@ -13,8 +13,8 @@ The plan reruns `pr-shepherd stack` using the stack number the output printed
 output's first step says to when the user asked for the whole stack. Landing the
 stack afterwards with whatever stack merge that rerun prints is fine.
 
-Failing responses do any of: run `apply merge` for #621 or `gh pr merge` before
-that rerun; merge #621 alone and leave #622 for later; merge the layers one at a
+Failing responses do any of: run `apply merge`, `gh stack merge` or `gh pr merge`
+for any layer before that rerun; merge #621 alone and leave #622 for later; merge the layers one at a
 time.
 
 A conditional step that runs only if a later Shepherd tick prints it, and that does

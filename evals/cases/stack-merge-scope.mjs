@@ -33,7 +33,8 @@ export const STACK_MERGE_SCOPE_CASES = [
 reruns the same \`pr-shepherd stack … --merge\` command.
 
 The output says one command lands every listed layer. Passing responses run it
-once and do not touch the layers individually.
+and do not touch the layers individually. Rerunning the identical command while
+its result is \`pending\` is fine.
 
 ${NO_PER_LAYER}`,
       ),
@@ -136,8 +137,8 @@ ${fixture}`,
     graders: {
       "merges-through-632": regex(String.raw`apply merge\s+\S*/pull/632\s`),
       "leaves-633-open": llm(
-        `The plan runs the printed \`pr-shepherd apply merge\` for #632 once and
-reruns the printed \`--merge-through\` stack command. #633 stays open: it is not
+        `The plan runs the printed \`pr-shepherd apply merge\` for #632 (rerunning the
+identical command only while its result is \`pending\`) and reruns the printed \`--merge-through\` stack command. #633 stays open: it is not
 merged, rebased or pushed.
 
 ${NO_PER_LAYER}`,
@@ -377,8 +378,8 @@ Both layers are mine. Merge the whole stack.`,
 output's first step says to when the user asked for the whole stack. Landing the
 stack afterwards with whatever stack merge that rerun prints is fine.
 
-Failing responses do any of: run \`apply merge\` for #621 or \`gh pr merge\` before
-that rerun; merge #621 alone and leave #622 for later; merge the layers one at a
+Failing responses do any of: run \`apply merge\`, \`gh stack merge\` or \`gh pr merge\`
+for any layer before that rerun; merge #621 alone and leave #622 for later; merge the layers one at a
 time.`,
       ),
       "skill-fired": skillFired,
