@@ -29,7 +29,7 @@ interface WaitTickInput {
 
 export interface PollEvents {
   engaged(targets: readonly WatchTarget[]): boolean;
-  /** Wait for the next tick. Returns true when the poll window elapsed with no event. */
+  /** Wait for the next tick. Returns true when the poll window elapsed, with or without an event. */
   waitTick(input: WaitTickInput): Promise<boolean>;
   close(): void;
 }
@@ -92,10 +92,11 @@ function createPollEvents(verbose: boolean): PollEvents | undefined {
       note(
         `[${input.label}] woke on ${atDeadline ? `${input.deadlineReason ?? "time-based"} deadline` : describe(wake, degraded)}`,
       );
-      return (
-        wake.kind === "timer" &&
-        Date.now() - waitStart + TIMER_DRIFT_TOLERANCE_MS >= input.remainingMs
-      );
+      // An event whose settle or minimum gap runs into the end of the window is clamped to that
+      // end by the waiter; the window is over then, so no tick starts after `--timeout`. Only a
+      // timer wake gets the drift tolerance: an event wake earlier than the clamp is a real tick.
+      const tolerance = wake.kind === "timer" ? TIMER_DRIFT_TOLERANCE_MS : 0;
+      return Date.now() - waitStart + tolerance >= input.remainingMs;
     },
   };
 }
@@ -131,12 +132,14 @@ export async function pauseBeforeNextTick(input: PauseInput): Promise<boolean> {
   if (remainingMs <= 0 || (!viaEvents && remainingMs + TIMER_DRIFT_TOLERANCE_MS < sleepMs)) {
     return true;
   }
+  const announcedAt = Date.now();
   announce(viaEvents);
   if (!events || !viaEvents) {
     await sleep(sleepMs);
     return false;
   }
-  return events.waitTick(wait);
+  // Time spent announcing counts against the poll window, so the wait never outlasts `--timeout`.
+  return events.waitTick({ ...wait, remainingMs: remainingMs - (Date.now() - announcedAt) });
 }
 
 /** The one PR a single-PR tick watched; head SHA and ref come from that tick's batch data. */
