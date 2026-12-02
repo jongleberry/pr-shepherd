@@ -33,11 +33,27 @@ const keyOf = (repo: WatchRepo, pr: number): string => `${repo.owner}/${repo.nam
 const pathFor = (repo: WatchRepo, pr: number, file = LOCK_FILE): string =>
   resolvePrStatePath({ owner: repo.owner, repo: repo.name, pr }, file);
 
+/** `strict` (inspection only) also requires a `pr`, string flags and startedAt; acquisition stays lax. */
+function parseHolder(raw: string, strict = false): WatchHolder | undefined {
+  try {
+    const parsed = JSON.parse(raw) as Partial<WatchHolder>;
+    const valid =
+      Number.isInteger(parsed.pid) &&
+      parsed.pid! > 0 &&
+      Array.isArray(parsed.flags) &&
+      (!strict ||
+        (Number.isInteger(parsed.pr) &&
+          parsed.flags.every((flag) => typeof flag === "string") &&
+          (parsed.startedAt === undefined || typeof parsed.startedAt === "string")));
+    return valid ? (parsed as WatchHolder) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function readHolder(path: string): WatchHolder | undefined {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<WatchHolder>;
-    const valid = Number.isInteger(parsed.pid) && parsed.pid! > 0 && Array.isArray(parsed.flags);
-    return valid ? (parsed as WatchHolder) : undefined;
+    return parseHolder(readFileSync(path, "utf8"));
   } catch {
     return undefined;
   }
@@ -135,15 +151,26 @@ function takeOverIfStale(repo: WatchRepo, pr: number, mine: WatchHolder): boolea
   return (current === undefined || isStale(current)) && takeOver(repo, pr, mine);
 }
 
-/**
- * The live process watching `pr`, or undefined when none does. Read-only: it creates no
- * directory or file, takes no lock, and leaves a stale lock for the next watcher to take over.
- */
-export function readLiveWatcher(repo: WatchRepo, pr: number): WatchHolder | undefined {
-  // The read-only scope keeps state resolution from creating the shared Linux state directory.
-  return runReadOnly(() => {
-    const holder = readHolder(pathFor(repo, pr));
-    return holder && !isStale(holder) ? holder : undefined;
+export type WatcherInspection =
+  | { state: "none" }
+  | { state: "live"; holder: WatchHolder }
+  | { state: "unreadable" };
+
+/** Read-only: creates nothing, takes no lock. Absent file or dead holder is `none`; unreadable is not. */
+export function inspectWatcher(repo: WatchRepo, pr: number): WatcherInspection {
+  // The read-only scope keeps state resolution from creating the shared state directory.
+  return runReadOnly((): WatcherInspection => {
+    let raw: string;
+    try {
+      raw = readFileSync(pathFor(repo, pr), "utf8");
+    } catch (error) {
+      // Only an absent path proves no lock; EACCES and the like may hide one.
+      const code = (error as NodeJS.ErrnoException).code;
+      return code === "ENOENT" || code === "ENOTDIR" ? { state: "none" } : { state: "unreadable" };
+    }
+    const holder = parseHolder(raw, true);
+    if (!holder) return { state: "unreadable" };
+    return isStale(holder) ? { state: "none" } : { state: "live", holder };
   });
 }
 

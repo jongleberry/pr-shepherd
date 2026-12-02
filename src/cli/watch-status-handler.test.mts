@@ -80,6 +80,23 @@ describe("handleWatchStatus", () => {
     expect(readdirSync(dirname(lockPath(7)))).toEqual(["watch.lock.json"]);
   });
 
+  it("exits 65 and says unknown for an unparseable lock, in text and JSON", async () => {
+    mkdirSync(dirname(lockPath(7)), { recursive: true });
+    writeFileSync(lockPath(7), "not json");
+    await handleWatchStatus(["7"]);
+    expect(out.join("")).toContain("unreadable or not valid");
+    expect(out.join("")).not.toContain("is not watched");
+    expect(process.exitCode).toBe(EXIT.DATAERR);
+    out.length = 0;
+    await handleWatchStatus(["7", "--format", "json"]);
+    expect(JSON.parse(out.join(""))).toEqual({
+      repo: `${repo.owner}/${repo.name}`,
+      pr: 7,
+      unreadable: true,
+    });
+    expect(readdirSync(dirname(lockPath(7)))).toEqual(["watch.lock.json"]);
+  });
+
   it("prints JSON for a watched and an unwatched PR", async () => {
     writeLock(7, { pr: 7, pid: process.pid, flags: ["--until-terminal"] });
     await handleWatchStatus(["7", "--format", "json"]);

@@ -47,7 +47,7 @@ pr-shepherd admin watch-status <PR> [--format text|json]
 | `suggest`              | Build ordered, `git apply --check`-validated patches from review suggestions. Never edits files or git history.                                                                                                    |
 | `admin clean`          | Remove local Shepherd state (`pr`, `stack`, `branch`, `current`, `repo`, or `all`; `stack <number>` removes the stack merge approval record).                                                                      |
 | `admin log-file`       | Print the append-only per-worktree debug log path.                                                                                                                                                                 |
-| `admin watch-status`   | Read-only: report whether a live pr-shepherd watches one PR (exit `17` if so, `0` if not). See [Watcher lock](actions.md#watcher-lock).                                                                            |
+| `admin watch-status`   | Read-only: report whether a live pr-shepherd watches one PR (exit `17` if so, `0` if not, `65` if the lock is unreadable). See [Watcher lock](actions.md#watcher-lock).                                            |
 
 ### Apply subcommand details
 
