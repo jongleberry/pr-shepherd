@@ -22,7 +22,7 @@ function stackMergeTop(
 
 /**
  * GitHub compares an upper layer's `mergeable` only with its parent layer, so a conflict with
- * trunk stays invisible until `gh stack merge` fails. Compare trunk with the top landing layer's
+ * trunk stays invisible until the stack merge fails. Compare trunk with the top landing layer's
  * head once and record the result on that row: `trunkBehindBy` when trunk has commits the head
  * lacks, `trunkBehindUnknown` when the compare failed. A failure never blocks the merge; the
  * printed pre-check still runs, because a missed conflict costs a failed atomic merge.
