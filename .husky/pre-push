@@ -3,10 +3,10 @@
 set -e
 
 echo "pre-push: pnpm run lint"
-ppnpm run --silent lint
+pnpm run --silent lint
 
 echo "pre-push: pnpm run typecheck"
-ppnpm run --silent typecheck
+pnpm run --silent typecheck
 
 echo "pre-push: pnpm run format:check"
-ppnpm run --silent format:check
+pnpm run --silent format:check
