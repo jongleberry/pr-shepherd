@@ -93,8 +93,10 @@ function createPollEvents(verbose: boolean): PollEvents | undefined {
         `[${input.label}] woke on ${atDeadline ? `${input.deadlineReason ?? "time-based"} deadline` : describe(wake, degraded)}`,
       );
       // An event whose settle or minimum gap runs into the end of the window is clamped to that
-      // end by the waiter; the window is over then, so no tick starts after `--timeout`.
-      return Date.now() - waitStart + TIMER_DRIFT_TOLERANCE_MS >= input.remainingMs;
+      // end by the waiter; the window is over then, so no tick starts after `--timeout`. Only a
+      // timer wake gets the drift tolerance: an event wake earlier than the clamp is a real tick.
+      const tolerance = wake.kind === "timer" ? TIMER_DRIFT_TOLERANCE_MS : 0;
+      return Date.now() - waitStart + tolerance >= input.remainingMs;
     },
   };
 }
