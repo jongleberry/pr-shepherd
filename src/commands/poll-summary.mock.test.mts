@@ -176,7 +176,7 @@ describe("aggregate poll recurrence", () => {
     expect(stderr).toHaveBeenCalledTimes(1);
   });
 
-  it("does not let timeout cut an active fix debounce short", async () => {
+  it("ends an active fix debounce at the timeout deadline", async () => {
     let now = 0;
     vi.spyOn(Date, "now").mockImplementation(() => now);
     mockSleep.mockImplementation(async (milliseconds) => {
@@ -188,7 +188,44 @@ describe("aggregate poll recurrence", () => {
     });
 
     await expect(
-      runAggregatePoll({ ...opts, timeoutSeconds: 1, debounceSeconds: 60 }),
+      runAggregatePoll({ ...opts, timeoutSeconds: 30, debounceSeconds: 60 }),
+    ).resolves.toMatchObject({ reason: "actionable" });
+    expect(mockSleep).toHaveBeenCalledWith(30_000);
+    expect(mockSleep).not.toHaveBeenCalledWith(60_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns a fix tick at once when it first appears after the deadline", async () => {
+    let now = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    mockSleep.mockImplementation(async (milliseconds) => {
+      now += milliseconds;
+    });
+    mockFetch.mockResolvedValue({
+      selection: { kind: "prs", requested: [42] },
+      prs: [row(42, "triage")],
+    });
+
+    await expect(
+      runAggregatePoll({ ...opts, timeoutSeconds: 0, debounceSeconds: 60 }),
+    ).resolves.toMatchObject({ reason: "actionable" });
+    expect(mockSleep).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the whole fix debounce under --until-terminal", async () => {
+    let now = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    mockSleep.mockImplementation(async (milliseconds) => {
+      now += milliseconds;
+    });
+    mockFetch.mockResolvedValue({
+      selection: { kind: "prs", requested: [42] },
+      prs: [row(42, "triage")],
+    });
+
+    await expect(
+      runAggregatePoll({ ...opts, timeoutSeconds: 1, debounceSeconds: 60, untilTerminal: true }),
     ).resolves.toMatchObject({ reason: "actionable" });
     expect(mockSleep).toHaveBeenCalledWith(60_000);
     expect(mockFetch).toHaveBeenCalledTimes(2);

@@ -28,6 +28,7 @@ import { stackRerunTarget } from "./stack-work.mts";
 import { withTrunkBehind } from "./stack-trunk-behind.mts";
 import { requestedMergeScope, stackAddedLayers } from "./stack-merge-scope.mts";
 import { aggregateDeadline } from "./stall-deadline.mts";
+import { debounceDeadline } from "./poll-seen-options.mts";
 import {
   aggregateTargets,
   pauseBeforeNextTick,
@@ -260,7 +261,12 @@ async function runAggregatePollCore(
     }
 
     if (hasFix) {
-      if (debounceMs === 0 || Date.now() >= (debounceUntil ??= Date.now() + debounceMs)) {
+      debounceUntil ??= debounceDeadline(
+        debounceMs,
+        start,
+        opts.untilTerminal ? Infinity : timeoutMs,
+      );
+      if (debounceMs === 0 || Date.now() >= debounceUntil) {
         await handOffRoutedLayers(lastTick!);
         return attachUsage(
           {

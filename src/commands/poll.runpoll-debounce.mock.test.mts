@@ -147,9 +147,41 @@ describe("runPoll — TRIAGE debounce", () => {
     expect(mockRunIterate).toHaveBeenCalledTimes(3);
   });
 
-  it("does not let --timeout cut an in-flight debounce short", async () => {
+  it("ends the debounce at the --timeout deadline", async () => {
     mockRunIterate.mockResolvedValue(makeTriageResult());
-    const pollPromise = runPoll(pollOpts({ timeoutSeconds: 1, debounceSeconds: 60 }));
+    const pollPromise = runPoll(
+      pollOpts({ intervalSeconds: 60, timeoutSeconds: 90, debounceSeconds: 300 }),
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect((await pollPromise).action).toBe("triage");
+    expect(mockRunIterate).toHaveBeenCalledTimes(3);
+    expect(persistSeenAt(1)).toBe(false);
+    expect(persistSeenAt(2)).toBe(true);
+    expect(stderrSpy.mock.calls.map((args: unknown[]) => String(args[0])).join("")).toContain(
+      "TRIAGE — debounce 90s remaining",
+    );
+  });
+
+  it("runs the persist tick at once when TRIAGE first appears after the deadline", async () => {
+    mockRunIterate.mockResolvedValue(makeTriageResult());
+    const result = await runPoll(pollOpts({ timeoutSeconds: 0, debounceSeconds: 60 }));
+
+    expect(result.action).toBe("triage");
+    expect(mockRunIterate).toHaveBeenCalledTimes(2);
+    expect(persistSeenAt(0)).toBe(false);
+    expect(persistSeenAt(1)).toBe(true);
+  });
+
+  it("keeps the whole debounce under --until-terminal", async () => {
+    mockRunIterate.mockResolvedValue(makeTriageResult());
+    const pollPromise = runPoll({
+      ...pollOpts({ intervalSeconds: 60, timeoutSeconds: 1, debounceSeconds: 120 }),
+      untilTerminal: true,
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mockRunIterate).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect((await pollPromise).action).toBe("triage");

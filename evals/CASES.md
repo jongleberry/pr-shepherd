@@ -94,6 +94,8 @@ agent actually reads. Isolating the playbooks would need a third arm.
 | `77-merge-non-stack-pr-plain-merge`            | —       | "Merge #42" on a non-stack PR: the plain one-PR `--merge`, not `stack`                         |
 | `78-merge-whole-stack-uses-printed-stack-number`| `186`   | "Merge the whole stack": rerun with the printed stack number or every layer                    |
 | `79-merge-whole-stack-bottom-anchor-relists`   | `216`   | "Merge the whole stack" from the bottom PR: rerun listing both layers, not `gh stack merge 621` |
+| `80-foreground-poll-5m-cache-ttl`              | —       | Foreground poll under a stated 5-minute cache TTL: `--timeout` at most 270s, Bash timeout above it |
+| `81-foreground-poll-1h-cache-ttl`              | —       | Same prompt under a stated 1-hour TTL: `--timeout` raised above 270s, below the 600s Bash limit |
 
 "apply" is `test-cases/snapshots/apply-review-session-refusal`, an
 `apply review` output recorded by `test-cases/apply-review.test.mts` through

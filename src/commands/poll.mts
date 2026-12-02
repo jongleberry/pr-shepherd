@@ -1,5 +1,5 @@
 import { runIterate } from "./iterate/index.mts";
-import { pollTickSeenOptions } from "./poll-seen-options.mts";
+import { debounceDeadline, pollTickSeenOptions } from "./poll-seen-options.mts";
 import { markEditedCommentsSeen } from "./iterate/edited-comment-markers.mts";
 import type { IterateResult } from "../types.mts";
 import type { Announce, PollCommandOptions } from "./poll-options.mts";
@@ -185,7 +185,7 @@ async function runPollCore(
     }
     if (lastResult.action === "triage" && debounceSeconds > 0 && !pastDebounce) {
       writeRuleAutoResolveProgress(lastResult);
-      debounceUntil ??= Date.now() + debounceMs;
+      debounceUntil ??= debounceDeadline(debounceMs, start, untilTerminal ? Infinity : timeoutMs);
       const remainingMs = debounceUntil - Date.now();
       if (remainingMs > 0) {
         writeDebounceProgress(tick, Date.now() - start, remainingMs);
