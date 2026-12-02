@@ -398,10 +398,14 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
   // A queue ejection that prints a requeue already judged the removed commit's failures;
   // rollups and cancellations on it carry no evidence of their own and need no investigation.
   const requeueCommit = requeue ? report.mergeQueue?.latestRemoval?.beforeCommitOid : undefined;
+  const recoveredQueueCheck = (check: AgentCheck): boolean =>
+    requeueCommit !== undefined &&
+    check.scope === "merge_group" &&
+    check.commitOid === requeueCommit;
   const manualFollowUpChecks = failingAgentChecks.filter(
     (check) =>
       !releasedCheckNames.has(check.name) &&
-      !(check.scope === "merge_group" && check.commitOid === requeueCommit) &&
+      !recoveredQueueCheck(check) &&
       !belongsToActiveWorkflowRun(check) &&
       checkFollowUp(check) !== undefined,
   );
@@ -420,6 +424,7 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
   const evidenceChecks = failingAgentChecks.filter(
     (check) =>
       !releasedCheckNames.has(check.name) &&
+      !recoveredQueueCheck(check) &&
       !belongsToActiveWorkflowRun(check) &&
       !activeFailures.includes(check) &&
       isEvidenceFollowUpCheck(check, Boolean(report.mergeQueue?.inQueue)),
@@ -444,6 +449,7 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
     failingAgentChecks.some(
       (check) =>
         !activeFailures.includes(check) &&
+        !recoveredQueueCheck(check) &&
         (releasedCheckNames.has(check.name) ||
           belongsToActiveWorkflowRun(check) ||
           (checkFollowUp(check) === undefined && !evidenceChecks.includes(check))),

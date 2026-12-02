@@ -3,7 +3,9 @@ import {
   makeOpts,
   makeReport,
   markCheckFollowUpInvestigated,
+  mockReadCheckFollowUp,
   mockRunCheck,
+  mockWriteCheckFollowUp,
   registerIterateHooks,
 } from "../../test-helpers/commands/iterate-test-support.mts";
 import { runIterate } from "./iterate/index.mts";
@@ -70,6 +72,29 @@ describe("merge-group ejection with evidence-free rollup and cancelled checks", 
 
     markCheckFollowUpInvestigated(report);
     const second = await runIterate(makeOpts({ merge: true }));
+    expect(second.action).toBe("triage");
+    if (second.action !== "triage") return;
+    expect(second.triage.requeue).toBeDefined();
+  });
+
+  it("keeps the requeue on an unchanged tick with the marker the first tick persisted", async () => {
+    const report = ejectedReport([
+      mergeGroupCheck({ name: "explain-analyze", logExcerpt: "EXPLAIN plan gate flaked" }),
+      mergeGroupCheck({ name: "backend", runId: "124" }),
+      mergeGroupCheck({ name: "cancel-test", runId: "125", conclusion: "CANCELLED" }),
+    ]);
+    mockRunCheck.mockResolvedValue(report);
+
+    const first = await runIterate(makeOpts({ merge: true }));
+    expect(first.action).toBe("triage");
+    if (first.action !== "triage") return;
+    expect(first.triage.requeue).toBeDefined();
+
+    // Replay exactly what production persisted, not a marker built from every failing check.
+    const persisted = mockWriteCheckFollowUp.mock.calls.at(-1)?.[1];
+    mockReadCheckFollowUp.mockResolvedValue(persisted);
+    const second = await runIterate(makeOpts({ merge: true }));
+
     expect(second.action).toBe("triage");
     if (second.action !== "triage") return;
     expect(second.triage.requeue).toBeDefined();
