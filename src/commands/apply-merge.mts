@@ -122,20 +122,30 @@ async function submitApplyMerge(
     claimId: randomUUID(),
   };
   // A stacked PR can never replace its unreadable request, so membership decides before any
-  // READY-receipt check could send the caller to `stack --merge` instead.
-  // The check after validation covers a PR that joins a stack in between.
+  // READY-receipt check could send the caller to `stack --merge` instead; a PR that joins a stack
+  // during validation gets the same answer, whether validation passes or fails.
   if (supersede && (await readRestStackMembership(pr, repo))) return failed(stackedSupersede, true);
-  const validatedHeads = await validateRestStackMergeReadiness(
-    pr,
-    repo,
-    input.requireSha,
-    input.expectedStack,
-  );
+  const validate = () =>
+    validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
+  let validatedHeads: Awaited<ReturnType<typeof validate>>;
+  try {
+    validatedHeads = await validate();
+  } catch (error) {
+    if (supersede && (await readRestStackMembership(pr, repo).catch(() => null)))
+      return failed(stackedSupersede, true);
+    throw error;
+  }
   if (supersede && validatedHeads) return failed(stackedSupersede, true);
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
-  const cachedMethod =
+  let cachedMethod =
     existing || validatedHeads ? undefined : await cachedDefaultMethod(repo, pull, options);
+  // A PR can join a stack (`gh stack link`) while the cached method resolves, and GitHub refuses a
+  // synchronous merge for a stacked PR, so a now-stacked PR is validated and submitted async.
+  if (cachedMethod && (await readRestStackMembership(pr, repo))) {
+    cachedMethod = undefined;
+    validatedHeads = await validate();
+  }
   // The request binds only the top head, so re-read every layer right before submitting. This runs
   // before the claim: a refusal then leaves no durable record, and an unreadable re-read throws, so
   // the same command can be rerun and re-check instead of replaying a recorded failure.

@@ -82,7 +82,7 @@ describe("retainRefusedFallback", () => {
     vi.mocked(updateMergeRequestStatusLocked).mockResolvedValue(false);
     const result = await retainRefusedFallback(ctx, 403, refusal);
     expect(result).toMatchObject({ status: "failed", uncertain: true });
-    expect(result?.details.message).toContain("refused the synchronous fallback (405)");
+    expect(result?.details.message).toContain("refused the synchronous fallback (HTTP 405)");
     expect(result?.details.message).toContain("pr-shepherd admin clean pr 102");
     expect(readRestStackMembership).not.toHaveBeenCalled();
   });

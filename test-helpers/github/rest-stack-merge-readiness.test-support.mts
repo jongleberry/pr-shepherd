@@ -6,7 +6,7 @@ import { fingerprintRawSummaryPr } from "../../src/github/poll-summary-fingerpri
 import { writeReadyReceipt } from "../../src/state/ready-receipts.mts";
 import { runApplyMerge } from "../../src/commands/apply-merge.mts";
 import type { RestMergeStackGuard } from "../../src/github/rest-merge.mts";
-import { serveSyncMerge } from "./rest-sync-merge.test-support.mts";
+import { onSettingsRead, syncMerge, type StackChange } from "./stack-hooks.test-support.mts";
 
 export const lowerSha = "a".repeat(40);
 export const upperSha = "c".repeat(40);
@@ -28,7 +28,6 @@ export const expectedStack: RestMergeStackGuard = {
 export async function stackedServer(submitsDefault = false) {
   const fixture = {
     nativeStack: structuredClone(stack) as typeof stack | null,
-    dropStackDuringValidation: false,
     changeMembershipAfterFinalTopology: false,
     changeMembershipAfterInitialTopology: undefined as "identity" | "trunk" | undefined,
     viewerReads: 0,
@@ -56,7 +55,7 @@ export async function stackedServer(submitsDefault = false) {
     changeFinalTopology: false,
     mergeStatus: 200,
     allowMergeCommit: !submitsDefault,
-    joinStackOnSyncMerge: false,
+    stackChange: undefined as StackChange | undefined,
   };
   await serve((request, response) => {
     const path = request.path.split("?")[0];
@@ -130,7 +129,7 @@ export async function stackedServer(submitsDefault = false) {
       );
     } else if (path === prefix) {
       if (fixture.changeDuringValidation) fixture.upperHeadSha = "d".repeat(40);
-      if (fixture.dropStackDuringValidation) fixture.nativeStack = null;
+      onSettingsRead(fixture, stack);
       response.end(
         JSON.stringify({ allow_merge_commit: fixture.allowMergeCommit, allow_squash_merge: true }),
       );
@@ -154,7 +153,7 @@ export async function stackedServer(submitsDefault = false) {
           },
         }),
       );
-    } else if (path === `${prefix}/pulls/102/merge`) serveSyncMerge(response, fixture, stack);
+    } else if (path === `${prefix}/pulls/102/merge`) syncMerge(response, fixture, stack);
     else response.end("[]");
   });
   return fixture;

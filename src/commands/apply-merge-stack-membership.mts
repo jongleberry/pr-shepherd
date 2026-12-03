@@ -42,10 +42,30 @@ export async function retainRefusedFallback(
   });
   if (!cleared)
     return ctx.factory.failed(
-      `GitHub refused the synchronous fallback (${refusal.status}), but another \`apply merge\` run held the merge-request lock, so the request record and its sent marker were kept. The earlier merge-async request may still merge the PR. Rerun Shepherd later and report this to the user. Run \`pr-shepherd admin clean pr ${ctx.pr}\` only after a person has confirmed on GitHub that the earlier request cannot still land.`,
+      `${describeRefusal(refusal)} Another \`apply merge\` run held the merge-request lock, so the request record and its sent marker were kept. The earlier merge-async request may still merge the PR. Rerun Shepherd later and report this to the user. Run \`pr-shepherd admin clean pr ${ctx.pr}\` only after a person has confirmed on GitHub that the earlier request cannot still land.`,
       true,
     );
-  return (await stackedFailure(ctx, statusCode)) ?? undefined;
+  const stacked = await stackedFailure(ctx, statusCode);
+  if (!stacked) return undefined;
+  return {
+    ...stacked,
+    details: {
+      ...stacked.details,
+      message: `${describeRefusal(refusal)} ${stacked.details.message ?? ""}`.trim(),
+    },
+  };
+}
+
+/** The synchronous PUT's own status and GitHub's reason, which a retained UUID would otherwise hide. */
+function describeRefusal(refusal: GitHubRequestError): string {
+  let reason: unknown;
+  try {
+    reason = (JSON.parse(refusal.responseMessage ?? "") as { message?: unknown }).message;
+  } catch {
+    reason = undefined;
+  }
+  const detail = typeof reason === "string" && reason ? `: ${reason.slice(0, 200)}` : "";
+  return `GitHub refused the synchronous fallback (HTTP ${refusal.status}${detail}), so the original request's UUID was kept.`;
 }
 
 /** The stack lookup's own failure, so callers need no further request to tell its kinds apart. */

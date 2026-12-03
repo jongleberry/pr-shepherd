@@ -9,6 +9,7 @@ import {
   mutations,
 } from "../../test-helpers/github/rest-stack-merge-readiness.test-support.mts";
 import { readMergeRequest, writeMergeRequest } from "../state/merge-request.mts";
+import { writeRepoMergeMethod } from "../state/merge-method-cache.mts";
 
 const key = { owner: repo.owner, repo: repo.name, pr: 102 };
 
@@ -32,6 +33,39 @@ describe("native-stack membership that changes between checks", () => {
       details: { message: expect.stringContaining("belongs to a native stack") },
     });
     expect(mutations()).toHaveLength(1);
+  });
+
+  it("refuses to supersede, without READY receipts, when the PR joins during validation", async () => {
+    const fixture = await stackedServer(true);
+    fixture.allowMergeCommit = true;
+    fixture.nativeStack = null;
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
+    fixture.mergeStatus = 403;
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ uncertain: true });
+    fixture.mutateStackAtListRead = fixture.stackListReads + 2;
+    fixture.mutateStack = () => {
+      fixture.nativeStack = structuredClone(stack);
+    };
+    await expect(apply()).resolves.toMatchObject({
+      status: "failed",
+      uncertain: true,
+      details: { message: expect.stringContaining("belongs to a native stack") },
+    });
+    expect(mutations()).toHaveLength(1);
+  });
+
+  it("submits asynchronously when the PR joins a stack while the cached method resolves", async () => {
+    const fixture = await stackedServer(true);
+    await certify([101, 102]);
+    fixture.nativeStack = null;
+    await writeRepoMergeMethod(
+      { owner: repo.owner, repo: repo.name },
+      { method: "squash", reason: "merge-async-status-403", recordedAt: 1 },
+    );
+    fixture.stackChange = "join-on-settings";
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
+    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
+    await expect(readMergeRequest(key)).resolves.toHaveProperty("stackHeads");
   });
 
   it("checks lower layers against the guard's prefix for a record without a baseline", async () => {

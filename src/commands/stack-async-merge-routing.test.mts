@@ -57,11 +57,8 @@ describe("asynchronous merge routing for a detected stack", () => {
     const original = await apply(undefined, "default");
     expect(original.status).toBe("pending");
     fixture.mergeStatus = 403;
-    // The first resume check sees no stack; the PR joins before the check after method resolution.
-    fixture.mutateStackAtListRead = fixture.stackListReads + 2;
-    fixture.mutateStack = () => {
-      fixture.nativeStack = structuredClone(stack);
-    };
+    // The first resume check sees no stack; the PR joins while the method resolves.
+    fixture.stackChange = "join-on-settings";
     await expect(apply(undefined, "default")).resolves.toMatchObject({
       status: "failed",
       uncertain: true,
@@ -77,10 +74,15 @@ describe("asynchronous merge routing for a detected stack", () => {
     fixture.nativeStack = null;
     const original = await apply(undefined, "default");
     fixture.mergeStatus = 403;
-    fixture.joinStackOnSyncMerge = true;
+    fixture.stackChange = "join-on-sync-merge";
     await expect(apply(undefined, "default")).resolves.toMatchObject({
       status: "failed",
       uncertain: true,
+      details: {
+        message: expect.stringContaining(
+          "GitHub refused the synchronous fallback (HTTP 405: Pull request in a stack must be merged asynchronously), so the original request's UUID was kept.",
+        ),
+      },
     });
     const kept = await readMergeRequest({ owner: repo.owner, repo: repo.name, pr: 102 });
     expect(kept).toMatchObject({ uuid: original.details.uuid });
