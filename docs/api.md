@@ -135,13 +135,13 @@ A merge result is `{ pr, repo, status, details, uncertain?, note?, merge_route? 
 
 The CLI prints the same result as text or JSON. Rerunning the same request resumes its persisted UUID and returns the recorded result; it never submits twice.
 
-| Prior outcome                                      | Treatment                                                                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Definite `failed`                                  | Replacement with changed options allowed.                                                  |
-| Definite `enqueued`                                | Replacement only after the PR head changes and a fresh read verifies the new `requireSha`. |
-| `pending` or `uncertain`                           | Cannot be replaced.                                                                        |
-| HTTP `400`/`409` without the async result envelope | Definite failure.                                                                          |
-| Malformed successful response                      | Uncertain — GitHub may have accepted it.                                                   |
+| Prior outcome                                      | Treatment                                                                                                                                                              |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Definite `failed`                                  | Replacement with changed options allowed.                                                                                                                              |
+| Definite `enqueued`                                | Replacement after the PR head changes (a fresh read verifies the new `requireSha`), or on the same head after an acknowledged CI queue removal newer than the request. |
+| `pending` or `uncertain`                           | Cannot be replaced.                                                                                                                                                    |
+| HTTP `400`/`409` without the async result envelope | Definite failure.                                                                                                                                                      |
+| Malformed successful response                      | Uncertain — GitHub may have accepted it.                                                                                                                               |
 
 REST cannot verify merge-queue removal history, so automatic same-head queue recovery is unsupported and never emitted. Interrupted local replacements resume their persisted intent.
 

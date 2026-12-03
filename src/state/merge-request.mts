@@ -112,18 +112,22 @@ export async function claimMergeRequest(key: Key, record: MergeRequestRecord): P
   }
 }
 
-/** Consume one durable successor of a failed request or an enqueue guarded by an older head. */
+/**
+ * Consume one durable successor of a failed request, an enqueue guarded by an older head, or an
+ * enqueue whose queue removal the caller acknowledged (`removalAcknowledged`).
+ */
 export async function replaceFailedMergeRequest(
   key: Key,
   previous: MergeRequestRecord,
   next: MergeRequestRecord,
+  removalAcknowledged = false,
 ): Promise<boolean> {
   if (
     previous.uncertain ||
     (previous.response?.status !== "failed" &&
       !(
         previous.response?.status === "enqueued" &&
-        previous.options.requireSha !== next.options.requireSha
+        (removalAcknowledged || previous.options.requireSha !== next.options.requireSha)
       ))
   )
     return false;

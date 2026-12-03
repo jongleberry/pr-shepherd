@@ -9,7 +9,8 @@ import {
 } from "../../test-helpers/github/rest-stack-merge-readiness.test-support.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { runApplyMerge } from "./apply-merge.mts";
-import { readMergeRequest } from "../state/merge-request.mts";
+import { readMergeRequest, writeMergeRequest } from "../state/merge-request.mts";
+import { writeQueueRemovalAcknowledgment } from "../state/queue-removal-ack.mts";
 
 const apply = () =>
   runWithGithubTransport("rest", () =>
@@ -85,4 +86,64 @@ describe("expected native-stack merge context over HTTP", () => {
       expect(await readMergeRequest(key)).toBeNull();
     },
   );
+
+  describe("recorded enqueue after an acknowledged queue removal", () => {
+    const seed = () =>
+      writeMergeRequest(key, {
+        version: 1,
+        options: {
+          requireSha: upperSha,
+          mergeAction: "direct_merge",
+          mergeMethod: "squash",
+          expectedStack,
+        },
+        startedAtUnix: 1000,
+        response: { status: "enqueued", details: { message: "Enqueued" } },
+      });
+    const ack = (removedAtUnix: number, headSha = upperSha) =>
+      writeQueueRemovalAcknowledgment(key, {
+        headSha,
+        queueCommitOid: "f".repeat(40),
+        removedAtUnix,
+      });
+
+    it("keeps returning the recorded enqueue without an acknowledgment", async () => {
+      await stackedServer();
+      await certify([101, 102]);
+      await seed();
+      await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+      expect(mutations()).toEqual([]);
+    });
+
+    it("submits one fresh revalidated stack request after the removal is acknowledged", async () => {
+      await stackedServer();
+      await certify([101, 102]);
+      await seed();
+      await ack(2000);
+      await expect(apply()).resolves.toMatchObject({ status: "pending" });
+      expect(mutations()).toHaveLength(1);
+      expect(await readMergeRequest(key)).toMatchObject({ response: { status: "pending" } });
+    });
+
+    it("ignores an acknowledgment older than the request or for another head", async () => {
+      await stackedServer();
+      await certify([101, 102]);
+      await seed();
+      await ack(500);
+      await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+      await ack(2000, "a".repeat(40));
+      await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+      expect(mutations()).toEqual([]);
+    });
+
+    it("still refuses a fresh request when the stack is no longer ready", async () => {
+      const fixture = await stackedServer();
+      await certify([101, 102]);
+      fixture.lowerHeadSha = "e".repeat(40);
+      await seed();
+      await ack(2000);
+      await expect(apply()).rejects.toThrow();
+      expect(mutations()).toEqual([]);
+    });
+  });
 });

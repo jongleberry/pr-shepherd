@@ -12,7 +12,7 @@ import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
-import { supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
+import { acknowledgedQueueRemoval, supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
 import { claimMergeRequestLocked } from "../state/merge-request-claim.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
@@ -87,12 +87,13 @@ async function submitApplyMerge(
   if (pull.state !== "open" || pull.draft !== false)
     return failed("Pull request must be open and ready for review.");
   const supersede = supersedesUnreadableDefault(existing, options);
+  const removalAcknowledged = await acknowledgedQueueRemoval(key, existing, options);
   const replaceFailed =
     existing &&
     !existing.uncertain &&
     ((existing.response?.status === "failed" && !sameMergeOptions(existing.options, options)) ||
       (existing.response?.status === "enqueued" &&
-        existing.options.requireSha !== options.requireSha));
+        (removalAcknowledged || existing.options.requireSha !== options.requireSha)));
   if (existing && !replaceFailed && !supersede) {
     if (!sameMergeOptions(existing.options, options))
       return failed(
@@ -131,7 +132,7 @@ async function submitApplyMerge(
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   const cachedMethod = existing ? undefined : await cachedDefaultMethod(repo, pull, options);
-  if (!(await claimMergeRequestLocked(key, existing, record, supersede)))
+  if (!(await claimMergeRequestLocked(key, existing, record, supersede, removalAcknowledged)))
     return failed(
       "Another merge request is already being submitted; resume this command after its outcome is recorded.",
       true,

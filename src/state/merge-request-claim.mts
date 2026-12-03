@@ -24,13 +24,14 @@ export async function claimMergeRequestLocked(
   existing: MergeRequestRecord | null,
   record: MergeRequestRecord,
   supersede: boolean,
+  removalAcknowledged = false,
 ): Promise<boolean> {
   return withMergeRequestLock(
     key,
     async () => {
       if (JSON.stringify(await readMergeRequest(key)) !== JSON.stringify(existing)) return false;
       if (!existing) return claimMergeRequest(key, record);
-      if (!supersede) return replaceFailedMergeRequest(key, existing, record);
+      if (!supersede) return replaceFailedMergeRequest(key, existing, record, removalAcknowledged);
       await writeMergeRequest(key, {
         ...record,
         ...(existing.uuid && { supersededUuid: existing.uuid }),
