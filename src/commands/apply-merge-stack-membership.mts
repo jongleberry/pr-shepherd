@@ -1,6 +1,6 @@
+import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
-import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
 import type { ResumeContext } from "./apply-merge-resume.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
 
@@ -26,48 +26,29 @@ export async function stackedFailure(
 
 /**
  * A PR that joined a stack after the last membership check makes GitHub refuse the synchronous
- * merge, while the original asynchronous request may still run. The sent marker stays through the
- * membership read, so no concurrent run can claim another fallback meanwhile. A confirmed
- * standalone PR lets the refusal retire the record (undefined). A stacked or unverifiable PR keeps
- * the record and UUID (a result); the refused PUT cannot land, so its sent marker is dropped then,
- * under the lock. If the lock stays busy, or this run stops mid-read, the marker stays and later
- * runs report the unconfirmed fallback.
+ * merge, while the original asynchronous request may still run. Only a confirmed standalone PR
+ * lets the refusal retire the record. A stacked or unverifiable PR keeps the record, its UUID, and
+ * its sent marker, so no run, including one that read membership earlier, can send another
+ * fallback; later runs report the unconfirmed fallback. Either way the refusal itself is rethrown.
  */
-export async function retainRefusedFallback(
-  ctx: ResumeContext,
-  statusCode: number,
-  refusal: GitHubRequestError,
-): Promise<ApplyMergeResult | undefined> {
-  const stacked = await stackedFailure(ctx, statusCode);
-  if (!stacked) return undefined;
-  const cleared = await updateMergeRequestStatusLocked(ctx.key, ctx.existing, (current) => {
-    const { syncMergeSent: _refused, ...retained } = current;
-    return retained;
-  });
-  if (!cleared)
-    return ctx.factory.failed(
-      `${describeRefusal(refusal)} Another \`apply merge\` run held the merge-request lock, so the request record and its sent marker were kept. The earlier merge-async request may still merge the PR. Rerun Shepherd later and report this to the user. Run \`pr-shepherd admin clean pr ${ctx.pr}\` only after a person has confirmed on GitHub that the earlier request cannot still land.`,
-      true,
-    );
-  return {
-    ...stacked,
-    details: {
-      ...stacked.details,
-      message: `${describeRefusal(refusal)} ${stacked.details.message ?? ""}`.trim(),
-    },
-  };
+export async function keepRefusedFallback(ctx: ResumeContext, statusCode: number) {
+  return (await stackedFailure(ctx, statusCode)) !== null;
 }
 
-/** The synchronous PUT's own status and GitHub's reason, which a retained UUID would otherwise hide. */
-function describeRefusal(refusal: GitHubRequestError): string {
-  let reason: unknown;
+export const stackedSupersede =
+  "This PR belongs to a native stack; reconcile the persisted asynchronous merge request before requesting another merge.";
+
+/**
+ * Why an unreadable request cannot be replaced, from membership alone: a stacked PR, or one whose
+ * membership is unknown, must reconcile the original request. Null means GitHub confirmed the PR
+ * is standalone.
+ */
+export async function supersedeRefusal(pr: number, repo: RepoInfo): Promise<string | null> {
   try {
-    reason = (JSON.parse(refusal.responseMessage ?? "") as { message?: unknown }).message;
-  } catch {
-    reason = undefined;
+    return (await readRestStackMembership(pr, repo)) ? stackedSupersede : null;
+  } catch (lookup) {
+    return `Shepherd could not verify native-stack membership: ${describeLookupFailure(lookup)} Until it can, reconcile the persisted asynchronous merge request before requesting another merge.`;
   }
-  const detail = typeof reason === "string" && reason ? `: ${reason.slice(0, 200)}` : "";
-  return `GitHub refused the synchronous fallback (HTTP ${refusal.status}${detail}), so the original request's UUID was kept.`;
 }
 
 /** The stack lookup's own failure, so callers need no further request to tell its kinds apart. */

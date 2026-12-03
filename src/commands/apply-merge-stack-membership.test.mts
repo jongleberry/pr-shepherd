@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitHubRequestError } from "../github/errors.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
-import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
 import type { RestMergeOptions } from "../github/rest-merge.mts";
 import { mergeResultFactory } from "./apply-merge-output.mts";
-import { retainRefusedFallback, stackedFailure } from "./apply-merge-stack-membership.mts";
+import {
+  keepRefusedFallback,
+  stackedFailure,
+  supersedeRefusal,
+} from "./apply-merge-stack-membership.mts";
 import type { ResumeContext } from "./apply-merge-resume.mts";
 
 vi.mock("../github/rest-stack-read.mts", () => ({ readRestStackMembership: vi.fn() }));
-vi.mock("../state/merge-request-claim.mts", () => ({ updateMergeRequestStatusLocked: vi.fn() }));
 
 const repo = { owner: "octocat", name: "hello-world" };
 const options: RestMergeOptions = { requireSha: "c".repeat(40), mergeAction: "default" };
@@ -20,12 +22,10 @@ const ctx: ResumeContext = {
   options,
   factory: mergeResultFactory(102, repo, options),
 };
-const refusal = new GitHubRequestError("refused", { status: 405 });
 const stack = { number: 42, node_id: "STACK_42", base: { ref: "main" }, pull_requests: [] };
 
 beforeEach(() => {
   vi.mocked(readRestStackMembership).mockReset();
-  vi.mocked(updateMergeRequestStatusLocked).mockReset().mockResolvedValue(true);
 });
 
 describe("stackedFailure", () => {
@@ -50,43 +50,31 @@ describe("stackedFailure", () => {
   });
 });
 
-describe("retainRefusedFallback", () => {
-  it("keeps the sent marker until membership is read", async () => {
-    const order: string[] = [];
-    vi.mocked(updateMergeRequestStatusLocked).mockImplementation(
-      async (_key, _existing, update) => {
-        order.push("marker");
-        expect(update({ ...ctx.existing, syncMergeSent: true })).not.toHaveProperty(
-          "syncMergeSent",
-        );
-        return true;
-      },
-    );
-    vi.mocked(readRestStackMembership).mockImplementation(async () => {
-      order.push("membership");
-      return stack;
-    });
-    await expect(retainRefusedFallback(ctx, 403, refusal)).resolves.toMatchObject({
-      status: "failed",
-      uncertain: true,
-    });
-    expect(order).toEqual(["membership", "marker"]);
-  });
-
-  it("lets a standalone PR's refusal retire the record without releasing the marker first", async () => {
+describe("keepRefusedFallback", () => {
+  it("retires a refused fallback only for a confirmed standalone PR", async () => {
     vi.mocked(readRestStackMembership).mockResolvedValue(null);
-    await expect(retainRefusedFallback(ctx, 403, refusal)).resolves.toBeUndefined();
-    // A released marker would let a concurrent run claim another fallback before retirement.
-    expect(updateMergeRequestStatusLocked).not.toHaveBeenCalled();
+    await expect(keepRefusedFallback(ctx, 403)).resolves.toBe(false);
+    vi.mocked(readRestStackMembership).mockResolvedValue(stack);
+    await expect(keepRefusedFallback(ctx, 403)).resolves.toBe(true);
+    vi.mocked(readRestStackMembership).mockRejectedValue(new TypeError("fetch failed"));
+    await expect(keepRefusedFallback(ctx, 403)).resolves.toBe(true);
+  });
+});
+
+describe("supersedeRefusal", () => {
+  it("decides a replacement from membership alone", async () => {
+    vi.mocked(readRestStackMembership).mockResolvedValue(null);
+    await expect(supersedeRefusal(102, repo)).resolves.toBeNull();
+    vi.mocked(readRestStackMembership).mockResolvedValue(stack);
+    await expect(supersedeRefusal(102, repo)).resolves.toContain("belongs to a native stack");
   });
 
-  it("keeps the record and its marker when the lock stays busy", async () => {
-    vi.mocked(readRestStackMembership).mockResolvedValue(stack);
-    vi.mocked(updateMergeRequestStatusLocked).mockResolvedValue(false);
-    const result = await retainRefusedFallback(ctx, 403, refusal);
-    expect(result).toMatchObject({ status: "failed", uncertain: true });
-    expect(result?.details.message).toContain("refused the synchronous fallback (HTTP 405)");
-    expect(result?.details.message).toContain("sent marker were kept");
-    expect(result?.details.message).toContain("pr-shepherd admin clean pr 102");
+  it("asks to reconcile the original request when membership cannot be read", async () => {
+    vi.mocked(readRestStackMembership).mockRejectedValue(
+      new GitHubRequestError("unavailable", { status: 502 }),
+    );
+    await expect(supersedeRefusal(102, repo)).resolves.toBe(
+      "Shepherd could not verify native-stack membership: the stack lookup returned HTTP 502. Retry the same command. Until it can, reconcile the persisted asynchronous merge request before requesting another merge.",
+    );
   });
 });

@@ -7,6 +7,7 @@ import {
 } from "./apply-merge-options.mts";
 import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
+import { stackedSupersede, supersedeRefusal } from "./apply-merge-stack-membership.mts";
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
@@ -121,18 +122,19 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
     claimId: randomUUID(),
   };
-  // A stacked PR can never replace its unreadable request, so membership decides before any
-  // READY-receipt check could send the caller to `stack --merge` instead; a PR that joins a stack
-  // during validation gets the same answer, whether validation passes or fails.
-  if (supersede && (await readRestStackMembership(pr, repo))) return failed(stackedSupersede, true);
+  // A stacked PR, or one whose membership is unknown, can never replace its unreadable request, so
+  // membership alone decides before any READY-receipt check could send the caller to
+  // `stack --merge` instead; a PR that joins a stack during validation gets the same answer.
+  const blocked = supersede ? await supersedeRefusal(pr, repo) : null;
+  if (blocked) return failed(blocked, true);
   const validate = () =>
     validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
   let validatedHeads: Awaited<ReturnType<typeof validate>>;
   try {
     validatedHeads = await validate();
   } catch (error) {
-    if (supersede && (await readRestStackMembership(pr, repo).catch(() => null)))
-      return failed(stackedSupersede, true);
+    const joined = supersede ? await supersedeRefusal(pr, repo) : null;
+    if (joined) return failed(joined, true);
     throw error;
   }
   if (supersede && validatedHeads) return failed(stackedSupersede, true);
@@ -178,6 +180,3 @@ async function submitApplyMerge(
     });
   return submitClaimedRequest({ repo, pr, key, record, options, factory: { failed, project } });
 }
-
-const stackedSupersede =
-  "This PR belongs to a native stack; reconcile the persisted asynchronous merge request before requesting another merge.";

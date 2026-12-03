@@ -69,28 +69,22 @@ describe("asynchronous merge routing for a detected stack", () => {
     ).resolves.toMatchObject({ uuid: original.details.uuid });
   });
 
-  it("keeps the original UUID when GitHub refuses the fallback for a newly stacked PR", async () => {
+  it("keeps the original request and fails when GitHub refuses the fallback for a newly stacked PR", async () => {
     const fixture = await stackedServer(true);
     fixture.nativeStack = null;
     const original = await apply(undefined, "default");
     fixture.mergeStatus = 403;
     fixture.stackChange = "join-on-sync-merge";
+    // The refusal stays an error, so batch callers stop and MCP reports `isError`.
+    await expect(apply(undefined, "default")).rejects.toMatchObject({ status: 405 });
+    // The record, its UUID, and its sent marker stay, so no run can send another fallback.
+    await expect(
+      readMergeRequest({ owner: repo.owner, repo: repo.name, pr: 102 }),
+    ).resolves.toMatchObject({ uuid: original.details.uuid, syncMergeSent: true });
     await expect(apply(undefined, "default")).resolves.toMatchObject({
       status: "failed",
       uncertain: true,
-      details: {
-        message: expect.stringContaining(
-          "GitHub refused the synchronous fallback (HTTP 405: Pull request in a stack must be merged asynchronously), so the original request's UUID was kept.",
-        ),
-      },
-    });
-    const kept = await readMergeRequest({ owner: repo.owner, repo: repo.name, pr: 102 });
-    expect(kept).toMatchObject({ uuid: original.details.uuid });
-    expect(kept?.syncMergeSent).toBeUndefined();
-    // The rerun sees the stack and sends nothing further.
-    await expect(apply(undefined, "default")).resolves.toMatchObject({
-      status: "failed",
-      uncertain: true,
+      details: { message: expect.stringContaining("already sent") },
     });
     expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async", "merge"]);
   });

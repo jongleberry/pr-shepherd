@@ -9,7 +9,7 @@ import {
   mutations,
 } from "../../test-helpers/github/rest-stack-merge-readiness.test-support.mts";
 import { readMergeRequest, writeMergeRequest } from "../state/merge-request.mts";
-import { writeRepoMergeMethod } from "../state/merge-method-cache.mts";
+import { readRepoMergeMethod, writeRepoMergeMethod } from "../state/merge-method-cache.mts";
 
 const key = { owner: repo.owner, repo: repo.name, pr: 102 };
 
@@ -66,6 +66,17 @@ describe("native-stack membership that changes between checks", () => {
     await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
     expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
     await expect(readMergeRequest(key)).resolves.toHaveProperty("stackHeads");
+  });
+
+  it("caches no method for a default request whose PR is stacked when it resumes", async () => {
+    const fixture = await stackedServer(true);
+    fixture.nativeStack = null;
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
+    fixture.nativeStack = structuredClone(stack);
+    fixture.mergeStatus = 403;
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ uncertain: true });
+    await expect(readRepoMergeMethod({ owner: repo.owner, repo: repo.name })).resolves.toBeNull();
+    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
   });
 
   it("checks lower layers against the guard's prefix for a record without a baseline", async () => {

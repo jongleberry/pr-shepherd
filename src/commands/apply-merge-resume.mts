@@ -107,17 +107,16 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       (options.mergeAction === "direct_merge" && !options.mergeMethod)
     )
       return failed(unreadableStatusMessage(error.status), true);
-    // Older records may lack a stack baseline, and the PR may have joined a stack since submission.
-    const stacked = await stackedFailure(ctx, error.status);
-    if (stacked) return stacked;
+    // Older records may lack a stack baseline, and the PR may have joined a stack since submission;
+    // `syncFallback` reads membership right before its claim.
     if (options.mergeAction === "direct_merge" && options.mergeMethod)
       return syncFallback(ctx, options.mergeMethod, error.status);
+    // Read before resolution too, so a stacked PR never caches a repository method.
+    const stacked = await stackedFailure(ctx, error.status);
+    if (stacked) return stacked;
     const resolution = await resolveDefaultMergeMethod(repo, latest);
     if (resolution.kind === "method") {
       await rememberRepoMergeMethod(repo, resolution.method, error.status);
-      // The PR can join a stack (`gh stack link`) while the method resolves, outside this lock.
-      const joined = await stackedFailure(ctx, error.status);
-      if (joined) return joined;
       return syncFallback(ctx, resolution.method, error.status);
     }
     // The pending request may still execute, so the outcome stays uncertain. The marker lets the

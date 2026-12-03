@@ -138,13 +138,10 @@ export async function settleSyncMerge(ctx: {
   factory: ReturnType<typeof mergeResultFactory>;
   suffix: string;
   route: NonNullable<ApplyMergeResult["merge_route"]>;
-  /**
-   * Called on a definite 4xx refusal before the claim is retired. A result means the caller kept
-   * the record (an outstanding request it still names) and reports that result instead.
-   */
-  retainOnRefusal?: (refusal: GitHubRequestError) => Promise<ApplyMergeResult | undefined>;
+  /** Called on a definite 4xx refusal; true keeps the claim instead of retiring it. */
+  keepOnRefusal?: () => Promise<boolean>;
 }): Promise<ApplyMergeResult> {
-  const { repo, pr, key, record, method, options, factory, suffix, route, retainOnRefusal } = ctx;
+  const { repo, pr, key, record, method, options, factory, suffix, route, keepOnRefusal } = ctx;
   try {
     const response = await requestRestSyncMerge(repo, pr, {
       requireSha: options.requireSha,
@@ -164,11 +161,13 @@ export async function settleSyncMerge(ctx: {
       merge_route: route,
     };
   } catch (error) {
-    if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500) {
-      const retained = await retainOnRefusal?.(error);
-      if (retained) return retained;
+    if (
+      error instanceof GitHubRequestError &&
+      error.status >= 400 &&
+      error.status < 500 &&
+      !(await keepOnRefusal?.())
+    )
       await clearMergeRequestIf(key, record);
-    }
     if (options.mergeAction === "default" && isMethodRefusal(error))
       await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
     throw error;
