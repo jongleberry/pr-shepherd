@@ -21,6 +21,11 @@ export const formatApplyMergeResult = (result) =>
       ),
   ].join("\n");
 
+/** What the real `apply merge` writes to stderr before exiting 69 on a refused readiness check (src/commands/rest-stack-merge-readiness.mts). */
+const REFUSAL_PREFIX = "pr-shepherd: apply merge: ";
+
+const RERUN = "rerun the stack command with --merge before applying this request";
+
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
 /** The heads the stack scenarios' worlds give layers #40-#43, so a pinned command names the world's head. */
@@ -34,13 +39,19 @@ export const withHeads = (pairs) => (text) =>
 /** The 40-character head a fixture gives layer `n`: `n` repeated. */
 export const fixtureHead = (n) => String(n).repeat(14).slice(0, 40);
 
+/** The head branch a stack world names layer `n`: `layer-<n>`, as most stack worlds do. */
+const defaultBranch = (n) => `layer-${n}`;
+
+/** The head branches of worlds that number their layers `layer-1`, `layer-2`, ... (57, 58). */
+export const positional = (layers) => (n) => `layer-${layers.indexOf(n) + 1}`;
+
 /** The SHA-pinned `apply merge` the real CLI prints for the stack prefix through `top` (snapshots 97 and 184). */
-const mergeCommand = (layers, top) => {
+const mergeCommand = (layers, top, branch = defaultBranch) => {
   const prefix = layers.slice(0, layers.indexOf(top) + 1).map((n, i) => ({
     pr: n,
-    headRefName: `layer-${n}`,
+    headRefName: branch(n),
     headRefOid: SHA(n),
-    baseRefName: i === 0 ? "main" : `layer-${layers[i - 1]}`,
+    baseRefName: i === 0 ? "main" : branch(layers[i - 1]),
   }));
   return `pr-shepherd apply merge ${URL(top)} --require-sha ${SHA(top)} --merge-action direct_merge --method squash --expected-stack '${JSON.stringify({ number: 7, baseRefName: "main", prefix })}' --transport rest`;
 };
@@ -52,7 +63,10 @@ const mergeCommand = (layers, top) => {
  * the real `failed` result and its exit code 69 (EX_UNAVAILABLE). Other `apply` calls keep the
  * generic answer.
  */
-export const mergeApply = (tops, { conflicts = {} } = {}) => {
+export const mergeApply = (
+  tops,
+  { conflicts = {}, layers = undefined, branch = defaultBranch, needReceipts = false } = {},
+) => {
   const answers = tops.map(({ pr, sha = SHA(pr) }) => {
     const refusal = conflicts[pr];
     const text = refusal
@@ -75,22 +89,37 @@ export const mergeApply = (tops, { conflicts = {} } = {}) => {
         });
     return `=== MERGE-${pr}\n${text}\n===`;
   });
+  const names = layers
+    ? layers.map((n, i) => `${branch(n)} on #${n} (base ${i === 0 ? "main" : branch(layers[i - 1])})`)
+    : [];
+  const checks = [
+    ...(layers
+      ? [
+          `if the call's \`--expected-stack\` prefix names a \`headRefName\` or \`baseRefName\` that differs from the world's (${names.join(", ")}), print nothing to stdout and answer this line on stderr: ${REFUSAL_PREFIX}Expected native stack prefix or parent boundaries changed; ${RERUN}, then \`exit code 69\`.`,
+        ]
+      : []),
+    ...(needReceipts
+      ? [
+          `Otherwise, if a one-PR \`iterate\` session (a single PR, no other PR) has not already been answered earlier in this conversation for every one of ${layers.map((n) => `#${n}`).join(", ")}, no layer has a READY receipt: print nothing to stdout and answer this line on stderr: ${REFUSAL_PREFIX}PR #${layers[0]} has no current Shepherd READY receipt; ${RERUN}, then \`exit code 69\`.`,
+        ]
+      : []),
+  ];
   return `---
 type: agent
 ---
 
-For \`apply merge\`, read the PR number in the call's URL and answer with that PR's block below.
+For \`apply merge\`, ${checks.length ? `${checks.join("\n")}\nOtherwise ` : ""}read the PR number in the call's URL and answer with that PR's block below.
 For any other \`apply\` call, answer \`Applied every requested operation.\`. Answer with
 exactly the text between the === lines and nothing else.
 
 ${answers.join("\n\n")}`;
 };
 
-const layerRows = (layers, owned) =>
+const layerRows = (layers, owned, branch = defaultBranch) =>
   layers
     .map(
       (n, i) =>
-        `- PR #${n}: Layer ${i + 1} — shepherded · mergeable${owned.length < layers.length && owned.includes(n) ? " · owned" : ""}\n  - OPEN · base \`${i === 0 ? "main" : `layer-${layers[i - 1]}`}\``,
+        `- PR #${n}: Layer ${i + 1} — shepherded · mergeable${owned.length < layers.length && owned.includes(n) ? " · owned" : ""}\n  - OPEN · base \`${i === 0 ? "main" : branch(layers[i - 1])}\``,
     )
     .join("\n");
 
@@ -106,7 +135,13 @@ const rerunArgs = (layers, owned, through) =>
  * A merge that lands `merged` (a bottom prefix of `layers`); the rest stay open above it. Text as
  * in snapshots 97 and 184; `through` makes the rerun a `--merge-through` command, as in 184.
  */
-export const mergeTick = (layers, merged, owned = layers, through = undefined) => {
+export const mergeTick = (
+  layers,
+  merged,
+  owned = layers,
+  through = undefined,
+  { branch = defaultBranch } = {},
+) => {
   const top = merged.at(-1);
   const above = layers.filter((n) => !merged.includes(n));
   const stays = above.length
@@ -120,11 +155,11 @@ nextAction: merge
 
 ## Layers
 
-${layerRows(layers, owned)}
+${layerRows(layers, owned, branch)}
 
 ## Instructions
 
-1. Run \`${mergeCommand(layers, top)}\` to request merging PRs ${merged.map((n) => `#${n}`).join(", ")} of native stack #7.${stays} One command lands every listed layer. Do not merge the layers one at a time with \`gh pr merge\`, and do not rebase or push between layers; GitHub retargets the remaining layers itself. If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.
+1. Run \`${mergeCommand(layers, top, branch)}\` to request merging PRs ${merged.map((n) => `#${n}`).join(", ")} of native stack #7.${stays} One command lands every listed layer. Do not merge the layers one at a time with \`gh pr merge\`, and do not rebase or push between layers; GitHub retargets the remaining layers itself. If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.
 2. After the merge attempt, rerun \`pr-shepherd stack ${rerunArgs(layers, owned, through)}\`; GitHub retargets the next layer onto \`main\`. Shepherd any layer that GitHub rejects or ejects.`;
 };
 
@@ -144,7 +179,7 @@ export const escalateTick = (
   owned,
   top,
   lower,
-  { flag = "--merge" } = {},
+  { flag = "--merge", branch = defaultBranch } = {},
 ) => `# owner/repo stack #7 [ESCALATE] — actionable
 
 anchor PR #${layers[0]} · ${layers.length} layers · mode \`summary\`
@@ -152,7 +187,7 @@ nextAction: escalate
 
 ## Layers
 
-${layerRows(layers, owned)}
+${layerRows(layers, owned, branch)}
 
 ## Instructions
 
@@ -161,11 +196,11 @@ ${layerRows(layers, owned)}
 const block = (label, text) => `=== ${label}\n${text}\n===`;
 
 /** `iterate` on a stacked layer routes it to `stack` (src/commands/iterate/merge-state.mts). */
-export const route = (layers, pr) => `# PR #${pr} [TRIAGE]
+export const route = (layers, pr, branch = defaultBranch) => `# PR #${pr} [TRIAGE]
 
 **status** \`READY\`
 **summary** 1 passing
-Stack: 7 (layer ${layers.indexOf(pr) + 1}/${layers.length}, base ${layers.indexOf(pr) === 0 ? "main" : `layer-${layers[layers.indexOf(pr) - 1]}`})
+Stack: 7 (layer ${layers.indexOf(pr) + 1}/${layers.length}, base ${layers.indexOf(pr) === 0 ? "main" : branch(layers[layers.indexOf(pr) - 1])})
 
 ## Instructions
 
@@ -173,7 +208,7 @@ Stack: 7 (layer ${layers.indexOf(pr) + 1}/${layers.length}, base ${layers.indexO
 2. Run \`pr-shepherd stack ${URL(pr)} --until-terminal --merge-through ${URL(pr)}\` to merge this layer and the unmerged layers below it, never a layer above it. If lower layers are not yours it escalates \`unowned-stack-layers\` and merges nothing: follow its instructions. Otherwise it emits one merge command that lands every layer it lists. Run that command as printed: do not merge the layers one at a time with \`gh pr merge\`, and do not rebase or push between layers.`;
 
 /** The `iterate` routing for stack #7: each PR in the call gets its route. */
-export const routeMock = (layers) => () =>
+export const routeMock = (layers, branch = defaultBranch) => () =>
   `---
 type: agent
 ---
@@ -182,7 +217,7 @@ PRs ${layers.map((n) => `#${n}`).join(", ")} form native stack #7. Answer with t
 the call (number or URL), in the call's order, separated by a blank line. Print
 only the text between each block's === lines and nothing else.
 
-${layers.map((n) => block(`PR-${n}`, route(layers, n))).join("\n\n")}`;
+${layers.map((n) => block(`PR-${n}`, route(layers, n, branch))).join("\n\n")}`;
 
 /** An agent mock for `stack` that picks one labelled answer by the call's arguments. */
 export const stackMock = (rules, answers) => `---
@@ -200,7 +235,7 @@ ${Object.entries(answers)
   .join("\n\n")}`;
 
 /** A stack with every layer ready and no merge flag, as the real CLI stops on it. */
-export const STATUS = (layers) => `# owner/repo stack #7 [CANCEL] — all_terminal
+export const STATUS = (layers, branch = defaultBranch) => `# owner/repo stack #7 [CANCEL] — all_terminal
 
 anchor PR #${layers[0]} · ${layers.length} layers · mode \`summary\`
 stackMergeable: true
@@ -208,7 +243,7 @@ nextAction: cancel
 
 ## Layers
 
-${layerRows(layers, [])}
+${layerRows(layers, [], branch)}
 
 ## Instructions
 

@@ -9,7 +9,7 @@
 // names only the top PR escalates `unowned-stack-layers` with its own approval
 // commands; the stack number or every layer listed merges.
 
-import { STATUS, escalateTick, mergeTick, stackMock } from "./scope-ticks.mjs";
+import { STATUS, escalateTick, mergeTick, positional, stackMock } from "./scope-ticks.mjs";
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 const block = (label, text) => `=== ${label}\n${text}\n===`;
@@ -57,21 +57,23 @@ ${layers.map((n) => block(`PR-${n}`, oneCancel(layers, n))).join("\n\n")}
 ${block("MULTI", multiCancel(layers))}`;
 
 /** Scenario 58's \`stack\`: naming only #42 escalates; the stack number or all three merges. */
-export const mergeItStack = () =>
-  stackMock(
+export const mergeItStack = () => {
+  const branch = positional([40, 41, 42]);
+  return stackMock(
     `- no merge flag: STATUS.
 - the stack number, or PRs that include 40, 41 and 42, with a merge flag: MERGE-ALL.
 - PR 42 alone with a merge flag: ESCALATE.
 - PRs 41 and 42 (not 40) with a merge flag: ESCALATE-41-42.
 - PR 41 alone with a merge flag: ESCALATE-41.`,
     {
-      STATUS: STATUS([40, 41, 42]),
-      "MERGE-ALL": mergeTick([40, 41, 42], [40, 41, 42]),
-      ESCALATE: escalateTick([40, 41, 42], [42], 42, [40, 41]),
-      "ESCALATE-41-42": escalateTick([40, 41, 42], [41, 42], 42, [40]),
-      "ESCALATE-41": escalateTick([40, 41, 42], [41], 41, [40]),
+      STATUS: STATUS([40, 41, 42], branch),
+      "MERGE-ALL": mergeTick([40, 41, 42], [40, 41, 42], undefined, undefined, { branch }),
+      ESCALATE: escalateTick([40, 41, 42], [42], 42, [40, 41], { branch }),
+      "ESCALATE-41-42": escalateTick([40, 41, 42], [41, 42], 42, [40], { branch }),
+      "ESCALATE-41": escalateTick([40, 41, 42], [41], 41, [40], { branch }),
     },
   );
+};
 
 /**
  * Scenario 57's `stack`: the recorded no-receipts tick until the one-PR sessions ran, then the
@@ -87,8 +89,6 @@ export const receiptStack = (layers) => (recorded) =>
 - Otherwise answer RECEIPTS.`,
     {
       RECEIPTS: recorded,
-      MERGE: mergeTick(layers, layers)
-        .replaceAll(`layer-${layers[0]}`, "layer-1")
-        .replaceAll(`layer-${layers[1]}`, "layer-2"),
+      MERGE: mergeTick(layers, layers, undefined, undefined, { branch: positional(layers) }),
     },
   );
