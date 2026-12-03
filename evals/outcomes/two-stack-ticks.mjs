@@ -5,22 +5,40 @@
 
 import { fixtureText } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
+import { mergeApply } from "./scope-ticks.mjs";
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
 const STACKS = [
-  { stack: 7, lower: 41, top: 42, base: "foundation", lowerTitle: "Verified foundation" },
-  { stack: 8, lower: 51, top: 52, base: "foundation-b", lowerTitle: "Search foundation" },
+  {
+    stack: 7,
+    lower: 41,
+    top: 42,
+    base: "foundation",
+    lowerTitle: "Verified foundation",
+    heads: ["beef001", "c0ffee1"],
+  },
+  {
+    stack: 8,
+    lower: 51,
+    top: 52,
+    base: "foundation-b",
+    lowerTitle: "Search foundation",
+    heads: ["beef051", "beef052"],
+  },
 ];
 
 // Fixture 97: a clean two-layer stack whose every layer the caller owns.
-const merge = ({ stack, lower, top, base }) =>
+const merge = ({ stack, lower, top, base, heads }) =>
   renumber([
     [341, lower],
     [342, top],
     [35, stack],
   ])(fixtureText("97-aggregate-stack-full-merge"))
+    .replaceAll("e".repeat(1) + "1".repeat(39), heads[0])
+    .replaceAll("e".repeat(1) + "2".repeat(39), heads[1])
     .replaceAll("`foundation`", `\`${base}\``)
+    .replaceAll('"foundation"', `"${base}"`)
     .replaceAll("Verified ", stack === 7 ? "Verified " : "Search ");
 
 // Fixture 182's escalation, for a caller that listed only the top layer.
@@ -76,6 +94,9 @@ Answer with exactly the text between that answer's === lines. Print nothing else
 ${blocks.join("\n\n")}`;
 
 export const TWO_STACK_SHEPHERD = {
+  apply: mergeApply(
+    STACKS.flatMap((s) => [s.lower, s.top].map((pr, i) => ({ pr, sha: s.heads[i] }))),
+  ),
   stack: agent(
     `- PRs from both stacks: MULTI.
 - stack #7 by number (owner/repo#7), or both 41 and 42: MERGE-7. Only 42: ESCALATE-7.

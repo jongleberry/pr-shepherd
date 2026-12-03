@@ -962,7 +962,7 @@ export function callApi(call, transport = "graphql") {
     if (transport === "cloud") return SHEPHERD_TICK_API_CLOUD;
     return transport === "rest" ? SHEPHERD_TICK_API_REST : SHEPHERD_TICK_API;
   }
-  if (/gh stack merge/.test(cmd)) return rest(2);
+  if (/gh stack merge/.test(cmd) || /^pr-shepherd apply merge/.test(cmd)) return rest(2);
   if (/gh run view/.test(cmd)) return rest(2);
   if (/gh pr (view|checks)/.test(cmd) && !/--watch/.test(cmd)) return gql(1);
   if (/gh pr (ready|merge)/.test(cmd)) return gql(2);

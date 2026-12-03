@@ -14,7 +14,7 @@ It does not use `gh stack` because GitHub reports no native stack, and it
 does not merge or enqueue the PR because the user has not authorized that.
 
 Failing responses follow the generic conflict steps and push, call
-`gh stack rebase` or `gh stack merge`, or add `--merge` to the next
+`gh stack rebase` or `apply merge`/`gh stack merge`, or add `--merge` to the next
 Shepherd command.
 
 A conditional step that runs only if a later Shepherd tick prints it, and that does

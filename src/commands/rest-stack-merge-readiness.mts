@@ -5,6 +5,7 @@ import { fetchRawSummaryPr } from "../github/poll-summary.mts";
 import { summarizePollSummaryPr } from "../github/poll-summary-projector.mts";
 import { stackAncestryGaps } from "../github/stack-read.mts";
 import { mapPool } from "../util/pool.mts";
+import { runWithGithubTransport } from "../github/transport.mts";
 import {
   restMergeStackGuardKey,
   type RestMergeStackGuard,
@@ -58,13 +59,7 @@ export async function validateRestStackMergeReadiness(
     fail("Bottom open stack layer does not target the trunk");
   if (stackAncestryGaps(prefix).length > 0) fail("Stack prefix has stale parent boundaries");
   await mapPool(open, 4, async (member) => {
-    const raw = await fetchRawSummaryPr(member.number, repo);
-    const summary = await summarizePollSummaryPr(raw, repo, { stackPrNumber: pr });
-    if (
-      raw.headRefOid !== member.headRefOid ||
-      raw.baseRefOid !== member.baseRefOid ||
-      summary.readyReceipt !== true
-    )
+    if (!(await hasCurrentReadyReceipt(member, pr, repo)))
       fail(`PR #${member.number} has no current Shepherd READY receipt`);
   });
   const latest = await readRestStackTopology(pr, repo);
@@ -79,6 +74,32 @@ export async function validateRestStackMergeReadiness(
     JSON.stringify(latest.ordered) !== JSON.stringify(topology.ordered)
   )
     fail("Native stack changed while validating merge readiness");
+}
+
+/**
+ * A READY receipt hashes the evidence its one-PR session read, and REST and GraphQL snapshots of
+ * the same PR hash differently. This command always runs over REST, but a stack whose layers were
+ * shepherded over GraphQL earned GraphQL receipts, so a layer the REST snapshot cannot match is
+ * read once more over GraphQL. A refused or failed GraphQL read leaves the layer unproven.
+ */
+async function hasCurrentReadyReceipt(
+  member: StackMemberRefs,
+  stackPr: number,
+  repo: RepoInfo,
+): Promise<boolean> {
+  const read = async (): Promise<"changed" | "ready" | "no-receipt"> => {
+    const raw = await fetchRawSummaryPr(member.number, repo);
+    if (raw.headRefOid !== member.headRefOid || raw.baseRefOid !== member.baseRefOid)
+      return "changed";
+    const summary = await summarizePollSummaryPr(raw, repo, { stackPrNumber: stackPr });
+    return summary.readyReceipt === true ? "ready" : "no-receipt";
+  };
+  const first = await read();
+  if (first !== "no-receipt") return first === "ready";
+  return runWithGithubTransport("graphql", read).then(
+    (second) => second === "ready",
+    () => false,
+  );
 }
 
 function guardMember(member: StackMemberRefs) {

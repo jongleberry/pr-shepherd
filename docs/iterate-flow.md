@@ -129,7 +129,7 @@ The countdown's outcomes are emitted later, at [step 6](#6-ready-delay-completio
 | Publishing the rewritten stack                                                            | `gh stack push`, not a push of the PR head alone                                                                              | Repository's stack-update procedure |
 
 - The printed step points at the Branch update playbook, which covers confirming each local layer is at its PR head before publishing, and `gh stack rebase --continue` in GraphQL mode. It does not print a second push.
-- A `gh stack merge` step prints its missing-extension rule inline and says not to rebase or push.
+- The stack merge step names its `apply merge` command, says not to rebase or push between layers, and says to rerun that command while its status is `pending`.
 - Stale-boundary repair, and a behind layer whose workflow rerun already failed, use the same transport-appropriate stack update and push.
 - A conflicting head with a complete empty check-suite page and no check runs gets a note that GitHub did not start `pull_request` workflows, once Shepherd has seen that head for at least 2 minutes. Commit time is not used (GitHub's Commit object has no push timestamp). An unreadable seen marker omits the note.
 

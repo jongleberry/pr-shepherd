@@ -122,7 +122,9 @@ describe("stack command agent work", () => {
       { kind: "ready" },
     );
     expect(result.nextAction).toBe("merge");
-    expect(text(result)).toContain("gh stack merge 1 --yes --squash");
+    expect(text(result)).toContain(
+      "apply merge https://github.com/acme/widgets/pull/1 --require-sha",
+    );
     expect(text(result)).not.toContain("gh pr ready");
     expect(text(result)).toContain("pull/3 --until-terminal");
   });

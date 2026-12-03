@@ -152,4 +152,6 @@ export const apply = () =>
       mergeMethod: "squash",
     }),
   );
-export const mutations = () => wire.requests.filter((request) => request.method !== "GET");
+// GraphQL reads are POSTs: the fallback receipt read is not a mutation.
+export const mutations = () =>
+  wire.requests.filter((request) => request.method !== "GET" && !request.path.endsWith("/graphql"));

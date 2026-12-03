@@ -79,13 +79,3 @@ export function chooseMergeMethod(input: {
       "This repository allows no merge method (merge commits, squash, and rebase are all disabled).",
   };
 }
-
-export function mergeMethodFlag(
-  allowed: readonly MergeMethod[] | undefined,
-  fallback: MergeMethod,
-  configured: MergeMethod | null,
-): { flag: string } | { unavailable: string } {
-  const decision = chooseMergeMethod({ allowed, configured, fallback });
-  if ("unavailable" in decision) return decision;
-  return { flag: `--${decision.method}` };
-}

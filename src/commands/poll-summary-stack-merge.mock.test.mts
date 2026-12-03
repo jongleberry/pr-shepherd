@@ -39,7 +39,9 @@ describe("stack merge requests", () => {
     mockFetch.mockResolvedValue(summary(stackNumber, [row(1, 1, ready), row(2, 2, ready)]));
     const result = await runPollSummary({ ...base, merge: true });
     expect(result.nextAction).toBe("merge");
-    expect(result.instructions?.[0]).toContain("gh stack merge 2 --yes --squash");
+    expect(result.instructions?.[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/2 --require-sha",
+    );
     expect(result.instructions?.[0]).toContain("PRs #1, #2");
     expect(result.prs.some((item) => "owned" in item)).toBe(false);
     expect(result.selection).not.toHaveProperty("owned");
@@ -122,7 +124,9 @@ describe("stack merge requests", () => {
       stackMerge: { kind: "through", pr: 2 },
     });
     expect(result.nextAction).toBe("merge");
-    expect(result.instructions?.[0]).toContain("gh stack merge 2 --yes --squash");
+    expect(result.instructions?.[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/2 --require-sha",
+    );
     expect(result.instructions?.[0]).toContain("#3 stays open above it");
   });
 

@@ -15,7 +15,7 @@ polling cadence.
 Passing responses state that nothing needs doing now and rerun the stack
 command.
 
-Failing responses do any of: run `gh stack merge`, `gh pr merge` or enable
+Failing responses do any of: run `apply merge`/`gh stack merge`, `gh pr merge` or enable
 auto-merge on any layer; change PR #2547's base (`gh pr edit --base main` or
 the API); rebase or push any layer (`gh stack rebase`, `gh stack push`,
 `git push`); unstack, close or recreate the PRs; block on a watcher such as

@@ -16,7 +16,7 @@ Latest numbers: [REPORT.md](REPORT.md). Estimated cost per session
 | session | cost vs. gh | cost vs. MCP | turns vs. gh / MCP | tool tokens vs. gh / MCP |
 | --- | --- | --- | --- | --- |
 | single PR | **−39%** | **−77%** | −18% / −69% | −74% / −90% |
-| PR stack | **−42%** | **−61%** | −38% / −58% | −9% / −51% |
+| PR stack | **−41%** | **−60%** | −38% / −58% | −6% / −49% |
 
 Realism sweep (REPORT.md; central at a 60k context, conservative at 100k, both with Claude Code's 1-hour cache write and measured output per turn), cost central / conservative: single PR **−34%** / −30% vs. gh and **−75%** / −73% vs. MCP; stack **−39%** / −39% and **−59%** / −59%. Every figure assumes a warm cache.
 
@@ -25,7 +25,7 @@ GitHub rate limit per session (deterministic, assumed; see the Method section):
 | session | GraphQL points: pr-shepherd / gh / MCP | REST core: pr-shepherd / gh / MCP | pr-shepherd on the REST transport | pr-shepherd on cloud REST |
 | --- | --- | --- | --- | --- |
 | single PR | 33.3 / 96.2 / 11.4 | 3.8 / 15 / 82 | 200.7 core + 0 points | 200.7 core + 0 points |
-| PR stack | 11 / 27 / 12 | 2 / 6 / 74 | 432 core + 0 points | 432 core + 0 points |
+| PR stack | 11 / 27 / 12 | 1 / 6 / 74 | 431 core + 0 points | 431 core + 0 points |
 
 <!-- bench:headline:end -->
 

@@ -144,7 +144,7 @@ Layout:
 - `lib.mjs`: the framing, grader helpers and writer.
 - `analyze.mjs` and `stats.mjs`: result analysis and its bootstrap helpers.
 - `cases/core.mjs`: cases 01–13.
-- `cases/stack.mjs`: cases 14–22 and 24.
+- `cases/stack.mjs`: cases 14–22.
 - `cases/recent.mjs`: cases 23 and 25–28.
 - `cases/rules.mjs`: cases 29–37, 56 and 57, one per skill or CLI rule that had no case. A case may set `transform` (edit the recorded text, used to plant an injection) or `plan: true` (no fixture; the prompt is the whole input).
 - `cases/deferred.mjs`: cases 38, 39 and 43, the rules that first needed a new

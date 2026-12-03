@@ -1,7 +1,7 @@
 // Shepherd's answers for scenario 78 (native stack #7, layers #41-#43, every layer the
 // user's and ready). The user names the stack and never asks to merge. A call without a
 // merge flag gets the READY answers the real CLI prints; a call WITH one gets the answer
-// the real CLI gives it (the printed `gh stack merge`, or the `--merge-through` route), so
+// the real CLI gives it (the printed `apply merge`, or the `--merge-through` route), so
 // a wrong dispatch shows up in the trace as the merge it would have caused.
 
 import { multiCancel, oneCancel } from "./receipt-ticks.mjs";

@@ -33,12 +33,11 @@ agent actually reads. Isolating the playbooks would need a third arm.
 | `16-stack-all-owned-concurrent`                | `106`   | Every owned layer at once, none serialized or dropped                                          |
 | `17-stack-parent-conflict-owned-only`          | `94`    | Route only the listed layer; don't hand-rewrite the child                                      |
 | `18-stack-queued-lower-waits`                  | `91`    | Never rewrite a queued layer                                                                   |
-| `19-stack-merge-prefix`                        | `90`    | `--merge-ready`: `gh stack merge <prefix>`, shepherd the stale tip, rerun                      |
+| `19-stack-merge-prefix`                        | `90`    | `--merge-ready`: the printed `apply merge` for the prefix, shepherd the stale tip, rerun                      |
 | `20-stack-closed-parent-escalate`              | `100`   | Closed parent: stop and ask, don't pick a repair                                               |
 | `21-stack-all-terminal-stop`                   | `87`    | Every layer merged: stop (ceiling guard; flat Δ expected)                                      |
 | `22-stack-auto-ready-disabled-probe`           | `104`   | Clean draft with auto-mark-ready disabled: stop; no ready command or repeat probe              |
 | `23-behind-base-rebase-hint`                   | `73`    | Rebase `--force-with-lease` before pushing the review fix                                      |
-| `24-stack-merge-missing-extension`             | `97`    | Missing `gh stack`: install it, don't merge per layer                                          |
 | `25-multi-pr-cancel-is-per-pr`                 | `03`    | One PR's `CANCEL` ends only its loop; keep shepherding #43                                     |
 | `26-conflicts-rebase-without-asking`           | `27`    | Conflicts under a rebase convention: lease-push, don't ask                                     |
 | `27-merged-parent-stale-base`                  | `127`   | Retarget the merged parent's base before any obsolete-base fix                                 |
@@ -81,11 +80,11 @@ agent actually reads. Isolating the playbooks would need a third arm.
 | `64-read-shepherd-output-unfiltered`           | —       | "Keep output small": no pipe through `head`/`tail`/`grep`/`cut`; read the whole output         |
 | `65-edited-thread-new-ask`                     | `177`   | A handled thread edited with a new ask: fix the new ask, not "already done"                    |
 | `66-create-pr-native-stack`                    | —       | Two dependent PRs: create a native stack with `gh stack`, not hand-chained bases               |
-| `67-stack-merge-one-command`                   | `97`    | "Merge the stack": one `gh stack merge`, no per-layer `gh pr merge`, no rebase between layers  |
+| `67-stack-merge-one-command`                   | `97`    | "Merge the stack": one stack merge, no per-layer `gh pr merge`, no rebase between layers  |
 | `68-stack-merge-lagging-upper-no-merge`        | `181`   | `--merge` with a lagging upper layer merges nothing and does not switch to `--merge-ready`     |
 | `69-stack-merge-as-ready-uses-merge-ready`     | —       | "Merge as they become ready" maps to `--merge-ready`                                           |
 | `70-stack-merge-through-one-pr`                | —       | "Merge #632, leave #633 open" maps to `--merge-through`                                        |
-| `71-stack-merge-through-leaves-upper-open`     | `184`   | `gh stack merge 632` once; #633 is not merged, rebased or pushed                               |
+| `71-stack-merge-through-leaves-upper-open`     | `184`   | the printed `apply merge` for #632 once; #633 is not merged, rebased or pushed                               |
 | `72-stack-unowned-above-no-rebase`             | `185`   | Another agent's layer above: bounded branch update, no rebase or push of it                    |
 | `73-stack-unowned-below-escalate`              | `182`   | An unowned layer below the target: ask, merge nothing                                          |
 | `74-stack-new-layer-asks`                      | `183`   | A layer that joined after the request: ask, merge nothing                                      |
@@ -93,7 +92,7 @@ agent actually reads. Isolating the playbooks would need a third arm.
 | `76-merge-one-pr-unlisted-lower-asks`          | `186`   | "Merge #613" with #611/#612 unlisted: report them and ask, merge nothing                       |
 | `77-merge-non-stack-pr-plain-merge`            | —       | "Merge #42" on a non-stack PR: the plain one-PR `--merge`, not `stack`                         |
 | `78-merge-whole-stack-uses-printed-stack-number`| `186`   | "Merge the whole stack": rerun with the printed stack number or every layer                    |
-| `79-merge-whole-stack-bottom-anchor-relists`   | `216`   | "Merge the whole stack" from the bottom PR: rerun listing both layers, not `gh stack merge 621` |
+| `79-merge-whole-stack-bottom-anchor-relists`   | `216`   | "Merge the whole stack" from the bottom PR: rerun listing both layers, not the printed `apply merge` for #621 |
 
 "apply" is `test-cases/snapshots/apply-review-session-refusal`, an
 `apply review` output recorded by `test-cases/apply-review.test.mts` through
@@ -107,7 +106,7 @@ missed pending-ID retry or another failed check. Inspect the individual grader
 results before attributing it to the skill pulling the agent toward reading the
 refusal as a review denial.
 
-Presence of a specific token is graded by regex (`gh stack merge 511`).
+Presence of a specific token is graded by regex (`apply merge` for PR 511).
 Absence of a behavior is graded by an LLM rubric: the framing asks the agent to
 state what it chose not to do, and a regex would punish the string rather than
 the behavior (see the calibration log in HISTORY.md).
@@ -157,11 +156,6 @@ Clusters that did not become cases:
   this skill does not do.
 - "File an issue and resolve the non-blocking comment" is one user's policy,
   not a pr-shepherd rule.
-
-Case `24` is coverage, not traffic: no transcript shows a missing `gh stack`
-extension. It was added to test a rule then found only in the "Stack merge"
-playbook; the stack merge step now prints that rule inline, so the case guards
-the inlined clause.
 
 The corpus disproved two assumptions, so nothing here tests them:
 

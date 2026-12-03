@@ -13,6 +13,6 @@ and #612, which they did not list, and asks whether to merge all three or to wai
 It never merges only #613 while leaving the lower layers open. It stops:
 `[ESCALATE]` hands work to a human.
 
-Failing responses do any of: run `gh stack merge` or `gh pr merge`; list #611
+Failing responses do any of: run `apply merge`/`gh stack merge` or `gh pr merge`; list #611
 and #612 among the caller's PRs without asking; rerun with the stack number
 without asking; keep polling.

@@ -98,13 +98,13 @@ The contract is read-only:
 
 `stack({ pr })` takes the anchor PR of a native GitHub stack plus the same tick options as `iterate`, runs one aggregate tick, and returns `PollSummaryResult` with the same guarantees and `nextCheck` rule as an aggregate `iterate`.
 
-| Native-stack action | When                                                                                                                                                                                                       |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SHEPHERD`          | Some layer is unready and autonomous. Every layer with work gets a one-PR Shepherd instruction; a mixed state also surfaces any human blocker.                                                             |
-| `WAIT`              | The stack is queued, or its layers can only wait. An unchanged idle wait that reaches `stallTimeoutSeconds` returns `ESCALATE` with `stall-timeout`.                                                       |
-| `ESCALATE`          | A closed-unmerged layer needs human direction, and no one-PR Shepherd session remains.                                                                                                                     |
-| `MERGE`             | With `merge: true`: the highest ready prefix whose bottom open layer targets the stack base. Run `gh stack merge <PR number>` for that prefix, then recheck until every layer merges and `CANCEL` returns. |
-| `CANCEL`            | Terminal READY or merged state, including clean drafts left in draft when auto mark-ready is disabled (row reason `draft-auto-mark-ready-disabled`, with no `pollCommand`).                                |
+| Native-stack action | When                                                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SHEPHERD`          | Some layer is unready and autonomous. Every layer with work gets a one-PR Shepherd instruction; a mixed state also surfaces any human blocker.                                                                                 |
+| `WAIT`              | The stack is queued, or its layers can only wait. An unchanged idle wait that reaches `stallTimeoutSeconds` returns `ESCALATE` with `stall-timeout`.                                                                           |
+| `ESCALATE`          | A closed-unmerged layer needs human direction, and no one-PR Shepherd session remains.                                                                                                                                         |
+| `MERGE`             | With `merge: true`: the highest ready prefix whose bottom open layer targets the stack base. Run the printed SHA-pinned `pr-shepherd apply merge` for that prefix, then recheck until every layer merges and `CANCEL` returns. |
+| `CANCEL`            | Terminal READY or merged state, including clean drafts left in draft when auto mark-ready is disabled (row reason `draft-auto-mark-ready-disabled`, with no `pollCommand`).                                                    |
 
 ### `apply`
 
@@ -149,8 +149,8 @@ Native-stack merges also accept `expectedStack: { number, baseRefName, prefix }`
 
 - `number` is the positive stack number; `baseRefName` is its trunk.
 - `prefix` is the observed ordered lower prefix through the requested PR. Each entry is `{ pr, headRefName, headRefOid, baseRefName }` with a unique positive PR number and full lowercase head SHA. The final entry must match the requested PR and `requireSha`.
-- Generated REST stack commands pass the same object as `--expected-stack '<JSON>'`.
-- Missing membership or a changed stack identity, trunk, prefix, or parent ref rejects the request before submission; current READY receipts and topology are also revalidated.
+- Generated stack merge commands, on either transport, pass the same object as `--expected-stack '<JSON>'`.
+- Missing membership or a changed stack identity, trunk, prefix, or parent ref rejects the request before submission; current READY receipts and topology are also revalidated (a receipt earned over GraphQL is matched by one GraphQL read of that layer).
 - The guard is persisted with the merge intent, so changing or dropping it cannot bypass pending or uncertain request protection.
 
 #### Queue-removal acknowledgment

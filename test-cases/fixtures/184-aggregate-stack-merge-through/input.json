@@ -1,5 +1,5 @@
 {
-  "description": "`--merge-through` #632 lands #631 and #632 with one gh stack merge and leaves #633 open above them, untouched.",
+  "description": "`--merge-through` #632 lands #631 and #632 with one SHA-pinned apply merge and leaves #633 open above them, untouched.",
   "mode": "aggregate",
   "args": [
     "stack",
@@ -32,6 +32,7 @@
         "headRefName": "layer-631",
         "headRefOid": "6316316316316316316316316316316316316316",
         "baseRefName": "main",
+        "requiresMergeQueue": false,
         "stack": {
           "number": 63,
           "size": 3,

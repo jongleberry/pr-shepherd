@@ -22,6 +22,7 @@ export function row(
     stack: { number: 9, size: 3, position, baseRefName: "main" },
     pollCommand: `pr-shepherd https://github.com/acme/widgets/pull/${pr} --until-terminal`,
     owned: true,
+    requiresMergeQueue: false,
     ...overrides,
   };
 }

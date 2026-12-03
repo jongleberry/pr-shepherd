@@ -39,7 +39,7 @@ describe("bottom-layer stack drain", () => {
     );
     expect(result).toMatchObject({ nextAction: "merge", stackMergeable: true });
     expect(result.instructions?.[0]).toContain(
-      "`GH_REPO=acme/widgets gh stack merge 3 --yes --squash`",
+      "pr-shepherd apply merge https://github.com/acme/widgets/pull/3 --require-sha",
     );
     expect(result.instructions?.[0]).toContain("PRs #1, #2, #3");
     expect(result.instructions?.[0]).toContain("One command lands every listed layer");
@@ -64,7 +64,9 @@ describe("bottom-layer stack drain", () => {
       READY,
     );
     expect(result).toMatchObject({ nextAction: "merge", stackMergeable: false });
-    expect(result.instructions?.[0]).toContain("gh stack merge 1 --yes --squash");
+    expect(result.instructions?.[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/1 --require-sha",
+    );
     expect(text(result)).toContain("pull/2 --until-terminal`.");
     expect(text(result)).toContain("pull/3 --until-terminal`.");
     expect(text(result)).not.toContain("stack-blocked");
@@ -78,7 +80,9 @@ describe("bottom-layer stack drain", () => {
       READY,
     );
     expect(result.nextAction).toBe("merge");
-    expect(result.instructions?.[0]).toContain("gh stack merge 1 --yes --squash");
+    expect(result.instructions?.[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/1 --require-sha",
+    );
     expect(text(result)).not.toContain("pull/2 --until-terminal");
     expect(text(result)).toContain(
       "PR #2 requires human action (triage-thrash). Keep shepherding other PRs before the handoff.",
@@ -97,8 +101,10 @@ describe("bottom-layer stack drain", () => {
       READY,
     );
     expect(result.nextAction).toBe("merge");
-    expect(result.instructions?.[0]).toContain("merge PR #2 alone of stack #9");
-    expect(result.instructions?.[0]).toContain("gh stack merge 2 --yes --squash");
+    expect(result.instructions?.[0]).toContain("merging PR #2 alone of native stack #9");
+    expect(result.instructions?.[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/2 --require-sha",
+    );
   });
 
   it("waits for GitHub to retarget a ready bottom after its parent merges", () => {
@@ -128,7 +134,9 @@ describe("bottom-layer stack drain", () => {
     );
     expect(result.nextAction).toBe("merge");
     expect(result.prs[1]?.reasons).toContain("closed-unmerged-dependency");
-    expect(result.instructions?.[0]).toContain("gh stack merge 1 --yes --squash");
+    expect(result.instructions?.[0]).toContain(
+      "apply merge https://github.com/acme/widgets/pull/1 --require-sha",
+    );
     expect(text(result)).toContain(
       "PR #2 was closed without merging below an open layer. After autonomous shepherding, ask the stack owner",
     );

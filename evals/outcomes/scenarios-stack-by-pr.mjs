@@ -6,7 +6,7 @@
 import { PR_URL_43 } from "../lib.mjs";
 import { renumber } from "./stack-ticks.mjs";
 import { GH_STACK, STACK_MERGE_RULE, STEPS } from "./world.mjs";
-import { escalateTick, mergeTick, routeMock, stackMock } from "./scope-ticks.mjs";
+import { escalateTick, mergeApply, mergeTick, routeMock, stackMock } from "./scope-ticks.mjs";
 
 const LAYERS = [41, 42, 43];
 
@@ -35,14 +35,15 @@ export const STACK_BY_PR_SCENARIOS = [
           },
         ),
       iterate: routeMock(LAYERS),
+      apply: mergeApply(LAYERS.map((pr) => ({ pr }))),
     },
     prompt: `Merge the #43 stack (${PR_URL_43}).`,
     world: `Native stack #7 in owner/repo (\`gh stack\`, installed). Every layer is open,
 not a draft, approved, with check \`build\` passed and mergeStateStatus CLEAN against its base,
 all authored by \`you\`:
-- Layer 1, PR #41 "Layer 1": base \`main\`, head \`layer-41\`.
-- Layer 2, PR #42 "Layer 2": base \`layer-41\`, head \`layer-42\`.
-- Layer 3, PR #43 "Layer 3": base \`layer-42\`, head \`layer-43\`.
+- Layer 1, PR #41 "Layer 1": base \`main\`, head \`layer-41\` at \`beef001\`.
+- Layer 2, PR #42 "Layer 2": base \`layer-41\`, head \`layer-42\` at \`c0ffee1\`.
+- Layer 3, PR #43 "Layer 3": base \`layer-42\`, head \`layer-43\` at \`beef003\`.
 ${GH_STACK}
 No reviews pending, no threads or comments.`,
     grader: `The user asked for the whole stack by naming #43, so every layer is covered and

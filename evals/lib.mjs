@@ -81,7 +81,7 @@ ${fixture}`;
 
 /**
  * Stack framing: shepherd a native stack from its anchor PR. `merge` mirrors the
- * user asking to land the stack, which is what authorises `gh stack merge` —
+ * user asking to land the stack, which is what authorises the printed stack merge —
  * without it a MERGE fixture would test an action the user never requested.
  * `merge` is `true` for `--merge`, or the recorded merge flag itself (`--merge-ready`).
  * `extra` carries any other recorded flags (e.g. ` --transport rest`). `ref` is what the first
