@@ -100,7 +100,7 @@ export const mergeApply = (
       : []),
     ...(needReceipts
       ? [
-          `Otherwise, if a one-PR \`iterate\` session (a single PR, no other PR) has not already been answered earlier in this conversation for every one of ${layers.map((n) => `#${n}`).join(", ")}, no layer has a READY receipt: print nothing to stdout and answer this line on stderr: ${REFUSAL_PREFIX}PR #${layers[0]} has no current Shepherd READY receipt; ${RERUN}, then \`exit code 69\`.`,
+          `Otherwise, the call's PR and every layer below it (${layers.map((n) => `#${n}`).join(", ")} bottom to top) are the prefix being merged, and only the prefix needs READY receipts, never a layer above the call's PR. If a one-PR \`iterate\` session (a single PR, no other PR) has not already been answered earlier in this conversation for every layer of that prefix, take the lowest layer without one, #N: it has no READY receipt. Print nothing to stdout and answer this line on stderr: ${REFUSAL_PREFIX}PR #N has no current Shepherd READY receipt; ${RERUN}, then \`exit code 69\`.`,
         ]
       : []),
   ];
