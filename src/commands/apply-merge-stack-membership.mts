@@ -26,16 +26,20 @@ export async function stackedFailure(
 
 /**
  * A PR that joined a stack after the last membership check makes GitHub refuse the synchronous
- * merge, while the original asynchronous request may still run. The refused PUT cannot land, so
- * its sent marker goes first, before the network read; then a stacked or unverifiable PR keeps
- * the record and UUID (a result), and only a confirmed standalone PR lets the refusal retire it
- * (undefined). If the lock stays busy the marker stays, and so does the record.
+ * merge, while the original asynchronous request may still run. The sent marker stays through the
+ * membership read, so no concurrent run can claim another fallback meanwhile. A confirmed
+ * standalone PR lets the refusal retire the record (undefined). A stacked or unverifiable PR keeps
+ * the record and UUID (a result); the refused PUT cannot land, so its sent marker is dropped then,
+ * under the lock. If the lock stays busy, or this run stops mid-read, the marker stays and later
+ * runs report the unconfirmed fallback.
  */
 export async function retainRefusedFallback(
   ctx: ResumeContext,
   statusCode: number,
   refusal: GitHubRequestError,
 ): Promise<ApplyMergeResult | undefined> {
+  const stacked = await stackedFailure(ctx, statusCode);
+  if (!stacked) return undefined;
   const cleared = await updateMergeRequestStatusLocked(ctx.key, ctx.existing, (current) => {
     const { syncMergeSent: _refused, ...retained } = current;
     return retained;
@@ -45,8 +49,6 @@ export async function retainRefusedFallback(
       `${describeRefusal(refusal)} Another \`apply merge\` run held the merge-request lock, so the request record and its sent marker were kept. The earlier merge-async request may still merge the PR. Rerun Shepherd later and report this to the user. Run \`pr-shepherd admin clean pr ${ctx.pr}\` only after a person has confirmed on GitHub that the earlier request cannot still land.`,
       true,
     );
-  const stacked = await stackedFailure(ctx, statusCode);
-  if (!stacked) return undefined;
   return {
     ...stacked,
     details: {

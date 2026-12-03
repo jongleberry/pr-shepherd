@@ -51,7 +51,7 @@ describe("stackedFailure", () => {
 });
 
 describe("retainRefusedFallback", () => {
-  it("drops the sent marker before reading membership", async () => {
+  it("keeps the sent marker until membership is read", async () => {
     const order: string[] = [];
     vi.mocked(updateMergeRequestStatusLocked).mockImplementation(
       async (_key, _existing, update) => {
@@ -70,20 +70,23 @@ describe("retainRefusedFallback", () => {
       status: "failed",
       uncertain: true,
     });
-    expect(order).toEqual(["marker", "membership"]);
+    expect(order).toEqual(["membership", "marker"]);
   });
 
-  it("lets a standalone PR's refusal retire the record", async () => {
+  it("lets a standalone PR's refusal retire the record without releasing the marker first", async () => {
     vi.mocked(readRestStackMembership).mockResolvedValue(null);
     await expect(retainRefusedFallback(ctx, 403, refusal)).resolves.toBeUndefined();
+    // A released marker would let a concurrent run claim another fallback before retirement.
+    expect(updateMergeRequestStatusLocked).not.toHaveBeenCalled();
   });
 
-  it("keeps the record without reading membership when the lock stays busy", async () => {
+  it("keeps the record and its marker when the lock stays busy", async () => {
+    vi.mocked(readRestStackMembership).mockResolvedValue(stack);
     vi.mocked(updateMergeRequestStatusLocked).mockResolvedValue(false);
     const result = await retainRefusedFallback(ctx, 403, refusal);
     expect(result).toMatchObject({ status: "failed", uncertain: true });
     expect(result?.details.message).toContain("refused the synchronous fallback (HTTP 405)");
+    expect(result?.details.message).toContain("sent marker were kept");
     expect(result?.details.message).toContain("pr-shepherd admin clean pr 102");
-    expect(readRestStackMembership).not.toHaveBeenCalled();
   });
 });
