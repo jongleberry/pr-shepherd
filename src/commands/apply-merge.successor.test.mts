@@ -72,7 +72,11 @@ describe("new guarded merge after an old enqueue", () => {
         removedAtUnix,
       });
     await acknowledge(record.submittedAtUnix! - 5);
+    await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+    expect(submissions()).toHaveLength(1);
     await acknowledge(record.submittedAtUnix!);
+    await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+    expect(submissions()).toHaveLength(1);
     await acknowledge(record.startedAtUnix + 60, "c".repeat(40));
     await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
     expect(submissions()).toHaveLength(1);
