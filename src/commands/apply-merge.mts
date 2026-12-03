@@ -6,6 +6,7 @@ import {
   sameMergeOptions,
 } from "./apply-merge-options.mts";
 import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
+import { readRestStackMembership } from "../github/rest-stack-read.mts";
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
@@ -120,17 +121,17 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
     claimId: randomUUID(),
   };
+  // A stacked PR can never replace its unreadable request, so membership decides before any
+  // READY-receipt check could send the caller to `stack --merge` instead.
+  // The check after validation covers a PR that joins a stack in between.
+  if (supersede && (await readRestStackMembership(pr, repo))) return failed(stackedSupersede, true);
   const validatedHeads = await validateRestStackMergeReadiness(
     pr,
     repo,
     input.requireSha,
     input.expectedStack,
   );
-  if (supersede && validatedHeads)
-    return failed(
-      "This PR belongs to a native stack; reconcile the persisted asynchronous merge request before requesting another merge.",
-      true,
-    );
+  if (supersede && validatedHeads) return failed(stackedSupersede, true);
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   const cachedMethod =
@@ -167,3 +168,6 @@ async function submitApplyMerge(
     });
   return submitClaimedRequest({ repo, pr, key, record, options, factory: { failed, project } });
 }
+
+const stackedSupersede =
+  "This PR belongs to a native stack; reconcile the persisted asynchronous merge request before requesting another merge.";

@@ -6,6 +6,7 @@ import { fingerprintRawSummaryPr } from "../../src/github/poll-summary-fingerpri
 import { writeReadyReceipt } from "../../src/state/ready-receipts.mts";
 import { runApplyMerge } from "../../src/commands/apply-merge.mts";
 import type { RestMergeStackGuard } from "../../src/github/rest-merge.mts";
+import { serveSyncMerge } from "./rest-sync-merge.test-support.mts";
 
 export const lowerSha = "a".repeat(40);
 export const upperSha = "c".repeat(40);
@@ -55,6 +56,7 @@ export async function stackedServer(submitsDefault = false) {
     changeFinalTopology: false,
     mergeStatus: 200,
     allowMergeCommit: !submitsDefault,
+    joinStackOnSyncMerge: false,
   };
   await serve((request, response) => {
     const path = request.path.split("?")[0];
@@ -152,7 +154,8 @@ export async function stackedServer(submitsDefault = false) {
           },
         }),
       );
-    } else response.end("[]");
+    } else if (path === `${prefix}/pulls/102/merge`) serveSyncMerge(response, fixture, stack);
+    else response.end("[]");
   });
   return fixture;
 }
