@@ -59,7 +59,7 @@ describe("REST native topology with optional installation-token viewer", () => {
     ).toBe(true);
   });
 
-  it("still rejects a missing lower READY receipt when user identity is unavailable", async () => {
+  it("still rejects an unverifiable lower READY receipt when user identity is unavailable", async () => {
     const fixture = await stackedServer();
     fixture.viewerStatus = 403;
     await certify([102]);
@@ -67,7 +67,7 @@ describe("REST native topology with optional installation-token viewer", () => {
       runWithGithubTransport("rest", () =>
         validateRestStackMergeReadiness(102, repo, upperSha, expectedStack),
       ),
-    ).rejects.toThrow("PR #101 has no current Shepherd READY receipt");
+    ).rejects.toThrow("PR #101 READY receipt could not be verified");
     expect(mutations()).toEqual([]);
   });
 

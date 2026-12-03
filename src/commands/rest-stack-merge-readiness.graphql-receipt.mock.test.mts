@@ -66,11 +66,25 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
     expect(reads).toEqual(["rest", "graphql"]);
   });
 
-  it("leaves the layer unproven when the GraphQL read fails", async () => {
+  it("reports an unverified receipt with the error when the GraphQL read fails", async () => {
     graphqlRead = async () => {
       throw new Error("GraphQL refused");
     };
-    await expect(validate()).rejects.toThrow("PR #1 has no current Shepherd READY receipt");
+    const rejected = (await validate().catch((error: unknown) => error)) as Error;
+    expect(rejected.message).toContain(
+      "PR #1 READY receipt could not be verified because the GraphQL re-read failed (GraphQL refused)",
+    );
+    expect(rejected.message).not.toContain("has no current Shepherd READY receipt");
     expect(reads).toEqual(["rest", "graphql"]);
+  });
+
+  it("keeps a multi-line GraphQL error on one redacted, bounded line", async () => {
+    graphqlRead = async () => {
+      throw new Error(`denied\u2028\u202e\u001b[2Jfake: Bearer abc123\u0085\r\n${"x".repeat(500)}`);
+    };
+    const rejected = (await validate().catch((error: unknown) => error)) as Error;
+    const detail = /re-read failed \((.*?)\); wait/s.exec(rejected.message)?.[1] ?? "";
+    expect(detail).toMatch(/^denied \[2Jfake: \[REDACTED\] x+$/);
+    expect(detail.length).toBeLessThanOrEqual(200);
   });
 });
