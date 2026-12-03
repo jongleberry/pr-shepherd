@@ -23,7 +23,7 @@ export function supersedesUnreadableDefault(
 }
 
 /**
- * An acknowledged CI queue removal of this head, newer than the recorded enqueue, retires that
+ * An acknowledged CI queue removal of this head, later than the moment the enqueue was recorded (`enqueuedAtUnix`, else the request start), retires that
  * enqueue: the request is no longer in the queue, so a fresh, fully revalidated one may be sent.
  */
 export async function acknowledgedQueueRemoval(
@@ -37,6 +37,6 @@ export async function acknowledgedQueueRemoval(
     ack !== null &&
     ack.headSha === options.requireSha &&
     existing.options.requireSha === options.requireSha &&
-    ack.removedAtUnix > existing.startedAtUnix
+    ack.removedAtUnix > (existing.enqueuedAtUnix ?? existing.startedAtUnix)
   );
 }

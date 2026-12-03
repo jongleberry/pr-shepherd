@@ -13,6 +13,8 @@ export interface MergeRequestRecord {
   version: 1;
   options: RestMergeOptions;
   startedAtUnix: number;
+  /** When the request was first recorded `enqueued`; an acknowledged removal must be later. */
+  enqueuedAtUnix?: number;
   uuid?: string;
   response?: RestMergeResponse;
   uncertain?: true;
@@ -80,6 +82,7 @@ function parseMergeRequest(raw: string): MergeRequestRecord {
     !/^[0-9a-f]{40}$/.test(record.options?.requireSha ?? "") ||
     !["direct_merge", "merge_queue", "default"].includes(record.options.mergeAction) ||
     !Number.isSafeInteger(record.startedAtUnix) ||
+    (record.enqueuedAtUnix !== undefined && !Number.isSafeInteger(record.enqueuedAtUnix)) ||
     (record.uuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.uuid)) ||
     (record.supersededUuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.supersededUuid)) ||
     [record.replacementToken, record.claimId, record.statusRevision].some(

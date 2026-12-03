@@ -187,6 +187,7 @@ async function submitApplyMerge(
   await writeMergeRequest(key, {
     ...record,
     ...(response.details.uuid && response.status === "pending" && { uuid: response.details.uuid }),
+    ...(response.status === "enqueued" && { enqueuedAtUnix: Math.floor(Date.now() / 1000) }),
     response,
   });
   return {
