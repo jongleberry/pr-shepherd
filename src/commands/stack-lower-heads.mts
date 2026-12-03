@@ -8,47 +8,87 @@ export interface StackLayerHead {
   headRefOid: string;
 }
 
+/** How the stack's layers below the merged PR differ from the validated set. */
+export interface StackDrift {
+  /** Validated layers whose head is no longer the validated one. */
+  moved: number[];
+  /** Layers now below the merged PR that were never validated. */
+  added: number[];
+  /** Validated layers GitHub no longer lists (only reported when `strict`). */
+  missing: number[];
+}
+
 /**
  * GitHub's `merge-async` request binds only the requested (top) PR's head SHA. Re-read the stack
- * and return the layers whose head is no longer the validated one, so a push to a lower layer
- * after validation is caught before submission and on each `pending` resume. A layer GitHub no
- * longer lists is not reported: a request that is already merging lower layers removes them.
+ * and report layers below it that moved or were added since validation, so a push or a new layer
+ * is caught before submission and on each `pending` resume. After submission, a layer GitHub no
+ * longer lists is tolerated, because a request that is already merging lower layers removes them;
+ * before submission (`strict`) a vanished layer or stack is drift too.
  */
 export async function movedStackLayerHeads(
   pr: number,
   repo: RepoInfo,
   expected: readonly StackLayerHead[],
-): Promise<number[]> {
-  // A request that is already merging lower layers can leave the stack entirely: nothing to compare.
-  if (!(await readRestStackMembership(pr, repo))) return [];
+  options: { strict?: boolean } = {},
+): Promise<StackDrift> {
+  const known = new Set(expected.map((layer) => layer.pr));
+  if (!(await readRestStackMembership(pr, repo)))
+    return { moved: [], added: [], missing: options.strict ? [...known] : [] };
   const topology = await readRestStackTopology(pr, repo);
   const current = new Map(topology.ordered.map((member) => [member.number, member.headRefOid]));
-  return expected
-    .filter((layer) => current.has(layer.pr) && current.get(layer.pr) !== layer.headRefOid)
-    .map((layer) => layer.pr);
+  const below = topology.ordered
+    .slice(
+      0,
+      Math.max(
+        0,
+        topology.ordered.findIndex((member) => member.number === pr),
+      ),
+    )
+    .map((member) => member.number);
+  return {
+    moved: expected
+      .filter((layer) => current.has(layer.pr) && current.get(layer.pr) !== layer.headRefOid)
+      .map((layer) => layer.pr),
+    added: below.filter((number) => !known.has(number)),
+    missing: options.strict ? [...known].filter((number) => !current.has(number)) : [],
+  };
+}
+
+const list = (prs: readonly number[]) => prs.map((n) => `#${n}`).join(", ");
+
+/** One sentence naming each kind of drift, or undefined when there is none. */
+export function describeStackDrift(drift: StackDrift): string | undefined {
+  const parts = [
+    drift.moved.length > 0 && `Stack layers ${list(drift.moved)} changed head after validation`,
+    drift.added.length > 0 && `Stack layers ${list(drift.added)} were added after validation`,
+    drift.missing.length > 0 &&
+      `Stack layers ${list(drift.missing)} left the stack after validation`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join("; ") : undefined;
 }
 
 /**
- * The refusal message when a validated layer head moved; undefined when unchanged. A re-read that
- * fails throws, so nothing is recorded and the same command can be rerun.
+ * The refusal message when the stack drifted since validation; undefined when unchanged. A
+ * re-read that fails throws, so nothing is recorded and the same command can be rerun.
  */
 export async function stackHeadDrift(
   pr: number,
   repo: RepoInfo,
   heads: readonly StackLayerHead[],
 ): Promise<string | undefined> {
-  let moved: number[];
+  let drift: StackDrift;
   try {
-    moved = await movedStackLayerHeads(pr, repo, heads);
+    drift = await movedStackLayerHeads(pr, repo, heads, { strict: true });
   } catch (error) {
     throw new ShepherdError(
       `Stack layer heads could not be re-read (${error instanceof Error ? error.message : String(error)}); no merge request was submitted. Rerun this command.`,
       EXIT.UNAVAILABLE,
+      { cause: error },
     );
   }
-  if (moved.length === 0) return undefined;
-  return `${movedLayersMessage(moved)}; no merge request was submitted. Rerun \`pr-shepherd stack <PR> --merge\`.`;
+  const message = describeStackDrift(drift);
+  return (
+    message &&
+    `${message}; no merge request was submitted. Rerun \`pr-shepherd stack <PR> --merge\`.`
+  );
 }
-
-export const movedLayersMessage = (moved: readonly number[]) =>
-  `Stack layer${moved.length === 1 ? "" : "s"} ${moved.map((n) => `#${n}`).join(", ")} changed head after validation`;

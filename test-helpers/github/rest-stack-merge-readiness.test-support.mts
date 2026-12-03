@@ -47,6 +47,10 @@ export async function stackedServer() {
     moveLowerAtRead: 0,
     /** The Nth read of PR 101 fails with a 500; 0 never fails. */
     failLowerAtRead: 0,
+    stackListReads: 0,
+    /** Runs on the Nth stack-list read, before it is served, so every later read sees the change. */
+    mutateStackAtListRead: 0,
+    mutateStack: undefined as undefined | (() => void),
     changeFinalTopology: false,
   };
   await serve((request, response) => {
@@ -68,10 +72,24 @@ export async function stackedServer() {
           ? '{"login":"author"}'
           : JSON.stringify({ message: fixture.viewerMessage }),
       );
-    } else if (path === `${prefix}/stacks`)
+    } else if (path === `${prefix}/stacks`) {
+      fixture.stackListReads += 1;
+      if (fixture.stackListReads === fixture.mutateStackAtListRead) fixture.mutateStack?.();
       response.end(JSON.stringify(fixture.nativeStack ? [fixture.nativeStack] : []));
-    else if (path === `${prefix}/stacks/${fixture.nativeStack?.number}`)
+    } else if (path === `${prefix}/stacks/${fixture.nativeStack?.number}`)
       response.end(JSON.stringify(fixture.nativeStack));
+    else if (path === `${prefix}/pulls/100`)
+      response.end(
+        JSON.stringify({
+          ...pull,
+          id: 100000,
+          node_id: "PR_100",
+          number: 100,
+          merged: false,
+          head: { ...pull.head, ref: "user-base", sha: "9".repeat(40) },
+          base: { ref: "main", sha: "b".repeat(40) },
+        }),
+      );
     else if (path === `${prefix}/pulls/101`) {
       fixture.lowerReads += 1;
       if (fixture.lowerReads === fixture.moveLowerAtRead) fixture.lowerHeadSha = "f".repeat(40);

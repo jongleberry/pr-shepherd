@@ -144,6 +144,9 @@ async function submitApplyMerge(
   // Until this run records a response, no other run can replace or retire the claim (each needs a
   // response, a UUID, or an unreadable-status marker), so the writes below need no lock.
   record = (await readMergeRequest(key))!;
+  // A recovered successor may carry an older or absent baseline; resumes must compare against the
+  // heads this run just checked.
+  if (validatedHeads) record = { ...record, stackHeads: validatedHeads };
   if (cachedMethod)
     return settleSyncMerge({
       repo,

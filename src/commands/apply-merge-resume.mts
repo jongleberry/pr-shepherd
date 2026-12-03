@@ -14,7 +14,7 @@ import {
 } from "../state/merge-request.mts";
 import { withMergeRequestLock } from "../state/merge-request-lock.mts";
 import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
-import { movedLayersMessage, movedStackLayerHeads } from "./stack-lower-heads.mts";
+import { describeStackDrift, movedStackLayerHeads } from "./stack-lower-heads.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import {
   settleSyncMerge,
@@ -71,21 +71,22 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
         pr: layer.pr,
         headRefOid: layer.headRefOid,
       }));
-    const moved =
+    const drift =
       response.status === "pending" && baseline
         ? await movedStackLayerHeads(pr, repo, baseline).catch(() => undefined)
-        : [];
-    if (moved === undefined)
+        : null;
+    if (drift === undefined)
       return {
         ...project(response),
         uncertain: true,
         note: "Stack layer heads could not be re-read; a lower-layer push since validation cannot be ruled out. This pending request cannot be cancelled and may merge an unapproved commit. Rerun this command, check the PR on GitHub, and report this to the user.",
       };
-    if (moved.length > 0)
+    const drifted = drift && describeStackDrift(drift);
+    if (drifted)
       return {
         ...project(response),
         uncertain: true,
-        note: `${movedLayersMessage(moved)}. This pending request cannot be cancelled and may merge the unapproved commit. Check the PR on GitHub and report this to the user.`,
+        note: `${drifted}. This pending request cannot be cancelled and may merge the unapproved commit. Check the PR on GitHub and report this to the user.`,
       };
     return project(response);
   } catch (error) {

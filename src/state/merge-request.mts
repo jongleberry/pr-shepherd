@@ -31,10 +31,7 @@ export interface MergeRequestRecord {
   claimId?: string;
   /** Changes on every readable status write, so an older refused read can tell it was overtaken. */
   statusRevision?: string;
-  /**
-   * Native-stack layer heads validated at submission, kept whether or not the caller passed an
-   * `expectedStack`, so every pending resume can tell whether a lower layer has since moved.
-   */
+  /** Native-stack heads validated at submission, kept even without an `expectedStack`. */
   stackHeads?: Array<{ pr: number; headRefOid: string }>;
 }
 type Key = { owner: string; repo: string; pr: number };
