@@ -48,11 +48,13 @@ export async function stackedServer(submitsDefault = false) {
     /** The Nth read of PR 101 fails with a 500; 0 never fails. */
     failLowerAtRead: 0,
     stackListReads: 0,
+    stackListStatus: 200,
     /** Runs on the Nth stack-list read, before it is served, so every later read sees the change. */
     mutateStackAtListRead: 0,
     mutateStack: undefined as undefined | (() => void),
     changeFinalTopology: false,
     mergeStatus: 200,
+    allowMergeCommit: !submitsDefault,
   };
   await serve((request, response) => {
     const path = request.path.split("?")[0];
@@ -74,6 +76,7 @@ export async function stackedServer(submitsDefault = false) {
           : JSON.stringify({ message: fixture.viewerMessage }),
       );
     } else if (path === `${prefix}/stacks`) {
+      response.statusCode = fixture.stackListStatus;
       fixture.stackListReads += 1;
       if (fixture.stackListReads === fixture.mutateStackAtListRead) fixture.mutateStack?.();
       response.end(JSON.stringify(fixture.nativeStack ? [fixture.nativeStack] : []));
@@ -127,7 +130,7 @@ export async function stackedServer(submitsDefault = false) {
       if (fixture.changeDuringValidation) fixture.upperHeadSha = "d".repeat(40);
       if (fixture.dropStackDuringValidation) fixture.nativeStack = null;
       response.end(
-        JSON.stringify({ allow_merge_commit: !submitsDefault, allow_squash_merge: true }),
+        JSON.stringify({ allow_merge_commit: fixture.allowMergeCommit, allow_squash_merge: true }),
       );
     } else if (path?.endsWith("/protection")) {
       response.statusCode = submitsDefault ? 404 : 200;

@@ -115,7 +115,12 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       return failed(unreadableStatusMessage(error.status), true);
     // Older records may lack a stack baseline, and the PR may have joined a stack since submission.
     const membership = await readRestStackMembership(pr, repo).catch(() => undefined);
-    if (membership !== null) return failed(unreadableStatusMessage(error.status), true);
+    if (membership === undefined)
+      return failed(
+        `${unreadableStatusMessage(error.status)} Shepherd could not verify native-stack membership. Check REST stack-read access and retry the same command.`,
+        true,
+      );
+    if (membership) return failed(unreadableStatusMessage(error.status), true);
     if (options.mergeAction === "direct_merge" && options.mergeMethod)
       return syncFallback(ctx, options.mergeMethod);
     const resolution = await resolveDefaultMergeMethod(repo, latest);
