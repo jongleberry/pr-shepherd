@@ -13,6 +13,8 @@ export interface MergeRequestRecord {
   version: 1;
   options: RestMergeOptions;
   startedAtUnix: number;
+  /** The second just before the submit PUT that GitHub answered `enqueued`; an acknowledged removal must be later. */
+  submittedAtUnix?: number;
   uuid?: string;
   response?: RestMergeResponse;
   uncertain?: true;
@@ -80,6 +82,7 @@ function parseMergeRequest(raw: string): MergeRequestRecord {
     !/^[0-9a-f]{40}$/.test(record.options?.requireSha ?? "") ||
     !["direct_merge", "merge_queue", "default"].includes(record.options.mergeAction) ||
     !Number.isSafeInteger(record.startedAtUnix) ||
+    (record.submittedAtUnix !== undefined && !Number.isSafeInteger(record.submittedAtUnix)) ||
     (record.uuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.uuid)) ||
     (record.supersededUuid !== undefined && !/^[0-9a-f-]{36}$/i.test(record.supersededUuid)) ||
     [record.replacementToken, record.claimId, record.statusRevision].some(
@@ -112,18 +115,22 @@ export async function claimMergeRequest(key: Key, record: MergeRequestRecord): P
   }
 }
 
-/** Consume one durable successor of a failed request or an enqueue guarded by an older head. */
+/**
+ * Consume one durable successor of a failed request, an enqueue guarded by an older head, or an
+ * enqueue whose queue removal the caller acknowledged (`removalAcknowledged`).
+ */
 export async function replaceFailedMergeRequest(
   key: Key,
   previous: MergeRequestRecord,
   next: MergeRequestRecord,
+  removalAcknowledged = false,
 ): Promise<boolean> {
   if (
     previous.uncertain ||
     (previous.response?.status !== "failed" &&
       !(
         previous.response?.status === "enqueued" &&
-        previous.options.requireSha !== next.options.requireSha
+        (removalAcknowledged || previous.options.requireSha !== next.options.requireSha)
       ))
   )
     return false;

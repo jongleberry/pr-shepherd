@@ -9,6 +9,7 @@ import {
 import { pendingMerge } from "../../test-helpers/github/merge-wire.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { readMergeRequest, writeMergeRequest } from "../state/merge-request.mts";
+import { writeQueueRemovalAcknowledgment } from "../state/queue-removal-ack.mts";
 import { runApplyMerge } from "./apply-merge.mts";
 
 const nextHead = "c".repeat(40);
@@ -58,6 +59,51 @@ describe("new guarded merge after an old enqueue", () => {
       options: { requireSha: nextHead },
       response: { status: "pending" },
     });
+  });
+
+  it("submits one fresh request for the same head after the queue removal is acknowledged", async () => {
+    harness.fixture.submitBody = { status: "enqueued", details: { message: "Enqueued SHA" } };
+    await apply();
+    const record = (await readMergeRequest(key))!;
+    const acknowledge = (removedAtUnix: number, headSha = input.requireSha) =>
+      writeQueueRemovalAcknowledgment(key, {
+        headSha,
+        queueCommitOid: "f".repeat(40),
+        removedAtUnix,
+      });
+    await acknowledge(record.submittedAtUnix! - 5);
+    await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+    expect(submissions()).toHaveLength(1);
+    await acknowledge(record.submittedAtUnix!);
+    await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+    expect(submissions()).toHaveLength(1);
+    await acknowledge(record.startedAtUnix + 60, "c".repeat(40));
+    await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+    expect(submissions()).toHaveLength(1);
+    await acknowledge(record.startedAtUnix + 60);
+    harness.fixture.submitBody = pendingMerge();
+    const results = await Promise.all([apply(), apply()]);
+    expect(results.some(({ status }) => status === "pending")).toBe(true);
+    expect(submissions()).toHaveLength(2);
+    expect(await readMergeRequest(key)).toMatchObject({ response: { status: "pending" } });
+    await apply();
+    expect(submissions()).toHaveLength(2);
+  });
+
+  it("retires an enqueue first observed on a resumed status read once the removal is acknowledged", async () => {
+    await apply();
+    const record = (await readMergeRequest(key))!;
+    harness.fixture.pollBody = { status: "enqueued", details: { message: "Enqueued SHA" } };
+    await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+    expect((await readMergeRequest(key))?.submittedAtUnix).toBeUndefined();
+    await writeQueueRemovalAcknowledgment(key, {
+      headSha: input.requireSha,
+      queueCommitOid: "f".repeat(40),
+      removedAtUnix: record.startedAtUnix + 1,
+    });
+    harness.fixture.submitBody = pendingMerge();
+    await expect(apply()).resolves.toMatchObject({ status: "pending" });
+    expect(submissions()).toHaveLength(2);
   });
 
   it("does not retire the enqueue merely because the requested SHA differs from the current head", async () => {
