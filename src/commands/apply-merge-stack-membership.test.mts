@@ -39,8 +39,23 @@ describe("stackedFailure", () => {
   it.each([
     [new GitHubRequestError("Malformed stack", { status: 200 }), "Malformed stack. Retry"],
     [new TypeError("fetch failed"), "the stack lookup failed (fetch failed). Retry"],
+    [
+      new GitHubRequestError("throttled", { status: 403, retryAfterSeconds: 60 }),
+      "the stack lookup was rate limited (HTTP 403). Retry the same command after 60s.",
+    ],
+    [
+      new GitHubRequestError("throttled", {
+        status: 403,
+        rateLimit: { remaining: 0, limit: 5000, resetAt: 1_800_000_000 },
+      }),
+      "the stack lookup was rate limited (HTTP 403). Retry the same command after 2027-01-15T08:00:00.000Z.",
+    ],
+    [
+      new GitHubRequestError("throttled", { status: 403, responseMessage: "secondary rate limit" }),
+      "the stack lookup was rate limited (HTTP 403). Retry the same command later.",
+    ],
     ["socket closed", "the stack lookup failed (socket closed). Retry"],
-  ])("names a lookup failure that carries no HTTP error status: %s", async (error, expected) => {
+  ])("names a lookup failure that is not an access problem: %s", async (error, expected) => {
     vi.mocked(readRestStackMembership).mockRejectedValue(error);
     const result = await stackedFailure(ctx, 404);
     expect(result?.details.message).toContain(
@@ -69,12 +84,17 @@ describe("supersedeRefusal", () => {
     await expect(supersedeRefusal(102, repo)).resolves.toContain("belongs to a native stack");
   });
 
-  it("asks to reconcile the original request when membership cannot be read", async () => {
-    vi.mocked(readRestStackMembership).mockRejectedValue(
-      new GitHubRequestError("unavailable", { status: 502 }),
-    );
-    await expect(supersedeRefusal(102, repo)).resolves.toBe(
-      "Shepherd could not verify native-stack membership: the stack lookup returned HTTP 502. Retry the same command. Until it can, reconcile the persisted asynchronous merge request before requesting another merge.",
-    );
+  it("keeps a failed lookup an error, with its exit code, and asks to reconcile", async () => {
+    const lookup = new GitHubRequestError("unavailable", { status: 502 });
+    vi.mocked(readRestStackMembership).mockRejectedValue(lookup);
+    const refusal = supersedeRefusal(102, repo);
+    await expect(refusal).rejects.toBeInstanceOf(GitHubRequestError);
+    await expect(refusal).rejects.toMatchObject({ status: 502, exitCode: lookup.exitCode });
+    await expect(refusal).rejects.toThrow(/HTTP 502.*reconcile the persisted request/);
+  });
+
+  it("rethrows a lookup failure that is not a GitHub request error", async () => {
+    vi.mocked(readRestStackMembership).mockRejectedValue(new TypeError("fetch failed"));
+    await expect(supersedeRefusal(102, repo)).rejects.toThrow("fetch failed");
   });
 });

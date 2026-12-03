@@ -7,7 +7,8 @@ import {
 } from "./apply-merge-options.mts";
 import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
-import { stackedSupersede, supersedeRefusal } from "./apply-merge-stack-membership.mts";
+import { GitHubRequestError } from "../github/errors.mts";
+import { supersedeRefusal } from "./apply-merge-stack-membership.mts";
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
@@ -122,22 +123,14 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
     claimId: randomUUID(),
   };
-  // A stacked PR, or one whose membership is unknown, can never replace its unreadable request, so
-  // membership alone decides before any READY-receipt check could send the caller to
-  // `stack --merge` instead; a PR that joins a stack during validation gets the same answer.
+  // A stacked PR can never replace its unreadable request, so membership alone decides, before
+  // any READY-receipt check could send the caller to `stack --merge`. A replacement confirmed
+  // standalone needs no stack readiness reads.
   const blocked = supersede ? await supersedeRefusal(pr, repo) : null;
   if (blocked) return failed(blocked, true);
   const validate = () =>
     validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
-  let validatedHeads: Awaited<ReturnType<typeof validate>>;
-  try {
-    validatedHeads = await validate();
-  } catch (error) {
-    const joined = supersede ? await supersedeRefusal(pr, repo) : null;
-    if (joined) return failed(joined, true);
-    throw error;
-  }
-  if (supersede && validatedHeads) return failed(stackedSupersede, true);
+  let validatedHeads = supersede ? null : await validate();
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   let cachedMethod =
@@ -166,17 +159,25 @@ async function submitApplyMerge(
   // A recovered successor may carry an older or absent baseline; resumes must compare against the
   // heads this run just checked.
   if (validatedHeads) record = { ...record, stackHeads: validatedHeads };
-  if (cachedMethod)
-    return settleSyncMerge({
-      repo,
-      pr,
-      key,
-      record,
-      method: cachedMethod,
-      options,
-      factory: { failed, project },
-      suffix: "(merged synchronously with the cached repository merge method)",
-      route: "cached-method",
-    });
+  if (cachedMethod) {
+    const cached = { repo, pr, key, record, method: cachedMethod, options };
+    try {
+      return await settleSyncMerge({
+        ...cached,
+        factory: { failed, project },
+        suffix: "(merged synchronously with the cached repository merge method)",
+        route: "cached-method",
+      });
+    } catch (error) {
+      // A PR that joined a stack after the check above gets a definite refusal, which retired
+      // this run's claim; nothing was submitted, so the request starts over as a stack layer.
+      if (definiteRefusal(error) && (await readRestStackMembership(pr, repo).catch(() => null)))
+        return submitApplyMerge(input, repo, pr, key);
+      throw error;
+    }
+  }
   return submitClaimedRequest({ repo, pr, key, record, options, factory: { failed, project } });
 }
+
+const definiteRefusal = (error: unknown) =>
+  error instanceof GitHubRequestError && error.status >= 400 && error.status < 500;

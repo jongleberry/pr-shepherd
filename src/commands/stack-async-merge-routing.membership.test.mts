@@ -14,43 +14,15 @@ import { readRepoMergeMethod, writeRepoMergeMethod } from "../state/merge-method
 const key = { owner: repo.owner, repo: repo.name, pr: 102 };
 
 describe("native-stack membership that changes between checks", () => {
-  it("refuses to supersede when the PR joins a stack after the first membership check", async () => {
-    const fixture = await stackedServer(true);
-    await certify([101, 102]);
-    fixture.allowMergeCommit = true;
-    fixture.nativeStack = null;
-    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
-    fixture.mergeStatus = 403;
-    await expect(apply(undefined, "default")).resolves.toMatchObject({ uncertain: true });
-    // The supersede check sees no stack; validation's read sees the PR joined.
-    fixture.mutateStackAtListRead = fixture.stackListReads + 2;
-    fixture.mutateStack = () => {
-      fixture.nativeStack = structuredClone(stack);
-    };
-    await expect(apply()).resolves.toMatchObject({
-      status: "failed",
-      uncertain: true,
-      details: { message: expect.stringContaining("belongs to a native stack") },
-    });
-    expect(mutations()).toHaveLength(1);
-  });
-
-  it("refuses to supersede, without READY receipts, when the PR joins during validation", async () => {
+  it("stops a replacement with the lookup's error when membership cannot be read", async () => {
     const fixture = await stackedServer(true);
     fixture.allowMergeCommit = true;
     fixture.nativeStack = null;
     await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
     fixture.mergeStatus = 403;
     await expect(apply(undefined, "default")).resolves.toMatchObject({ uncertain: true });
-    fixture.mutateStackAtListRead = fixture.stackListReads + 2;
-    fixture.mutateStack = () => {
-      fixture.nativeStack = structuredClone(stack);
-    };
-    await expect(apply()).resolves.toMatchObject({
-      status: "failed",
-      uncertain: true,
-      details: { message: expect.stringContaining("belongs to a native stack") },
-    });
+    fixture.stackListStatus = 403;
+    await expect(apply()).rejects.toThrow(/reconcile the persisted request/);
     expect(mutations()).toHaveLength(1);
   });
 
@@ -65,6 +37,20 @@ describe("native-stack membership that changes between checks", () => {
     fixture.stackChange = "join-on-settings";
     await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
     expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
+    await expect(readMergeRequest(key)).resolves.toHaveProperty("stackHeads");
+  });
+
+  it("resubmits asynchronously when GitHub refuses a cached merge after a late stack join", async () => {
+    const fixture = await stackedServer(true);
+    await certify([101, 102]);
+    fixture.nativeStack = null;
+    await writeRepoMergeMethod(
+      { owner: repo.owner, repo: repo.name },
+      { method: "squash", reason: "merge-async-status-403", recordedAt: 1 },
+    );
+    fixture.stackChange = "join-on-sync-merge";
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
+    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge", "merge-async"]);
     await expect(readMergeRequest(key)).resolves.toHaveProperty("stackHeads");
   });
 

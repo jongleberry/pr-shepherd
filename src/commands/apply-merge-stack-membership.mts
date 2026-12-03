@@ -1,5 +1,6 @@
 import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
+import { rateLimitKind } from "../github/rate-limit-kind.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
 import type { ResumeContext } from "./apply-merge-resume.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
@@ -35,19 +36,32 @@ export async function keepRefusedFallback(ctx: ResumeContext, statusCode: number
   return (await stackedFailure(ctx, statusCode)) !== null;
 }
 
-export const stackedSupersede =
+const stackedSupersede =
   "This PR belongs to a native stack; reconcile the persisted asynchronous merge request before requesting another merge.";
 
 /**
- * Why an unreadable request cannot be replaced, from membership alone: a stacked PR, or one whose
- * membership is unknown, must reconcile the original request. Null means GitHub confirmed the PR
- * is standalone.
+ * Why an unreadable request cannot be replaced, from membership alone: a stacked PR must reconcile
+ * the original request. Null means GitHub confirmed the PR is standalone. A lookup that fails
+ * still throws, with its own exit code, so batches stop; its message adds the reconciliation step.
  */
 export async function supersedeRefusal(pr: number, repo: RepoInfo): Promise<string | null> {
   try {
     return (await readRestStackMembership(pr, repo)) ? stackedSupersede : null;
   } catch (lookup) {
-    return `Shepherd could not verify native-stack membership: ${describeLookupFailure(lookup)} Until it can, reconcile the persisted asynchronous merge request before requesting another merge.`;
+    if (!(lookup instanceof GitHubRequestError)) throw lookup;
+    throw new GitHubRequestError(
+      `${lookup.message} Shepherd could not verify native-stack membership, so the persisted asynchronous merge request cannot be replaced: ${describeLookupFailure(lookup)} Until it can, reconcile the persisted request before requesting another merge.`,
+      {
+        status: lookup.status,
+        ...(lookup.rateLimit && { rateLimit: lookup.rateLimit }),
+        ...(lookup.retryAfterSeconds !== undefined && {
+          retryAfterSeconds: lookup.retryAfterSeconds,
+        }),
+        ...(lookup.responseMessage !== undefined && { responseMessage: lookup.responseMessage }),
+        ...(lookup.authSource !== undefined && { authSource: lookup.authSource }),
+        exitCodeOverride: lookup.exitCode,
+      },
+    );
   }
 }
 
@@ -56,6 +70,16 @@ function describeLookupFailure(error: unknown): string {
   if (!(error instanceof GitHubRequestError))
     return `the stack lookup failed (${error instanceof Error ? error.message : String(error)}). Retry the same command.`;
   if (error.status < 400) return `${error.message}. Retry the same command.`;
+  if (rateLimitKind(error)) {
+    const resetAt = error.rateLimit?.resetAt;
+    const after =
+      error.retryAfterSeconds !== undefined
+        ? ` after ${error.retryAfterSeconds}s`
+        : resetAt
+          ? ` after ${new Date(resetAt * 1000).toISOString()}`
+          : " later";
+    return `the stack lookup was rate limited (HTTP ${error.status}). Retry the same command${after}.`;
+  }
   const access = error.status === 401 || error.status === 403 || error.status === 404;
   return `the stack lookup returned HTTP ${error.status}. ${access ? "Check REST stack-read access and retry the same command." : "Retry the same command."}`;
 }
