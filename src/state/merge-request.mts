@@ -1,3 +1,4 @@
+import { assertValidStackHeads } from "./merge-request-stack-heads.mts";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { link, mkdir, rename, unlink, writeFile } from "./guarded-fs.mts";
@@ -30,6 +31,11 @@ export interface MergeRequestRecord {
   claimId?: string;
   /** Changes on every readable status write, so an older refused read can tell it was overtaken. */
   statusRevision?: string;
+  /**
+   * Native-stack layer heads validated at submission, kept whether or not the caller passed an
+   * `expectedStack`, so every pending resume can tell whether a lower layer has since moved.
+   */
+  stackHeads?: Array<{ pr: number; headRefOid: string }>;
 }
 type Key = { owner: string; repo: string; pr: number };
 export const mergeRequestPath = (key: Key) => resolvePrStatePath(key, "merge-async.json");
@@ -93,6 +99,7 @@ function parseMergeRequest(raw: string): MergeRequestRecord {
       "Invalid asynchronous merge state; outcome must be reconciled before another request",
     );
   }
+  assertValidStackHeads(record.stackHeads);
   if (record.options.expectedStack !== undefined) {
     validateRestMergeStackGuard(record.options.expectedStack);
     if (record.options.expectedStack.prefix.at(-1)?.headRefOid !== record.options.requireSha)

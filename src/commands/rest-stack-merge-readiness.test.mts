@@ -122,6 +122,26 @@ describe("lower-layer heads at submission and resume", () => {
     expect(mutations()).toHaveLength(1);
   });
 
+  it("reports a moved lower layer on resume for a request submitted without expectedStack", async () => {
+    const fixture = await stackedServer();
+    await certify([101, 102]);
+    await expect(apply()).resolves.toMatchObject({ status: "pending" });
+    fixture.lowerHeadSha = "f".repeat(40);
+    const resumed = await apply();
+    expect(resumed).toMatchObject({ status: "pending", uncertain: true });
+    expect(resumed.note).toContain("#101 changed head after validation");
+    expect(mutations()).toHaveLength(1);
+  });
+
+  it("keeps a plain pending result on resume when no lower layer moved", async () => {
+    await stackedServer();
+    await certify([101, 102]);
+    await apply();
+    const resumed = await apply();
+    expect(resumed).toMatchObject({ status: "pending" });
+    expect(resumed.uncertain).toBeUndefined();
+  });
+
   it("reports a pending request whose lower layer moved since validation", async () => {
     const fixture = await stackedServer();
     await certify([101, 102]);

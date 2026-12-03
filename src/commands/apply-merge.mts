@@ -134,6 +134,7 @@ async function submitApplyMerge(
   // the same command can be rerun and re-check instead of replaying a recorded failure.
   const drift = validatedHeads && (await stackHeadDrift(pr, repo, validatedHeads));
   if (drift) return failed(drift);
+  if (validatedHeads) record = { ...record, stackHeads: validatedHeads };
   if (!(await claimMergeRequestLocked(key, existing, record, supersede, removalAcknowledged)))
     return failed(
       "Another merge request is already being submitted; resume this command after its outcome is recorded.",

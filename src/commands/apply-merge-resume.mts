@@ -63,16 +63,17 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
       );
     // GitHub offers no way to cancel a pending request, and it binds only the top head, so a
     // lower layer pushed since validation can only be reported, not prevented.
+    // The persisted baseline covers requests submitted without an `expectedStack`; the guard's
+    // prefix covers records written before the baseline was kept.
+    const baseline =
+      existing.stackHeads ??
+      options.expectedStack?.prefix.map((layer) => ({
+        pr: layer.pr,
+        headRefOid: layer.headRefOid,
+      }));
     const moved =
-      response.status === "pending" && options.expectedStack
-        ? await movedStackLayerHeads(
-            pr,
-            repo,
-            options.expectedStack.prefix.map((layer) => ({
-              pr: layer.pr,
-              headRefOid: layer.headRefOid,
-            })),
-          ).catch(() => undefined)
+      response.status === "pending" && baseline
+        ? await movedStackLayerHeads(pr, repo, baseline).catch(() => undefined)
         : [];
     if (moved === undefined)
       return {
