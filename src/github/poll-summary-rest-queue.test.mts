@@ -1,5 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { graphqlStackQueueRequirement, restQueueRequirement } from "./poll-summary-rest-queue.mts";
+import {
+  graphqlStackQueueRequirement,
+  restQueueRequirement,
+  stackLinearHistoryRequirement,
+} from "./poll-summary-rest-queue.mts";
+
+describe("stack linear-history requirement", () => {
+  const stack = { number: 9, size: 2, baseRefName: "main" };
+  const baseRef = (type?: string) => ({
+    branchProtectionRule: null,
+    rules: {
+      nodes: type ? [{ type, parameters: null }] : [],
+      pageInfo: { hasNextPage: false },
+    },
+  });
+
+  it("states a positive rule on a REST row and a GraphQL native-stack row", () => {
+    expect(
+      stackLinearHistoryRequirement({
+        baseRef: baseRef("REQUIRED_LINEAR_HISTORY"),
+        stack: null,
+        transport: "rest",
+      }),
+    ).toBe(true);
+    expect(
+      stackLinearHistoryRequirement({ baseRef: baseRef("REQUIRED_LINEAR_HISTORY"), stack }),
+    ).toBe(true);
+  });
+
+  it("omits it when the rule is absent or a GraphQL row is not a native stack", () => {
+    expect(stackLinearHistoryRequirement({ baseRef: baseRef(), stack })).toBeUndefined();
+    expect(
+      stackLinearHistoryRequirement({ baseRef: baseRef("REQUIRED_LINEAR_HISTORY"), stack: null }),
+    ).toBeUndefined();
+  });
+});
 
 describe("REST queue requirement completeness", () => {
   it.each([null, { nodes: [], pageInfo: { hasNextPage: true } }, { nodes: [] }])(

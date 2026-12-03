@@ -8,7 +8,7 @@ import type {
 import type { ApiUsage, GraphqlQuotaWarning } from "../types/api-usage.mts";
 import { formatApiUsage, formatQuotaWarning } from "./api-usage-formatter.mts";
 import { formatTransportEvidence, projectTransportEvidence } from "./transport-formatter.mts";
-import { removalDetail, trunkDetail, type StackLayerView } from "./stack-layer-view.mts";
+import { policyOf, removalDetail, trunkDetail, type StackLayerView } from "./stack-layer-view.mts";
 import type { NextCheck } from "../types/next-check.mts";
 import { formatNextCheckLines } from "./next-check-format.mts";
 import { formatPrUrl } from "../pr-reference.mts";
@@ -79,6 +79,7 @@ function projectLayer(item: PollSummaryItem, stale: boolean): StackLayerView {
     ...(item.isDraft && { isDraft: true as const }),
     ...(item.isInMergeQueue && { isInMergeQueue: true as const }),
     ...(item.requiresMergeQueue !== undefined && { requiresMergeQueue: item.requiresMergeQueue }),
+    ...(item.requiresLinearHistory && { requiresLinearHistory: true as const }),
     ...(item.stack && { position: item.stack.position, stackSize: item.stack.size }),
     baseRefName: item.baseRefName,
     ...(blocker === "failing-checks" &&
@@ -172,9 +173,7 @@ function formatLayerLines(layer: StackLayerView, index: number, overview: StackO
     layer.state,
     layer.isDraft ? "draft" : undefined,
     layer.isInMergeQueue ? "in merge queue" : undefined,
-    layer.requiresMergeQueue !== undefined
-      ? `merge queue ${layer.requiresMergeQueue ? "required" : "not required"}`
-      : undefined,
+    ...policyOf(layer),
     !inOrder && layer.position !== undefined && layer.stackSize !== undefined
       ? `position ${layer.position}/${layer.stackSize}`
       : undefined,

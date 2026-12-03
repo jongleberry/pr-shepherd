@@ -19,6 +19,30 @@ describe("stack merge method", () => {
     expect(result.instructions?.[0]).not.toContain("--method squash");
   });
 
+  it("picks rebase over merge when the trunk requires linear history and squash is disabled", () => {
+    const result = withPollSummaryInstructions(
+      {
+        ...stack([row(1, 1, { ...ready, requiresLinearHistory: true })]),
+        allowedMergeMethods: ["merge", "rebase"],
+      },
+      true,
+    );
+    expect(result.nextAction).toBe("merge");
+    expect(result.instructions?.[0]).toContain("--method rebase");
+    expect(result.instructions?.[0]).not.toContain("--method merge");
+  });
+
+  it("escalates when linear history is required and only merge commits are allowed", () => {
+    const result = withPollSummaryInstructions(
+      {
+        ...stack([row(1, 1, { ...ready, requiresLinearHistory: true })]),
+        allowedMergeMethods: ["merge"],
+      },
+      true,
+    );
+    expect(result.nextAction).toBe("escalate");
+  });
+
   it("escalates when the repository allows no merge method", () => {
     const result = withPollSummaryInstructions(
       {
