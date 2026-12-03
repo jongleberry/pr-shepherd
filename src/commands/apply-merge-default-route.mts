@@ -142,7 +142,7 @@ export async function settleSyncMerge(ctx: {
    * Called on a definite 4xx refusal before the claim is retired. A result means the caller kept
    * the record (an outstanding request it still names) and reports that result instead.
    */
-  retainOnRefusal?: () => Promise<ApplyMergeResult | undefined>;
+  retainOnRefusal?: (refusal: GitHubRequestError) => Promise<ApplyMergeResult | undefined>;
 }): Promise<ApplyMergeResult> {
   const { repo, pr, key, record, method, options, factory, suffix, route, retainOnRefusal } = ctx;
   try {
@@ -165,7 +165,7 @@ export async function settleSyncMerge(ctx: {
     };
   } catch (error) {
     if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500) {
-      const retained = await retainOnRefusal?.();
+      const retained = await retainOnRefusal?.(error);
       if (retained) return retained;
       await clearMergeRequestIf(key, record);
     }

@@ -17,12 +17,8 @@ import {
 } from "./apply-merge-default-route.mts";
 import type { mergeResultFactory } from "./apply-merge-output.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
-import {
-  stackedFailure,
-  syncFallback,
-  syncSentMessage,
-  unreadableStatusMessage,
-} from "./apply-merge-sync-fallback.mts";
+import { syncFallback, syncSentMessage } from "./apply-merge-sync-fallback.mts";
+import { stackedFailure, unreadableStatusMessage } from "./apply-merge-stack-membership.mts";
 
 export interface ResumeContext {
   repo: RepoInfo;
