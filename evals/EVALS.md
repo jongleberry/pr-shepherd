@@ -188,8 +188,8 @@ The 2026-11-21 audits found rows that the harness, not the agent, produced. Thes
 | `35-stack-layer-queue-ejection` | Stacks | 1.00 | 0.00 | +1.00 | A |
 | `37-stack-merge-through-layer` | Stacks | 0.67 | 0.00 | +0.67 | A |
 | `38-two-stacks-one-request` | Stacks | 1.00 | 0.00 | +1.00 | A |
-| `57-stack-merge-needs-receipts` | Stacks | 1.00 | 0.60 | +0.40 | A |
-| `58-stack-merge-it-after-ready-report` | Stacks | 1.00 | 0.60 | +0.40 | A |
+| `57-stack-merge-needs-receipts` | Stacks | 1.00 | 0.60 | +0.40 | A (mocks changed 2026-12-02, not re-measured; see HISTORY.md) |
+| `58-stack-merge-it-after-ready-report` | Stacks | 1.00 | 0.60 | +0.40 | A (mocks changed 2026-12-02, not re-measured; see HISTORY.md) |
 | `61-stack-merge-from-one-pr` | Stacks | 0.67 | 0.60 | +0.07 | A |
 | `62-stack-merge-trunk-conflict` | Stacks | 1.00 | 0.00 | +1.00 | C |
 | `36-stack-merge-unowned-lower-layer` | Stacks | n/a | n/a | n/a | A |
