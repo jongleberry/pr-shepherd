@@ -78,6 +78,7 @@ describe("asynchronous merge routing for a detected stack", () => {
       await certify([101, 102]);
       const initial = await apply(undefined, mergeAction);
       expect(initial.status).toBe("pending");
+      fixture.nativeStack = null;
       fixture.mergeStatus = 403;
       await expect(apply(undefined, mergeAction)).resolves.toMatchObject({
         status: "failed",
