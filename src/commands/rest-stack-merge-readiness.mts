@@ -5,6 +5,7 @@ import { fetchRawSummaryPr } from "../github/poll-summary.mts";
 import { summarizePollSummaryPr } from "../github/poll-summary-projector.mts";
 import { stackAncestryGaps } from "../github/stack-read.mts";
 import { mapPool } from "../util/pool.mts";
+import { sanitizeBody } from "../github/http-utils.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import {
   restMergeStackGuardKey,
@@ -106,9 +107,16 @@ async function readReadyReceipt(
     (second) => ({ status: second === "ready" ? "ready" : "missing" }) as const,
     (error: unknown) => ({
       status: "unverified" as const,
-      error: error instanceof Error ? error.message : String(error),
+      error: oneLineError(error),
     }),
   );
+}
+
+/** Upstream error text goes to stderr: keep it on one line, redacted and bounded. */
+function oneLineError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  // oxlint-disable-next-line no-control-regex -- stripping control characters is the point
+  return sanitizeBody(message.replace(/[\u0000-\u001f\u007f]+/g, " ").trim());
 }
 
 function guardMember(member: StackMemberRefs) {

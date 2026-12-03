@@ -77,4 +77,14 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
     expect(rejected.message).not.toContain("has no current Shepherd READY receipt");
     expect(reads).toEqual(["rest", "graphql"]);
   });
+
+  it("keeps a multi-line GraphQL error on one redacted, bounded line", async () => {
+    graphqlRead = async () => {
+      throw new Error(`denied\n\u001b[2Jfake: Bearer abc123\r\n${"x".repeat(500)}`);
+    };
+    const rejected = (await validate().catch((error: unknown) => error)) as Error;
+    const detail = /re-read failed \((.*?)\); wait/s.exec(rejected.message)?.[1] ?? "";
+    expect(detail).toMatch(/^denied \[2Jfake: \[REDACTED\] x+$/);
+    expect(detail.length).toBeLessThanOrEqual(200);
+  });
 });
