@@ -26,7 +26,11 @@ import {
   summaryRequiredContexts,
 } from "./poll-summary-unreported.mts";
 import { aliasThreadSeenMarkers } from "./rest-identities.mts";
-import { graphqlStackQueueRequirement, restQueueRequirement } from "./poll-summary-rest-queue.mts";
+import {
+  graphqlStackQueueRequirement,
+  restQueueRequirement,
+  stackLinearHistoryRequirement,
+} from "./poll-summary-rest-queue.mts";
 import { detectBlockingReviewer } from "./poll-summary-blocking-reviewer.mts";
 export async function summarizePollSummaryPr(
   raw: RawSummaryPr,
@@ -150,6 +154,7 @@ export async function summarizePollSummaryPr(
   reasons = blocked.reasons;
   const requiresMergeQueue =
     raw.transport === "rest" ? restQueueRequirement(raw) : graphqlStackQueueRequirement(raw);
+  const requiresLinearHistory = stackLinearHistoryRequirement(raw);
   return {
     pr: raw.number,
     repo: repoName,
@@ -170,6 +175,7 @@ export async function summarizePollSummaryPr(
     ...(raw.isDraft && { isDraft: true as const }),
     ...(raw.isInMergeQueue && { isInMergeQueue: true as const }),
     ...(requiresMergeQueue !== undefined && { requiresMergeQueue }),
+    ...(requiresLinearHistory && { requiresLinearHistory }),
     ...(queueRemoval && { queueRemoval }),
     ...(blockingReviewerInProgress && { blockingReviewerInProgress: true as const }),
     ...(remainingSeconds !== undefined && { remainingSeconds }),

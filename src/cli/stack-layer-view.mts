@@ -16,6 +16,7 @@ export interface StackLayerView {
   isDraft?: true;
   isInMergeQueue?: true;
   requiresMergeQueue?: boolean;
+  requiresLinearHistory?: true;
   position?: number;
   stackSize?: number;
   baseRefName: string;
@@ -39,4 +40,13 @@ export function trunkDetail(layer: StackLayerView): string | undefined {
 export function removalDetail(removal: StackLayerView["queueRemoval"]): string | undefined {
   if (!removal) return undefined;
   return `removed from merge queue (${removal.reason ?? "unknown reason"}${removal.actor ? ` by @${removal.actor}` : ""})`;
+}
+
+export function policyOf(layer: StackLayerView): string[] {
+  return [
+    ...(layer.requiresMergeQueue === undefined
+      ? []
+      : [`merge queue ${layer.requiresMergeQueue ? "required" : "not required"}`]),
+    ...(layer.requiresLinearHistory ? ["linear history required"] : []),
+  ];
 }

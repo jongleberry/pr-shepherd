@@ -161,6 +161,7 @@ function mergeStep(
     queue: trunk?.requiresMergeQueue === true,
     queueKnown: trunk?.requiresMergeQueue !== undefined,
     allowedMergeMethods: result.allowedMergeMethods,
+    linearHistory: trunk?.requiresLinearHistory === true,
     // A stack prefers squash: it lands on a trunk that requires linear history, and a merge
     // commit is kept only when the repository or `merge.method` selects it.
     fallbackMethod: "squash",

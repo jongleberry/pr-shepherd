@@ -85,6 +85,8 @@ export interface PollSummaryItem {
   isInMergeQueue?: true;
   /** REST branch policy: true requires a queue, false proves no queue; omitted when unknown. */
   requiresMergeQueue?: boolean;
+  /** The base branch requires linear history, so a direct merge cannot use a merge commit; omitted otherwise. */
+  requiresLinearHistory?: true;
   queueRemoval?: MergeQueueRemovalStatus;
   blockingReviewerInProgress?: true;
   remainingSeconds?: number;
