@@ -91,6 +91,8 @@ describe("hand-written ticks", () => {
   // Printed by the real `apply merge` formatter's `uncertain` message (apply-merge-resume.mts),
   // which no snapshot records.
   known.add("admin clean ARG");
+  // The readiness refusal of `apply merge` (src/commands/rest-stack-merge-readiness.mts) ends "rerun `pr-shepherd stack <PR> --merge`".
+  known.add("stack ARG --merge");
   const bodies = SCENARIOS.map((spec) => [spec.slug, mockBody(spec)]);
 
   it("finds the shapes the snapshots print", () => {

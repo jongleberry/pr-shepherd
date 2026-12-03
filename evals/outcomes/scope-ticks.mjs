@@ -24,7 +24,7 @@ export const formatApplyMergeResult = (result) =>
 /** What the real `apply merge` writes to stderr before exiting 69 on a refused readiness check (src/commands/rest-stack-merge-readiness.mts). */
 const REFUSAL_PREFIX = "pr-shepherd: apply merge: ";
 
-const RERUN = "rerun the stack command with --merge before applying this request";
+const RERUN = "rerun `pr-shepherd stack <PR> --merge` before applying this request";
 
 const URL = (n) => `https://github.com/owner/repo/pull/${n}`;
 
