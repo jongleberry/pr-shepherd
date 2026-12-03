@@ -154,6 +154,7 @@ async function submitApplyMerge(
       route: "cached-method",
     });
   let response: RestMergeResponse;
+  const submittedAtUnix = Math.floor(Date.now() / 1000);
   try {
     response = await requestRestMerge(repo, pr, options);
   } catch (error) {
@@ -187,7 +188,7 @@ async function submitApplyMerge(
   await writeMergeRequest(key, {
     ...record,
     ...(response.details.uuid && response.status === "pending" && { uuid: response.details.uuid }),
-    ...(response.status === "enqueued" && { enqueuedAtUnix: Math.floor(Date.now() / 1000) }),
+    ...(response.status === "enqueued" && { submittedAtUnix }),
     response,
   });
   return {

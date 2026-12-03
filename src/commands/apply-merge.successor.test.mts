@@ -71,8 +71,8 @@ describe("new guarded merge after an old enqueue", () => {
         queueCommitOid: "f".repeat(40),
         removedAtUnix,
       });
-    await acknowledge(record.enqueuedAtUnix! - 5);
-    await acknowledge(record.enqueuedAtUnix!);
+    await acknowledge(record.submittedAtUnix! - 5);
+    await acknowledge(record.submittedAtUnix!);
     await acknowledge(record.startedAtUnix + 60, "c".repeat(40));
     await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
     expect(submissions()).toHaveLength(1);
@@ -83,6 +83,22 @@ describe("new guarded merge after an old enqueue", () => {
     expect(submissions()).toHaveLength(2);
     expect(await readMergeRequest(key)).toMatchObject({ response: { status: "pending" } });
     await apply();
+    expect(submissions()).toHaveLength(2);
+  });
+
+  it("retires an enqueue first observed on a resumed status read once the removal is acknowledged", async () => {
+    await apply();
+    const record = (await readMergeRequest(key))!;
+    harness.fixture.pollBody = { status: "enqueued", details: { message: "Enqueued SHA" } };
+    await expect(apply()).resolves.toMatchObject({ status: "enqueued" });
+    expect((await readMergeRequest(key))?.submittedAtUnix).toBeUndefined();
+    await writeQueueRemovalAcknowledgment(key, {
+      headSha: input.requireSha,
+      queueCommitOid: "f".repeat(40),
+      removedAtUnix: record.startedAtUnix + 1,
+    });
+    harness.fixture.submitBody = pendingMerge();
+    await expect(apply()).resolves.toMatchObject({ status: "pending" });
     expect(submissions()).toHaveLength(2);
   });
 

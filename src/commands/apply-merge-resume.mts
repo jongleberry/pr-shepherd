@@ -51,15 +51,7 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     // supersede this request.
     const recorded = await updateMergeRequestStatusLocked(key, existing, (current) => {
       const { statusUnreadable: _readable, ...readable } = current;
-      return {
-        ...readable,
-        response,
-        statusRevision: randomUUID(),
-        ...(response.status === "enqueued" &&
-          current.enqueuedAtUnix === undefined && {
-            enqueuedAtUnix: Math.floor(Date.now() / 1000),
-          }),
-      };
+      return { ...readable, response, statusRevision: randomUUID() };
     });
     // Only a write under the lock proves no unreadable marker remains; reporting pending while one
     // might would let the `direct_merge` retry supersede a request GitHub just reported.

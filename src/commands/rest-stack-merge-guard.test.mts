@@ -142,7 +142,7 @@ describe("expected native-stack merge context over HTTP", () => {
       fixture.lowerHeadSha = "e".repeat(40);
       await seed();
       await ack(2000);
-      await expect(apply()).rejects.toThrow();
+      await expect(apply()).rejects.toThrow("Expected native stack");
       expect(mutations()).toEqual([]);
     });
   });
