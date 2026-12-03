@@ -14,6 +14,7 @@ import {
 } from "../state/merge-request.mts";
 import { withMergeRequestLock } from "../state/merge-request-lock.mts";
 import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
+import { movedLayersMessage, movedStackLayerHeads } from "./stack-lower-heads.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import {
   settleSyncMerge,
@@ -60,6 +61,25 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
         "The asynchronous merge status is readable, but another `apply merge` run held the merge-request lock, so the readable status was not recorded. Rerun this command.",
         true,
       );
+    // GitHub offers no way to cancel a pending request, and it binds only the top head, so a
+    // lower layer pushed since validation can only be reported, not prevented.
+    const moved =
+      response.status === "pending" && options.expectedStack
+        ? await movedStackLayerHeads(
+            pr,
+            repo,
+            options.expectedStack.prefix.map((layer) => ({
+              pr: layer.pr,
+              headRefOid: layer.headRefOid,
+            })),
+          ).catch(() => [])
+        : [];
+    if (moved.length > 0)
+      return {
+        ...project(response),
+        uncertain: true,
+        note: `${movedLayersMessage(moved)}. This pending request cannot be cancelled and may merge the unapproved commit. Check the PR on GitHub and report this to the user.`,
+      };
     return project(response);
   } catch (error) {
     // 404: the UUID expired. 403: the token cannot read merge-async status at all (for example a

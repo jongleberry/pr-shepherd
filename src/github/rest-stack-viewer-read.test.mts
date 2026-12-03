@@ -4,6 +4,7 @@ import {
   certify,
   stackedServer,
   expectedStack,
+  lowerSha,
   upperSha,
   mutations,
 } from "../../test-helpers/github/rest-stack-merge-readiness.test-support.mts";
@@ -35,7 +36,10 @@ describe("REST native topology with optional installation-token viewer", () => {
       runWithGithubTransport("rest", () =>
         validateRestStackMergeReadiness(102, repo, upperSha, expectedStack),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([
+      { pr: 101, headRefOid: lowerSha },
+      { pr: 102, headRefOid: upperSha },
+    ]);
     expect(mutations()).toEqual([]);
     await expect(
       runWithGithubTransport("rest", () =>

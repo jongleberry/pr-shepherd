@@ -62,7 +62,7 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
   });
 
   it("accepts a layer whose receipt matches only the GraphQL snapshot", async () => {
-    await expect(validate()).resolves.toBeUndefined();
+    await expect(validate()).resolves.toEqual([{ pr: 1, headRefOid: expect.any(String) }]);
     expect(reads).toEqual(["rest", "graphql"]);
   });
 

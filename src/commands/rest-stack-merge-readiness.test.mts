@@ -3,6 +3,7 @@ import { wire, repo } from "../../test-helpers/github/rest-read.test-support.mts
 import {
   apply,
   certify,
+  expectedStack,
   stackedServer,
   mutations,
   upperSha,
@@ -80,5 +81,31 @@ describe("REST native-stack merge readiness at the HTTP boundary", () => {
     await expect(apply()).rejects.toThrow();
     expect(mutations()).toHaveLength(0);
     expect(wire.requests.some((request) => request.path === "/graphql")).toBe(false);
+  });
+});
+
+describe("lower-layer heads at submission and resume", () => {
+  it("refuses to submit when a lower layer is pushed after validation", async () => {
+    const fixture = await stackedServer();
+    await certify([101, 102]);
+    fixture.lowerReads = 0;
+    // Reads 1-4 belong to validation; the fifth is the re-read right before submission.
+    fixture.moveLowerAtRead = 5;
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed" });
+    expect(result.details.message).toContain("#101 changed head after validation");
+    expect(result.uncertain).toBeUndefined();
+    expect(mutations()).toHaveLength(0);
+  });
+
+  it("reports a pending request whose lower layer moved since validation", async () => {
+    const fixture = await stackedServer();
+    await certify([101, 102]);
+    await expect(apply(expectedStack)).resolves.toMatchObject({ status: "pending" });
+    fixture.lowerHeadSha = "f".repeat(40);
+    const resumed = await apply(expectedStack);
+    expect(resumed).toMatchObject({ status: "pending", uncertain: true });
+    expect(resumed.note).toContain("#101 changed head after validation");
+    expect(mutations()).toHaveLength(1);
   });
 });
