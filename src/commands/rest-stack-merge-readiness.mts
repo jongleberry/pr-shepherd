@@ -59,7 +59,12 @@ export async function validateRestStackMergeReadiness(
     fail("Bottom open stack layer does not target the trunk");
   if (stackAncestryGaps(prefix).length > 0) fail("Stack prefix has stale parent boundaries");
   await mapPool(open, 4, async (member) => {
-    if (!(await hasCurrentReadyReceipt(member, pr, repo)))
+    const receipt = await readReadyReceipt(member, pr, repo);
+    if (receipt.status === "unverified")
+      fail(
+        `PR #${member.number} READY receipt could not be verified because the GraphQL re-read failed (${receipt.error}); wait for the rate limit or outage to clear, or check API access`,
+      );
+    if (receipt.status === "missing")
       fail(`PR #${member.number} has no current Shepherd READY receipt`);
   });
   const latest = await readRestStackTopology(pr, repo);
@@ -80,13 +85,14 @@ export async function validateRestStackMergeReadiness(
  * A READY receipt hashes the evidence its one-PR session read, and REST and GraphQL snapshots of
  * the same PR hash differently. This command always runs over REST, but a stack whose layers were
  * shepherded over GraphQL earned GraphQL receipts, so a layer the REST snapshot cannot match is
- * read once more over GraphQL. A refused or failed GraphQL read leaves the layer unproven.
+ * read once more over GraphQL. A refused or failed GraphQL read leaves the layer unproven, which
+ * stays a refusal but is reported as unverified with the error rather than as a missing receipt.
  */
-async function hasCurrentReadyReceipt(
+async function readReadyReceipt(
   member: StackMemberRefs,
   stackPr: number,
   repo: RepoInfo,
-): Promise<boolean> {
+): Promise<{ status: "ready" | "missing" } | { status: "unverified"; error: string }> {
   const read = async (): Promise<"changed" | "ready" | "no-receipt"> => {
     const raw = await fetchRawSummaryPr(member.number, repo);
     if (raw.headRefOid !== member.headRefOid || raw.baseRefOid !== member.baseRefOid)
@@ -95,10 +101,13 @@ async function hasCurrentReadyReceipt(
     return summary.readyReceipt === true ? "ready" : "no-receipt";
   };
   const first = await read();
-  if (first !== "no-receipt") return first === "ready";
+  if (first !== "no-receipt") return { status: first === "ready" ? "ready" : "missing" };
   return runWithGithubTransport("graphql", read).then(
-    (second) => second === "ready",
-    () => false,
+    (second) => ({ status: second === "ready" ? "ready" : "missing" }) as const,
+    (error: unknown) => ({
+      status: "unverified" as const,
+      error: error instanceof Error ? error.message : String(error),
+    }),
   );
 }
 

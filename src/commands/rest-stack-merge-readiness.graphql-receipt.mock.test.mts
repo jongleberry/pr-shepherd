@@ -66,11 +66,15 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
     expect(reads).toEqual(["rest", "graphql"]);
   });
 
-  it("leaves the layer unproven when the GraphQL read fails", async () => {
+  it("reports an unverified receipt with the error when the GraphQL read fails", async () => {
     graphqlRead = async () => {
       throw new Error("GraphQL refused");
     };
-    await expect(validate()).rejects.toThrow("PR #1 has no current Shepherd READY receipt");
+    const rejected = (await validate().catch((error: unknown) => error)) as Error;
+    expect(rejected.message).toContain(
+      "PR #1 READY receipt could not be verified because the GraphQL re-read failed (GraphQL refused)",
+    );
+    expect(rejected.message).not.toContain("has no current Shepherd READY receipt");
     expect(reads).toEqual(["rest", "graphql"]);
   });
 });
