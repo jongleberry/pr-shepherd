@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
+import { readRestStackMembership } from "../github/rest-stack-read.mts";
 import {
   getRestMerge,
   matchesRestMergeRequest,
@@ -105,12 +106,18 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     // `default` request has none, so a repository without a merge queue and with exactly one
     // allowed method supplies it. Queue, method-less, and native-stack requests otherwise have no
     // synchronous equivalent, so their unknown outcome stays blocked.
-    if (options.expectedStack || options.mergeAction === "merge_queue")
+    if (
+      options.expectedStack ||
+      existing.stackHeads ||
+      options.mergeAction === "merge_queue" ||
+      (options.mergeAction === "direct_merge" && !options.mergeMethod)
+    )
       return failed(unreadableStatusMessage(error.status), true);
-    if (options.mergeAction === "direct_merge")
-      return options.mergeMethod
-        ? syncFallback(ctx, options.mergeMethod)
-        : failed(unreadableStatusMessage(error.status), true);
+    // Older records may lack a stack baseline, and the PR may have joined a stack since submission.
+    const membership = await readRestStackMembership(pr, repo).catch(() => undefined);
+    if (membership !== null) return failed(unreadableStatusMessage(error.status), true);
+    if (options.mergeAction === "direct_merge" && options.mergeMethod)
+      return syncFallback(ctx, options.mergeMethod);
     const resolution = await resolveDefaultMergeMethod(repo, latest);
     if (resolution.kind === "method") {
       await rememberRepoMergeMethod(repo, resolution.method, error.status);

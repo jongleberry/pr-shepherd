@@ -4,10 +4,54 @@ import {
   apply,
   certify,
   expectedStack,
+  stack,
   stackedServer,
   mutations,
 } from "../../test-helpers/github/rest-stack-merge-readiness.test-support.mts";
 import { readMergeRequest } from "../state/merge-request.mts";
+import { writeRepoMergeMethod } from "../state/merge-method-cache.mts";
+
+describe("asynchronous merge routing for a detected stack", () => {
+  it("checks current membership when the persisted request has no stack baseline", async () => {
+    const fixture = await stackedServer();
+    fixture.nativeStack = null;
+    await expect(apply()).resolves.toMatchObject({ status: "pending" });
+    fixture.nativeStack = structuredClone(stack);
+    fixture.mergeStatus = 404;
+    await expect(apply()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
+  });
+
+  it("submits a default request asynchronously even with a cached repository method", async () => {
+    await stackedServer(true);
+    await certify([101, 102]);
+    await writeRepoMergeMethod(
+      { owner: repo.owner, repo: repo.name },
+      { method: "squash", reason: "merge-async-status-403", recordedAt: 1 },
+    );
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
+    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
+  });
+
+  it.each(["direct_merge", "default"] as const)(
+    "preserves the %s request when its status is unreadable",
+    async (mergeAction) => {
+      const fixture = await stackedServer(mergeAction === "default");
+      await certify([101, 102]);
+      const initial = await apply(undefined, mergeAction);
+      expect(initial.status).toBe("pending");
+      fixture.mergeStatus = 403;
+      await expect(apply(undefined, mergeAction)).resolves.toMatchObject({
+        status: "failed",
+        uncertain: true,
+      });
+      expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
+      await expect(
+        readMergeRequest({ owner: repo.owner, repo: repo.name, pr: 102 }),
+      ).resolves.toMatchObject({ uuid: initial.details.uuid });
+    },
+  );
+});
 
 describe("lower-layer heads at submission and resume", () => {
   // A clean submission makes 12 stack-list reads; the pre-submit check makes the last three.

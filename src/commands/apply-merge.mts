@@ -126,9 +126,15 @@ async function submitApplyMerge(
     input.requireSha,
     input.expectedStack,
   );
+  if (supersede && validatedHeads)
+    return failed(
+      "This PR belongs to a native stack; reconcile the persisted asynchronous merge request before requesting another merge.",
+      true,
+    );
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
-  const cachedMethod = existing ? undefined : await cachedDefaultMethod(repo, pull, options);
+  const cachedMethod =
+    existing || validatedHeads ? undefined : await cachedDefaultMethod(repo, pull, options);
   // The request binds only the top head, so re-read every layer right before submitting. This runs
   // before the claim: a refusal then leaves no durable record, and an unreadable re-read throws, so
   // the same command can be rerun and re-check instead of replaying a recorded failure.

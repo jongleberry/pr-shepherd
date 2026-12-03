@@ -24,7 +24,7 @@ export const expectedStack: RestMergeStackGuard = {
   ],
 };
 
-export async function stackedServer() {
+export async function stackedServer(submitsDefault = false) {
   const fixture = {
     nativeStack: structuredClone(stack) as typeof stack | null,
     dropStackDuringValidation: false,
@@ -52,6 +52,7 @@ export async function stackedServer() {
     mutateStackAtListRead: 0,
     mutateStack: undefined as undefined | (() => void),
     changeFinalTopology: false,
+    mergeStatus: 200,
   };
   await serve((request, response) => {
     const path = request.path.split("?")[0];
@@ -126,22 +127,24 @@ export async function stackedServer() {
       if (fixture.changeDuringValidation) fixture.upperHeadSha = "d".repeat(40);
       if (fixture.dropStackDuringValidation) fixture.nativeStack = null;
       response.end(
-        '{"allow_merge_commit":true,"allow_squash_merge":true,"allow_rebase_merge":false}',
+        JSON.stringify({ allow_merge_commit: !submitsDefault, allow_squash_merge: true }),
       );
-    } else if (path?.endsWith("/protection")) response.end("{}");
-    else if (path?.endsWith("check-runs")) response.end('{"total_count":0,"check_runs":[]}');
+    } else if (path?.endsWith("/protection")) {
+      response.statusCode = submitsDefault ? 404 : 200;
+      response.end(submitsDefault ? '{"message":"Branch not protected"}' : "{}");
+    } else if (path?.endsWith("check-runs")) response.end('{"total_count":0,"check_runs":[]}');
     else if (path?.endsWith("check-suites")) response.end('{"total_count":0,"check_suites":[]}');
     else if (path?.endsWith("actions/runs")) response.end('{"total_count":0,"workflow_runs":[]}');
     else if (path?.includes("/merge-async") && ["PUT", "GET"].includes(request.method)) {
-      response.statusCode = request.method === "PUT" ? 202 : 200;
+      response.statusCode = request.method === "PUT" ? 202 : fixture.mergeStatus;
       response.end(
         JSON.stringify({
           status: "pending",
           details: {
             uuid: "630b9d5e-3f2a-4f7e-8b0c-2d5f9a8c1e42",
             expected_head_sha: upperSha,
-            merge_action: "direct_merge",
-            merge_method: "squash",
+            merge_action: submitsDefault ? "default" : "direct_merge",
+            ...(!submitsDefault && { merge_method: "squash" }),
             bypass_rules: false,
           },
         }),
@@ -172,14 +175,17 @@ export async function certify(prs: number[]) {
     }
   });
 }
-export const apply = (guard?: RestMergeStackGuard) =>
+export const apply = (
+  guard?: RestMergeStackGuard,
+  mergeAction = "direct_merge" as "direct_merge" | "default",
+) =>
   runWithGithubTransport("rest", () =>
     runApplyMerge({
       prNumber: 102,
       targetRepository: repo,
       requireSha: upperSha,
-      mergeAction: "direct_merge",
-      mergeMethod: "squash",
+      mergeAction,
+      ...(mergeAction === "direct_merge" && { mergeMethod: "squash" }),
       ...(guard && { expectedStack: guard }),
     }),
   );
