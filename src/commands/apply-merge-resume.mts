@@ -72,8 +72,14 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
               pr: layer.pr,
               headRefOid: layer.headRefOid,
             })),
-          ).catch(() => [])
+          ).catch(() => undefined)
         : [];
+    if (moved === undefined)
+      return {
+        ...project(response),
+        uncertain: true,
+        note: "Stack layer heads could not be re-read; a lower-layer push since validation cannot be ruled out. This pending request cannot be cancelled and may merge an unapproved commit. Rerun this command, check the PR on GitHub, and report this to the user.",
+      };
     if (moved.length > 0)
       return {
         ...project(response),

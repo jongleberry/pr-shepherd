@@ -45,6 +45,8 @@ export async function stackedServer() {
     lowerReads: 0,
     /** The Nth read of PR 101 sees a pushed head; 0 never moves it. */
     moveLowerAtRead: 0,
+    /** The Nth read of PR 101 fails with a 500; 0 never fails. */
+    failLowerAtRead: 0,
     changeFinalTopology: false,
   };
   await serve((request, response) => {
@@ -73,6 +75,11 @@ export async function stackedServer() {
     else if (path === `${prefix}/pulls/101`) {
       fixture.lowerReads += 1;
       if (fixture.lowerReads === fixture.moveLowerAtRead) fixture.lowerHeadSha = "f".repeat(40);
+      if (fixture.lowerReads === fixture.failLowerAtRead) {
+        response.statusCode = 500;
+        response.end('{"message":"boom"}');
+        return;
+      }
       response.end(
         JSON.stringify({
           ...pull,

@@ -98,6 +98,30 @@ describe("lower-layer heads at submission and resume", () => {
     expect(mutations()).toHaveLength(0);
   });
 
+  it("records nothing when the pre-submit re-read fails, so the same command can rerun and submit", async () => {
+    const fixture = await stackedServer();
+    await certify([101, 102]);
+    fixture.lowerReads = 0;
+    fixture.failLowerAtRead = 5;
+    await expect(apply()).rejects.toThrow("could not be re-read");
+    expect(mutations()).toHaveLength(0);
+    expect(await readMergeRequest({ owner: repo.owner, repo: repo.name, pr: 102 })).toBeNull();
+    await expect(apply()).resolves.toMatchObject({ status: "pending" });
+    expect(mutations()).toHaveLength(1);
+  });
+
+  it("reports a pending request whose lower-layer re-read failed as uncertain", async () => {
+    const fixture = await stackedServer();
+    await certify([101, 102]);
+    await expect(apply(expectedStack)).resolves.toMatchObject({ status: "pending" });
+    fixture.lowerReads = 0;
+    fixture.failLowerAtRead = 1;
+    const resumed = await apply(expectedStack);
+    expect(resumed).toMatchObject({ status: "pending", uncertain: true });
+    expect(resumed.note).toContain("could not be re-read");
+    expect(mutations()).toHaveLength(1);
+  });
+
   it("reports a pending request whose lower layer moved since validation", async () => {
     const fixture = await stackedServer();
     await certify([101, 102]);

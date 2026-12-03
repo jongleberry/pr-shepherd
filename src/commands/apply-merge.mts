@@ -19,11 +19,7 @@ import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
 import { getGithubTransport } from "../github/transport.mts";
 import { submitClaimedRequest } from "./apply-merge-submit.mts";
 import { type RestMergeOptions, type RestMergeResponse } from "../github/rest-merge.mts";
-import {
-  readMergeRequest,
-  writeMergeRequest,
-  type MergeRequestRecord,
-} from "../state/merge-request.mts";
+import { readMergeRequest, type MergeRequestRecord } from "../state/merge-request.mts";
 
 export interface ApplyMergeInput extends RestMergeOptions {
   prNumber?: number;
@@ -133,6 +129,11 @@ async function submitApplyMerge(
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   const cachedMethod = existing ? undefined : await cachedDefaultMethod(repo, pull, options);
+  // The request binds only the top head, so re-read every layer right before submitting. This runs
+  // before the claim: a refusal then leaves no durable record, and an unreadable re-read throws, so
+  // the same command can be rerun and re-check instead of replaying a recorded failure.
+  const drift = validatedHeads && (await stackHeadDrift(pr, repo, validatedHeads));
+  if (drift) return failed(drift);
   if (!(await claimMergeRequestLocked(key, existing, record, supersede, removalAcknowledged)))
     return failed(
       "Another merge request is already being submitted; resume this command after its outcome is recorded.",
@@ -142,17 +143,6 @@ async function submitApplyMerge(
   // Until this run records a response, no other run can replace or retire the claim (each needs a
   // response, a UUID, or an unreadable-status marker), so the writes below need no lock.
   record = (await readMergeRequest(key))!;
-  // The request binds only the top head. Re-read every layer right before submitting so a lower
-  // push after validation (or while waiting on the claim) is refused rather than merged.
-  const drift = validatedHeads && (await stackHeadDrift(pr, repo, validatedHeads));
-  if (drift) {
-    const refusal = failed(drift);
-    await writeMergeRequest(key, {
-      ...record,
-      response: { status: refusal.status, details: refusal.details },
-    });
-    return refusal;
-  }
   if (cachedMethod)
     return settleSyncMerge({
       repo,
