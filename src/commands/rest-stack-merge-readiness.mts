@@ -115,8 +115,10 @@ async function readReadyReceipt(
 /** Upstream error text goes to stderr: keep it on one line, redacted and bounded. */
 function oneLineError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
+  // C0/C1 controls, Unicode line/paragraph separators, and bidi formatting marks.
   // oxlint-disable-next-line no-control-regex -- stripping control characters is the point
-  return sanitizeBody(message.replace(/[\u0000-\u001f\u007f]+/g, " ").trim());
+  const unsafe = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g;
+  return sanitizeBody(message.replace(unsafe, " ").trim());
 }
 
 function guardMember(member: StackMemberRefs) {

@@ -80,7 +80,7 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
 
   it("keeps a multi-line GraphQL error on one redacted, bounded line", async () => {
     graphqlRead = async () => {
-      throw new Error(`denied\n\u001b[2Jfake: Bearer abc123\r\n${"x".repeat(500)}`);
+      throw new Error(`denied\u2028\u202e\u001b[2Jfake: Bearer abc123\u0085\r\n${"x".repeat(500)}`);
     };
     const rejected = (await validate().catch((error: unknown) => error)) as Error;
     const detail = /re-read failed \((.*?)\); wait/s.exec(rejected.message)?.[1] ?? "";
