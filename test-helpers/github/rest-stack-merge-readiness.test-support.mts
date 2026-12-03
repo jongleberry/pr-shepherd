@@ -42,6 +42,15 @@ export async function stackedServer() {
     bottomState: "open",
     bottomBase: "main",
     upperReads: 0,
+    lowerReads: 0,
+    /** The Nth read of PR 101 sees a pushed head; 0 never moves it. */
+    moveLowerAtRead: 0,
+    /** The Nth read of PR 101 fails with a 500; 0 never fails. */
+    failLowerAtRead: 0,
+    stackListReads: 0,
+    /** Runs on the Nth stack-list read, before it is served, so every later read sees the change. */
+    mutateStackAtListRead: 0,
+    mutateStack: undefined as undefined | (() => void),
     changeFinalTopology: false,
   };
   await serve((request, response) => {
@@ -63,11 +72,32 @@ export async function stackedServer() {
           ? '{"login":"author"}'
           : JSON.stringify({ message: fixture.viewerMessage }),
       );
-    } else if (path === `${prefix}/stacks`)
+    } else if (path === `${prefix}/stacks`) {
+      fixture.stackListReads += 1;
+      if (fixture.stackListReads === fixture.mutateStackAtListRead) fixture.mutateStack?.();
       response.end(JSON.stringify(fixture.nativeStack ? [fixture.nativeStack] : []));
-    else if (path === `${prefix}/stacks/${fixture.nativeStack?.number}`)
+    } else if (path === `${prefix}/stacks/${fixture.nativeStack?.number}`)
       response.end(JSON.stringify(fixture.nativeStack));
-    else if (path === `${prefix}/pulls/101`)
+    else if (path === `${prefix}/pulls/100`)
+      response.end(
+        JSON.stringify({
+          ...pull,
+          id: 100000,
+          node_id: "PR_100",
+          number: 100,
+          merged: false,
+          head: { ...pull.head, ref: "user-base", sha: "9".repeat(40) },
+          base: { ref: "main", sha: "b".repeat(40) },
+        }),
+      );
+    else if (path === `${prefix}/pulls/101`) {
+      fixture.lowerReads += 1;
+      if (fixture.lowerReads === fixture.moveLowerAtRead) fixture.lowerHeadSha = "f".repeat(40);
+      if (fixture.lowerReads === fixture.failLowerAtRead) {
+        response.statusCode = 500;
+        response.end('{"message":"boom"}');
+        return;
+      }
       response.end(
         JSON.stringify({
           ...pull,
@@ -77,7 +107,7 @@ export async function stackedServer() {
           base: { ref: fixture.bottomBase, sha: "b".repeat(40) },
         }),
       );
-    else if (path === `${prefix}/pulls/102`) {
+    } else if (path === `${prefix}/pulls/102`) {
       fixture.upperReads += 1;
       if (fixture.changeFinalTopology && fixture.upperReads === 5)
         fixture.upperHeadSha = "d".repeat(40);
@@ -102,8 +132,8 @@ export async function stackedServer() {
     else if (path?.endsWith("check-runs")) response.end('{"total_count":0,"check_runs":[]}');
     else if (path?.endsWith("check-suites")) response.end('{"total_count":0,"check_suites":[]}');
     else if (path?.endsWith("actions/runs")) response.end('{"total_count":0,"workflow_runs":[]}');
-    else if (path?.endsWith("/merge-async") && request.method === "PUT") {
-      response.statusCode = 202;
+    else if (path?.includes("/merge-async") && ["PUT", "GET"].includes(request.method)) {
+      response.statusCode = request.method === "PUT" ? 202 : 200;
       response.end(
         JSON.stringify({
           status: "pending",
@@ -142,7 +172,7 @@ export async function certify(prs: number[]) {
     }
   });
 }
-export const apply = () =>
+export const apply = (guard?: RestMergeStackGuard) =>
   runWithGithubTransport("rest", () =>
     runApplyMerge({
       prNumber: 102,
@@ -150,6 +180,7 @@ export const apply = () =>
       requireSha: upperSha,
       mergeAction: "direct_merge",
       mergeMethod: "squash",
+      ...(guard && { expectedStack: guard }),
     }),
   );
 // GraphQL reads are POSTs: the fallback receipt read is not a mutation.

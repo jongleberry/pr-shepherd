@@ -9,25 +9,17 @@ import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mt
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
-import { GitHubRequestError } from "../github/errors.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
 import { acknowledgedQueueRemoval, supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
 import { claimMergeRequestLocked } from "../state/merge-request-claim.mts";
+import { stackHeadDrift } from "./stack-lower-heads.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
 import { getGithubTransport } from "../github/transport.mts";
-import {
-  matchesRestMergeRequest,
-  requestRestMerge,
-  type RestMergeOptions,
-  type RestMergeResponse,
-} from "../github/rest-merge.mts";
-import {
-  readMergeRequest,
-  writeMergeRequest,
-  type MergeRequestRecord,
-} from "../state/merge-request.mts";
+import { submitClaimedRequest } from "./apply-merge-submit.mts";
+import { type RestMergeOptions, type RestMergeResponse } from "../github/rest-merge.mts";
+import { readMergeRequest, type MergeRequestRecord } from "../state/merge-request.mts";
 
 export interface ApplyMergeInput extends RestMergeOptions {
   prNumber?: number;
@@ -128,10 +120,21 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
     claimId: randomUUID(),
   };
-  await validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
+  const validatedHeads = await validateRestStackMergeReadiness(
+    pr,
+    repo,
+    input.requireSha,
+    input.expectedStack,
+  );
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   const cachedMethod = existing ? undefined : await cachedDefaultMethod(repo, pull, options);
+  // The request binds only the top head, so re-read every layer right before submitting. This runs
+  // before the claim: a refusal then leaves no durable record, and an unreadable re-read throws, so
+  // the same command can be rerun and re-check instead of replaying a recorded failure.
+  const drift = validatedHeads && (await stackHeadDrift(pr, repo, validatedHeads));
+  if (drift) return failed(drift);
+  if (validatedHeads) record = { ...record, stackHeads: validatedHeads };
   if (!(await claimMergeRequestLocked(key, existing, record, supersede, removalAcknowledged)))
     return failed(
       "Another merge request is already being submitted; resume this command after its outcome is recorded.",
@@ -141,6 +144,9 @@ async function submitApplyMerge(
   // Until this run records a response, no other run can replace or retire the claim (each needs a
   // response, a UUID, or an unreadable-status marker), so the writes below need no lock.
   record = (await readMergeRequest(key))!;
+  // A recovered successor may carry an older or absent baseline; resumes must compare against the
+  // heads this run just checked.
+  if (validatedHeads) record = { ...record, stackHeads: validatedHeads };
   if (cachedMethod)
     return settleSyncMerge({
       repo,
@@ -153,48 +159,5 @@ async function submitApplyMerge(
       suffix: "(merged synchronously with the cached repository merge method)",
       route: "cached-method",
     });
-  let response: RestMergeResponse;
-  const submittedAtUnix = Math.floor(Date.now() / 1000);
-  try {
-    response = await requestRestMerge(repo, pr, options);
-  } catch (error) {
-    if (error instanceof GitHubRequestError && error.status >= 400 && error.status < 500) {
-      await writeMergeRequest(key, {
-        ...record,
-        response: {
-          status: "failed",
-          details: { message: error.responseMessage ?? error.message },
-        },
-      });
-      throw error;
-    }
-    return failed(
-      `Merge submission outcome is unknown: ${error instanceof Error ? error.message : String(error)}. No duplicate request will be submitted.`,
-      true,
-    );
-  }
-  if (response.status === "pending" && !matchesRestMergeRequest(response, options)) {
-    const mismatch = failed(
-      "GitHub returned a pending merge with different or unverifiable options; its UUID was not adopted.",
-      true,
-    );
-    await writeMergeRequest(key, {
-      ...record,
-      response: { status: mismatch.status, details: mismatch.details },
-      uncertain: true,
-    });
-    return mismatch;
-  }
-  await writeMergeRequest(key, {
-    ...record,
-    ...(response.details.uuid && response.status === "pending" && { uuid: response.details.uuid }),
-    ...(response.status === "enqueued" && { submittedAtUnix }),
-    response,
-  });
-  return {
-    ...project(response),
-    ...(record.supersededUuid && {
-      note: `Superseded the unreadable default request ${record.supersededUuid}; it may still execute, and both requests are guarded by the same head SHA.`,
-    }),
-  };
+  return submitClaimedRequest({ repo, pr, key, record, options, factory: { failed, project } });
 }

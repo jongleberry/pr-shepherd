@@ -11,19 +11,23 @@ import {
   restMergeStackGuardKey,
   type RestMergeStackGuard,
 } from "../github/rest-merge-stack-guard.mts";
+import type { StackLayerHead } from "./stack-lower-heads.mts";
 import type { StackMemberRefs } from "../github/stack-read.mts";
 
-/** Validate the exact current native prefix before requesting a stack merge. */
+/**
+ * Validate the exact current native prefix before requesting a stack merge. Returns each prefix
+ * layer's validated head, or undefined when the PR is not in a native stack.
+ */
 export async function validateRestStackMergeReadiness(
   pr: number,
   repo: RepoInfo,
   sha: string,
   expectedStack?: RestMergeStackGuard,
-): Promise<void> {
+): Promise<StackLayerHead[] | undefined> {
   const initialMembership = await readRestStackMembership(pr, repo);
   if (!initialMembership) {
     if (expectedStack) fail("Expected native stack is no longer present");
-    return;
+    return undefined;
   }
   if (
     expectedStack &&
@@ -80,6 +84,7 @@ export async function validateRestStackMergeReadiness(
     JSON.stringify(latest.ordered) !== JSON.stringify(topology.ordered)
   )
     fail("Native stack changed while validating merge readiness");
+  return prefix.map((member) => ({ pr: member.number, headRefOid: member.headRefOid }));
 }
 
 /**
