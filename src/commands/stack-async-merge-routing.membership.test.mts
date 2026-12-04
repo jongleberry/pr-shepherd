@@ -79,6 +79,19 @@ describe("native-stack membership that changes between checks", () => {
     await expect(readMergeRequest(key)).resolves.toBeNull();
   });
 
+  it("submits nothing when the cached-route recheck cannot read stack membership", async () => {
+    const fixture = await stackedServer(true);
+    fixture.nativeStack = null;
+    await writeRepoMergeMethod(
+      { owner: repo.owner, repo: repo.name },
+      { method: "squash", reason: "merge-async-status-403", recordedAt: 1 },
+    );
+    fixture.stackChange = "deny-on-settings";
+    await expect(apply(undefined, "default")).rejects.toMatchObject({ status: 403, exitCode: 77 });
+    expect(mutations()).toEqual([]);
+    await expect(readMergeRequest(key)).resolves.toBeNull();
+  });
+
   it("caches no method when the PR joins a stack while a resumed request resolves it", async () => {
     const fixture = await stackedServer(true);
     fixture.nativeStack = null;
