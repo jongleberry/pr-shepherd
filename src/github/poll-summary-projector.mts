@@ -125,6 +125,8 @@ export async function summarizePollSummaryPr(
       : fingerprint;
   const currentReady = isCurrentSummaryReady(raw, checks, review, {
     allowQueuedProgress: opts.stackPrNumber !== undefined && raw.isInMergeQueue,
+    // The receipt's one-PR check read every thread; its fingerprint is checked below.
+    olderThreadsSettled: receipt?.headRefOid === raw.headRefOid,
   });
   const readyReceipt =
     receiptFingerprint !== null &&

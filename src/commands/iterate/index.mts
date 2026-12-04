@@ -601,11 +601,16 @@ async function recordReadyReceipt(
     return failed(
       `base moved (report ${short(report.baseRefOid)}, fresh ${short(raw.baseRefOid)})`,
     );
-  if (!isCurrentSummaryReady(raw, checks, review)) {
+  // The READY report's full check read every thread at this head, so it covers threads
+  // older than the compact window (best effort: see `olderThreadsOnlyGap`).
+  if (!isCurrentSummaryReady(raw, checks, review, { olderThreadsSettled: true })) {
     const onlyBlocked =
       raw.mergeStateStatus === "BLOCKED" &&
       !raw.isInMergeQueue &&
-      isCurrentSummaryReady(raw, checks, review, { allowBlocked: true });
+      isCurrentSummaryReady(raw, checks, review, {
+        allowBlocked: true,
+        olderThreadsSettled: true,
+      });
     return onlyBlocked
       ? { status: "blocked" }
       : failed("fresh summary is not ready (checks, review, or merge state changed)");
@@ -680,7 +685,9 @@ async function revalidateReadyReceipt(
     if (annotationProbeUnavailable(raw)) {
       const sameHead = raw.headRefOid === report.headSha;
       const sameBase = retainQueuedReceipt || raw.baseRefOid === report.baseRefOid;
-      const stillReady = isCurrentSummaryReady(raw, summary.checks ?? {}, summary.review ?? {});
+      const stillReady = isCurrentSummaryReady(raw, summary.checks ?? {}, summary.review ?? {}, {
+        olderThreadsSettled: sameHead && report.status === "READY" && !hasReadinessWork,
+      });
       if (!sameHead || !sameBase || !stillReady) {
         await clearReadyReceipt(key);
         return false;

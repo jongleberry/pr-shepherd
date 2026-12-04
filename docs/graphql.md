@@ -137,11 +137,14 @@ READY certification with a truncated review sample:
 | Base branch requires conversation resolution | Merge state                     | Truncated sample blocks the receipt?               |
 | -------------------------------------------- | ------------------------------- | -------------------------------------------------- |
 | yes                                          | `CLEAN`                         | no (GitHub confirms conversations no longer block) |
-| yes                                          | `BLOCKED`, `UNKNOWN`, or queued | yes                                                |
+| yes                                          | `BLOCKED`, `UNKNOWN`, or queued | yes, unless the last row applies                   |
 | no, rule page complete                       | any                             | no                                                 |
 | rule page truncated                          | any                             | yes (cannot prove resolution is optional)          |
+| yes, and only older review threads overflow  | not `BLOCKED` or `UNKNOWN`      | no, given a READY one-PR check at this head        |
 
 Sampled actionable feedback and incomplete CI always block certification. Truncated review evidence adds the PR's `updatedAt` to the receipt fingerprint, so an update outside the sample invalidates the receipt and sends the layer through a full one-PR poll. The full one-PR check still surfaces review feedback independently.
+
+The last row covers a PR with more review threads than the summary's 20-thread window, when PR comments, reviews and each sampled thread's replies all fit. The one-PR session writes the receipt only after its full check, which reads every thread, reports `READY` at that head. The stack side then accepts the truncated sample for a receipt recorded at the same head, provided the fingerprint still matches. This is best effort. An older thread, outside the window, that is unresolved after the receipt was written is not caught when the receipt is checked: the fingerprint records the sampled threads and the PR's `updatedAt`, not each older thread's resolution. The next round catches it. The next full one-PR check reads every thread and routes the layer back to `triage`. Until then, a repository that requires conversation resolution has GitHub refuse the merge.
 
 ## Per-tick budget
 

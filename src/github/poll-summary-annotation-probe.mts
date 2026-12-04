@@ -55,7 +55,8 @@ export async function hydrateReadyAnnotationProbe(
 ): Promise<void> {
   if (COMPLETE_FROM_BATCH.has(pr)) return;
   const checks = summarizePollSummaryChecks(pr);
-  if (!isCurrentSummaryReady(pr, checks, review)) return;
+  // Both receipt sides probe the same snapshot, so they hash the same evidence.
+  if (!isCurrentSummaryReady(pr, checks, review, { olderThreadsSettled: true })) return;
   await hydrateAnnotationTotals(pr, repo);
 }
 
