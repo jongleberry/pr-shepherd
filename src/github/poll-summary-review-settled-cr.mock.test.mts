@@ -40,7 +40,7 @@ describe("changes-requested reviews whose author's latest review settles them", 
     ["DISMISSED", undefined],
     ["APPROVED", undefined],
     ["COMMENTED", 2],
-  ])("matches the full check when the latest review is %s", async (latest, actionable) => {
+  ])("counts actionable reviews when the latest review is %s", async (latest, actionable) => {
     const settled = latestApprovedLogins([{ login: "coderabbitai", state: latest }]);
     expect(settled.has("coderabbitai")).toBe(actionable === undefined);
     const { review } = await runWithGithubTransport("graphql", () =>
