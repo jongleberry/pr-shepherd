@@ -22,6 +22,7 @@ import {
   mockWriteReadyReceipt,
   makeOpts,
   makeReport,
+  mockClearReadyReceipt,
   mockReadReadyReceipt,
   mockRunCheck,
   mockUpdateReadyDelay,
@@ -119,35 +120,20 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
   });
 
   it("withdraws a stored marker once a full check finds an unresolved thread", async () => {
-    const stored = {
-      version: 1 as const,
-      owner: "owner",
-      repo: "repo",
-      pr: 42,
-      headRefOid: "head-1",
-      baseRefOid: "base-1",
-      status: "READY" as const,
-      isDraft: false as const,
-      readinessFingerprint: "fp-1",
-      allThreadsResolved: true as const,
-      recordedAtUnix: 1,
-    };
+    const stored = storedMarked();
     mockReadReadyReceipt.mockResolvedValue(stored);
-    mockRunCheck.mockResolvedValue(
-      makeReport({
-        ...report,
-        mergeStatus: {
-          ...report.mergeStatus,
-          mergeRequirements: {
-            ...report.mergeStatus.mergeRequirements!,
-            conversationsResolved: { resolved: false, unresolvedCount: 1, required: true },
-          },
-        },
-      }),
-    );
+    mockRunCheck.mockResolvedValue(unresolvedReport());
     await runIterate(makeOpts());
     const { allThreadsResolved: _marker, ...withdrawn } = stored;
     expect(mockWriteReadyReceipt).toHaveBeenCalledWith(withdrawn);
+  });
+
+  it("clears the receipt when withdrawing the marker fails", async () => {
+    mockReadReadyReceipt.mockResolvedValue(storedMarked());
+    mockRunCheck.mockResolvedValue(unresolvedReport());
+    mockWriteReadyReceipt.mockRejectedValueOnce(new Error("disk full"));
+    await runIterate(makeOpts());
+    expect(mockClearReadyReceipt).toHaveBeenCalledWith({ owner: "owner", repo: "repo", pr: 42 });
   });
 
   it("is not written from a later summary read, which the full check never saw", async () => {
@@ -169,3 +155,32 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
     expect(result.action === "wait" && result.log).toContain("fresh summary is not ready");
   });
 });
+
+function storedMarked() {
+  return {
+    version: 1 as const,
+    owner: "owner",
+    repo: "repo",
+    pr: 42,
+    headRefOid: "head-1",
+    baseRefOid: "base-1",
+    status: "READY" as const,
+    isDraft: false as const,
+    readinessFingerprint: "fp-1",
+    allThreadsResolved: true as const,
+    recordedAtUnix: 1,
+  };
+}
+
+function unresolvedReport() {
+  return makeReport({
+    ...report,
+    mergeStatus: {
+      ...report.mergeStatus,
+      mergeRequirements: {
+        ...report.mergeStatus.mergeRequirements!,
+        conversationsResolved: { resolved: false, unresolvedCount: 1, required: true },
+      },
+    },
+  });
+}
