@@ -22,12 +22,15 @@ export async function syncFallback(
   ctx: ResumeContext,
   method: NonNullable<RestMergeOptions["mergeMethod"]>,
   statusCode: number,
+  /** Runs once the final membership check confirms the PR is standalone. */
+  onStandalone?: () => Promise<void>,
 ): Promise<ApplyMergeResult> {
   const { repo, pr, key, existing, options, factory } = ctx;
   // The last membership read before the claim, on both routes: the PR can join a stack
   // (`gh stack link`) outside this lock, and GitHub refuses a synchronous merge for a stacked PR.
   const stacked = await stackedFailure(ctx, statusCode);
   if (stacked) return stacked;
+  await onStandalone?.();
   const owned = await withMergeRequestLock(
     key,
     async () => {

@@ -66,6 +66,30 @@ describe("native-stack membership that changes between checks", () => {
     expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
   });
 
+  it("submits nothing when a PR joins a stack without READY receipts while the cached method resolves", async () => {
+    const fixture = await stackedServer(true);
+    fixture.nativeStack = null;
+    await writeRepoMergeMethod(
+      { owner: repo.owner, repo: repo.name },
+      { method: "squash", reason: "merge-async-status-403", recordedAt: 1 },
+    );
+    fixture.stackChange = "join-on-settings";
+    await expect(apply(undefined, "default")).rejects.toThrow(/READY receipt/);
+    expect(mutations()).toEqual([]);
+    await expect(readMergeRequest(key)).resolves.toBeNull();
+  });
+
+  it("caches no method when the PR joins a stack while a resumed request resolves it", async () => {
+    const fixture = await stackedServer(true);
+    fixture.nativeStack = null;
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
+    fixture.mergeStatus = 403;
+    fixture.stackChange = "join-on-settings";
+    await expect(apply(undefined, "default")).resolves.toMatchObject({ uncertain: true });
+    await expect(readRepoMergeMethod({ owner: repo.owner, repo: repo.name })).resolves.toBeNull();
+    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async"]);
+  });
+
   it("checks lower layers against the guard's prefix for a record without a baseline", async () => {
     const fixture = await stackedServer();
     await certify([101, 102]);

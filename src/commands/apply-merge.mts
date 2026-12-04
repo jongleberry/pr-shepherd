@@ -6,7 +6,6 @@ import {
   sameMergeOptions,
 } from "./apply-merge-options.mts";
 import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
-import { readRestStackMembership } from "../github/rest-stack-read.mts";
 import { supersedeRefusal } from "./apply-merge-stack-membership.mts";
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
@@ -135,10 +134,12 @@ async function submitApplyMerge(
   let cachedMethod =
     existing || validatedHeads ? undefined : await cachedDefaultMethod(repo, pull, options);
   // A PR can join a stack (`gh stack link`) while the cached method resolves, and GitHub refuses a
-  // synchronous merge for a stacked PR, so a now-stacked PR is validated and submitted async.
-  if (cachedMethod && (await readRestStackMembership(pr, repo))) {
-    cachedMethod = undefined;
+  // synchronous merge for a stacked PR. Readiness validation is the recheck: a stack it validates
+  // (READY receipts included) goes async with that baseline; a PR it finds standalone keeps the
+  // cached route, where GitHub's own refusal guards a later join.
+  if (cachedMethod) {
     validatedHeads = await validate();
+    if (validatedHeads) cachedMethod = undefined;
   }
   // The request binds only the top head, so re-read every layer right before submitting. This runs
   // before the claim: a refusal then leaves no durable record, and an unreadable re-read throws, so

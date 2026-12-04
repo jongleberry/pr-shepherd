@@ -174,6 +174,10 @@ export async function settleSyncMerge(ctx: {
         `${error.message} The merge request record, its UUID, and the sent fallback marker were kept because ${kept}`,
         {
           status: error.status,
+          ...(error.rateLimit !== undefined && { rateLimit: error.rateLimit }),
+          ...(error.retryAfterSeconds !== undefined && {
+            retryAfterSeconds: error.retryAfterSeconds,
+          }),
           ...(error.responseMessage !== undefined && { responseMessage: error.responseMessage }),
           ...(error.authSource !== undefined && { authSource: error.authSource }),
           exitCodeOverride: error.exitCode,

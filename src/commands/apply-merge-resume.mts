@@ -116,8 +116,10 @@ export async function resumeMergeRequest(ctx: ResumeContext): Promise<ApplyMerge
     if (stacked) return stacked;
     const resolution = await resolveDefaultMergeMethod(repo, latest);
     if (resolution.kind === "method") {
-      await rememberRepoMergeMethod(repo, resolution.method, error.status);
-      return syncFallback(ctx, resolution.method, error.status);
+      // Cached only once the final membership check confirms the PR is standalone.
+      return syncFallback(ctx, resolution.method, error.status, () =>
+        rememberRepoMergeMethod(repo, resolution.method, error.status),
+      );
     }
     // The pending request may still execute, so the outcome stays uncertain. The marker lets the
     // `direct_merge` retry named in the message replace this request instead of being blocked by it.
