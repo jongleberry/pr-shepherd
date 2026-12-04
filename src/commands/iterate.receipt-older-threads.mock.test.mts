@@ -42,6 +42,7 @@ const raw = {
   comments: empty,
   reviews: empty,
   reviewThreads: { totalCount: 41, pageInfo: { hasPreviousPage: true }, nodes: [] },
+  commits: { nodes: [] },
   baseRef: {
     branchProtectionRule: null,
     rules: {

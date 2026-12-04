@@ -52,11 +52,11 @@ export async function hydrateReadyAnnotationProbe(
   pr: RawSummaryPr,
   repo: RepoInfo,
   review: { actionable?: number; incomplete?: true },
+  olderThreadsSettled = false,
 ): Promise<void> {
   if (COMPLETE_FROM_BATCH.has(pr)) return;
   const checks = summarizePollSummaryChecks(pr);
-  // Both receipt sides probe the same snapshot, so they hash the same evidence.
-  if (!isCurrentSummaryReady(pr, checks, review, { olderThreadsSettled: true })) return;
+  if (!isCurrentSummaryReady(pr, checks, review, { olderThreadsSettled })) return;
   await hydrateAnnotationTotals(pr, repo);
 }
 

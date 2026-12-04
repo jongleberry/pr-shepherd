@@ -134,17 +134,17 @@ Summary documents carry raw workflow/run identities, review provenance, the late
 
 READY certification with a truncated review sample:
 
-| Base branch requires conversation resolution | Merge state                     | Truncated sample blocks the receipt?               |
-| -------------------------------------------- | ------------------------------- | -------------------------------------------------- |
-| yes                                          | `CLEAN`                         | no (GitHub confirms conversations no longer block) |
-| yes                                          | `BLOCKED`, `UNKNOWN`, or queued | yes, unless the last row applies                   |
-| no, rule page complete                       | any                             | no                                                 |
-| rule page truncated                          | any                             | yes (cannot prove resolution is optional)          |
-| yes, and only older review threads overflow  | not `BLOCKED` or `UNKNOWN`      | no, given a READY one-PR check at this head        |
+| Base branch requires conversation resolution | Merge state                         | Truncated sample blocks the receipt?               |
+| -------------------------------------------- | ----------------------------------- | -------------------------------------------------- |
+| yes                                          | `CLEAN`                             | no (GitHub confirms conversations no longer block) |
+| yes                                          | `BLOCKED`, `UNKNOWN`, or queued     | yes                                                |
+| no, rule page complete                       | any                                 | no                                                 |
+| rule page truncated                          | any                                 | yes (cannot prove resolution is optional)          |
+| yes, and only older review threads overflow  | not `BLOCKED`, `UNKNOWN`, or queued | no, given a READY one-PR check at this head        |
 
 Sampled actionable feedback and incomplete CI always block certification. Truncated review evidence adds the PR's `updatedAt` to the receipt fingerprint, so an update outside the sample invalidates the receipt and sends the layer through a full one-PR poll. The full one-PR check still surfaces review feedback independently.
 
-The last row covers a PR with more review threads than the summary's 20-thread window, when PR comments, reviews and each sampled thread's replies all fit. The one-PR session writes the receipt only after its full check, which reads every thread, reports `READY` at that head, and only from the summary read in the same GraphQL request. A summary fetched later could hash a review revision the full check never saw, so it gets no exception. The stack side then accepts the truncated sample for a receipt recorded at the same head, provided the annotation probe succeeded and the fingerprint still matches. If the probe fails, the fingerprint falls back to the stored hash and cannot prove the PR is unchanged, so neither side applies the exception. This is best effort. An older thread, outside the window, that is unresolved after the receipt was written is not caught when the receipt is checked: the fingerprint records the sampled threads and the PR's `updatedAt`, not each older thread's resolution. It can stay undetected until the next full one-PR check, which reads every thread and routes the layer back to `triage`. Until then, a repository that requires conversation resolution has GitHub refuse the merge.
+The last row covers a PR with more review threads than the summary's 20-thread window, when PR comments, reviews and each sampled thread's replies all fit. The one-PR session writes the receipt only after its full check, which reads every thread, reports `READY` at that head, and only from the summary read in the same GraphQL request. A summary fetched later could hash a review revision the full check never saw, so it gets no exception. The stack side then accepts the truncated sample for a receipt recorded at the same head, provided the layer is not queued (a queued layer skips the `BLOCKED` check), the annotation probe succeeded, and the fingerprint still matches. Only a layer with such a receipt runs the probe for this exception. If the probe fails, the fingerprint falls back to the stored hash and cannot prove the PR is unchanged, so neither side applies the exception. This is best effort. An older thread, outside the window, that is unresolved after the receipt was written is not caught when the receipt is checked: the fingerprint records the sampled threads and the PR's `updatedAt`, not each older thread's resolution. It can stay undetected until the next full one-PR check, which reads every thread and routes the layer back to `triage`. Until then, a repository that requires conversation resolution has GitHub refuse the merge.
 
 ## Per-tick budget
 

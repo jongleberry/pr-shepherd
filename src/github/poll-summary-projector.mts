@@ -19,11 +19,7 @@ import { applyUnseenCheckAnnotations } from "./poll-summary-annotations.mts";
 import { isCurrentSummaryReady } from "./poll-summary-readiness.mts";
 import { applyOpenCheckBlockers } from "./poll-summary-check-blockers.mts";
 import { normalizePollSummaryState, routePollSummary } from "./poll-summary-route.mts";
-import {
-  annotationProbeUnavailable,
-  hydrateReadyAnnotationProbe,
-  readyFingerprint,
-} from "./poll-summary-annotation-probe.mts";
+import * as probe from "./poll-summary-annotation-probe.mts";
 import {
   applyPendingWorkflowSuites,
   applyUnreportedRequiredChecks,
@@ -113,24 +109,25 @@ export async function summarizePollSummaryPr(
         baseRefName: raw.stack.baseRefName,
       }
     : undefined;
-  if (opts.stackPrNumber !== undefined) await hydrateReadyAnnotationProbe(raw, repo, review);
   const receipt =
     opts.stackPrNumber === undefined
       ? null
       : await readReadyReceipt({ owner: repo.owner, repo: repo.name, pr: raw.number });
-  const fingerprint =
-    opts.stackPrNumber === undefined
-      ? null
-      : readyFingerprint(raw, receipt?.readinessFingerprint ?? null);
+  // Its one-PR check read every thread; queued layers skip BLOCKED, so they get no exception.
+  const olderThreadsSettled = receipt?.headRefOid === raw.headRefOid && !raw.isInMergeQueue;
+  if (opts.stackPrNumber !== undefined)
+    await probe.hydrateReadyAnnotationProbe(raw, repo, review, olderThreadsSettled);
   // A queued PR's base can advance. Keep the receipt base while the probe is complete.
   const receiptFingerprint =
-    raw.isInMergeQueue && receipt
-      ? readyFingerprint({ ...raw, baseRefOid: receipt.baseRefOid }, receipt.readinessFingerprint)
-      : fingerprint;
+    opts.stackPrNumber === undefined
+      ? null
+      : probe.readyFingerprint(
+          raw.isInMergeQueue && receipt ? { ...raw, baseRefOid: receipt.baseRefOid } : raw,
+          receipt?.readinessFingerprint ?? null,
+        );
   const currentReady = isCurrentSummaryReady(raw, checks, review, {
     allowQueuedProgress: opts.stackPrNumber !== undefined && raw.isInMergeQueue,
-    // Its one-PR check read every thread; only a probed fingerprint proves nothing changed.
-    olderThreadsSettled: receipt?.headRefOid === raw.headRefOid && !annotationProbeUnavailable(raw),
+    olderThreadsSettled: olderThreadsSettled && !probe.annotationProbeUnavailable(raw),
   });
   const readyReceipt =
     receiptFingerprint !== null &&

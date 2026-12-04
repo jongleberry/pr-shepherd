@@ -21,7 +21,10 @@ import { classifyItem, loadSeenMap } from "../../state/seen-comments.mts";
 import { withIterateApiUsage } from "./run.mts";
 import { fetchRawSummaryPr } from "../../github/poll-summary.mts";
 import { summarizePollSummaryPr } from "../../github/poll-summary-projector.mts";
-import { annotationProbeUnavailable } from "../../github/poll-summary-annotation-probe.mts";
+import {
+  annotationProbeUnavailable,
+  hydrateAnnotationTotals,
+} from "../../github/poll-summary-annotation-probe.mts";
 import { fingerprintRawSummaryPr } from "../../github/poll-summary-fingerprint.mts";
 import { currentQueueRemovalEvent } from "../../github/poll-summary-queue-removal.mts";
 import { freshSummaryRegression } from "./fresh-summary-regression.mts";
@@ -576,6 +579,9 @@ async function recordReadyReceipt(
         reason: `the head moved (report ${short(report.headSha)}, fresh ${short(raw.headRefOid)})`,
         regressed: true,
       };
+    // The stack side probes an overflowing same-head layer, so hash the same evidence here.
+    if (raw === context?.getReceiptSummary() && raw.reviewThreads?.pageInfo.hasPreviousPage)
+      await hydrateAnnotationTotals(raw, { owner: key.owner, name: key.repo });
     // Summarize hydrates annotation totals onto the snapshot; hash only after,
     // so the stored hash matches the stack side's (which hashes hydrated evidence).
     summary = await summarizePollSummaryPr(

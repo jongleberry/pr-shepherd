@@ -98,6 +98,13 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
     expect(item.readyReceipt).toBeUndefined();
   });
 
+  it("is not current for a queued layer, which skips the BLOCKED check", async () => {
+    vi.mocked(readReadyReceipt).mockResolvedValue(receipt(head));
+    const queued = raw({ isInMergeQueue: true, mergeable: "UNKNOWN", mergeStateStatus: "BLOCKED" });
+    const item = await summarizePollSummaryPr(queued, repo, { stackPrNumber: 42, merge: true });
+    expect(item.readyReceipt).toBeUndefined();
+  });
+
   it("is not current once the PR changes after the receipt", async () => {
     vi.mocked(readReadyReceipt).mockResolvedValue(receipt(head));
     const item = await summarizePollSummaryPr(raw({ updatedAt: "2026-12-04T10:05:00Z" }), repo, {
