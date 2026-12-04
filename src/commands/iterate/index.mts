@@ -21,7 +21,10 @@ import { classifyItem, loadSeenMap } from "../../state/seen-comments.mts";
 import { withIterateApiUsage } from "./run.mts";
 import { fetchRawSummaryPr } from "../../github/poll-summary.mts";
 import { summarizePollSummaryPr } from "../../github/poll-summary-projector.mts";
-import { annotationProbeUnavailable } from "../../github/poll-summary-annotation-probe.mts";
+import {
+  annotationProbeUnavailable,
+  hydrateAnnotationTotals,
+} from "../../github/poll-summary-annotation-probe.mts";
 import { fingerprintRawSummaryPr } from "../../github/poll-summary-fingerprint.mts";
 import { currentQueueRemovalEvent } from "../../github/poll-summary-queue-removal.mts";
 import { freshSummaryRegression } from "./fresh-summary-regression.mts";
@@ -576,6 +579,9 @@ async function recordReadyReceipt(
         reason: `the head moved (report ${short(report.headSha)}, fresh ${short(raw.headRefOid)})`,
         regressed: true,
       };
+    // The stack side probes an overflowing same-head layer, so hash the same evidence here.
+    if (raw === context?.getReceiptSummary() && raw.reviewThreads?.pageInfo.hasPreviousPage)
+      await hydrateAnnotationTotals(raw, { owner: key.owner, name: key.repo });
     // Summarize hydrates annotation totals onto the snapshot; hash only after,
     // so the stored hash matches the stack side's (which hashes hydrated evidence).
     summary = await summarizePollSummaryPr(
@@ -601,11 +607,18 @@ async function recordReadyReceipt(
     return failed(
       `base moved (report ${short(report.baseRefOid)}, fresh ${short(raw.baseRefOid)})`,
     );
-  if (!isCurrentSummaryReady(raw, checks, review)) {
+  // The full check read every thread and found all resolved (READY alone does not say so: an
+  // unresolved thread that is not review work leaves it READY). That covers threads older than
+  // the compact window, but only for the summary read in the same request: a later read could
+  // hash a review revision the full check never saw (best effort: see `olderThreadsOnlyGap`).
+  const olderThreadsSettled =
+    raw === context?.getReceiptSummary() &&
+    report.mergeStatus.mergeRequirements?.conversationsResolved.resolved === true;
+  if (!isCurrentSummaryReady(raw, checks, review, { olderThreadsSettled })) {
     const onlyBlocked =
       raw.mergeStateStatus === "BLOCKED" &&
       !raw.isInMergeQueue &&
-      isCurrentSummaryReady(raw, checks, review, { allowBlocked: true });
+      isCurrentSummaryReady(raw, checks, review, { allowBlocked: true, olderThreadsSettled });
     return onlyBlocked
       ? { status: "blocked" }
       : failed("fresh summary is not ready (checks, review, or merge state changed)");
@@ -637,6 +650,7 @@ async function recordReadyReceipt(
       ...(removalEvent?.id && {
         acknowledgedQueueRemovalId: removalEvent.id,
       }),
+      ...(olderThreadsSettled && { allThreadsResolved: true as const }),
       recordedAtUnix: Math.floor(Date.now() / 1000),
     });
     return { status: "written" };
@@ -652,8 +666,23 @@ async function revalidateReadyReceipt(
   hasReadinessWork: boolean,
   context?: ReturnType<typeof createCheckExecutionContext>,
 ): Promise<boolean> {
-  const receipt = await readReadyReceipt(key);
+  let receipt = await readReadyReceipt(key);
   if (!receipt) return false;
+  // A full check that no longer finds every thread resolved withdraws the older-threads
+  // assurance, even while the plain READY receipt stays current.
+  if (
+    receipt.allThreadsResolved &&
+    report.mergeStatus.mergeRequirements?.conversationsResolved.resolved !== true
+  ) {
+    const { allThreadsResolved: _withdrawn, ...withdrawn } = receipt;
+    try {
+      await writeReadyReceipt(withdrawn);
+      receipt = withdrawn;
+    } catch {
+      await clearReadyReceipt(key);
+      return false;
+    }
+  }
   const retainQueuedReceipt =
     report.mergeQueue?.inQueue === true &&
     report.mergeStatus.state === "OPEN" &&
@@ -680,6 +709,8 @@ async function revalidateReadyReceipt(
     if (annotationProbeUnavailable(raw)) {
       const sameHead = raw.headRefOid === report.headSha;
       const sameBase = retainQueuedReceipt || raw.baseRefOid === report.baseRefOid;
+      // No exception for older threads here: without the probe the receipt cannot be
+      // re-fingerprinted, so a truncated sample must not keep it.
       const stillReady = isCurrentSummaryReady(raw, summary.checks ?? {}, summary.review ?? {});
       if (!sameHead || !sameBase || !stillReady) {
         await clearReadyReceipt(key);

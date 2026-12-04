@@ -3,7 +3,7 @@ import { loadConfig } from "../config/load.mts";
 import { updateReadyDelay } from "../commands/ready-delay.mts";
 import { formatPrUrl } from "../pr-reference.mts";
 import { loadSeenMap } from "../state/seen-comments.mts";
-import { isReadyReceiptCurrent, readReadyReceipt } from "../state/ready-receipts.mts";
+import * as receipts from "../state/ready-receipts.mts";
 import type {
   MergeStateStatus,
   PollSummaryCommandOptions,
@@ -19,7 +19,7 @@ import { applyUnseenCheckAnnotations } from "./poll-summary-annotations.mts";
 import { isCurrentSummaryReady } from "./poll-summary-readiness.mts";
 import { applyOpenCheckBlockers } from "./poll-summary-check-blockers.mts";
 import { normalizePollSummaryState, routePollSummary } from "./poll-summary-route.mts";
-import { hydrateReadyAnnotationProbe, readyFingerprint } from "./poll-summary-annotation-probe.mts";
+import * as probe from "./poll-summary-annotation-probe.mts";
 import {
   applyPendingWorkflowSuites,
   applyUnreportedRequiredChecks,
@@ -109,26 +109,30 @@ export async function summarizePollSummaryPr(
         baseRefName: raw.stack.baseRefName,
       }
     : undefined;
-  if (opts.stackPrNumber !== undefined) await hydrateReadyAnnotationProbe(raw, repo, review);
   const receipt =
     opts.stackPrNumber === undefined
       ? null
-      : await readReadyReceipt({ owner: repo.owner, repo: repo.name, pr: raw.number });
-  const fingerprint =
-    opts.stackPrNumber === undefined
-      ? null
-      : readyFingerprint(raw, receipt?.readinessFingerprint ?? null);
+      : await receipts.readReadyReceipt({ owner: repo.owner, repo: repo.name, pr: raw.number });
+  // Queued layers skip BLOCKED, so they get no exception; others cost no extra probe.
+  const olderThreadsSettled =
+    !raw.isInMergeQueue && receipts.receiptResolvedAllThreads(receipt, raw);
+  if (opts.stackPrNumber !== undefined)
+    await probe.hydrateReadyAnnotationProbe(raw, repo, review, olderThreadsSettled);
   // A queued PR's base can advance. Keep the receipt base while the probe is complete.
   const receiptFingerprint =
-    raw.isInMergeQueue && receipt
-      ? readyFingerprint({ ...raw, baseRefOid: receipt.baseRefOid }, receipt.readinessFingerprint)
-      : fingerprint;
+    opts.stackPrNumber === undefined
+      ? null
+      : probe.readyFingerprint(
+          raw.isInMergeQueue && receipt ? { ...raw, baseRefOid: receipt.baseRefOid } : raw,
+          receipt?.readinessFingerprint ?? null,
+        );
   const currentReady = isCurrentSummaryReady(raw, checks, review, {
     allowQueuedProgress: opts.stackPrNumber !== undefined && raw.isInMergeQueue,
+    olderThreadsSettled: olderThreadsSettled && !probe.annotationProbeUnavailable(raw),
   });
   const readyReceipt =
     receiptFingerprint !== null &&
-    isReadyReceiptCurrent(receipt, {
+    receipts.isReadyReceiptCurrent(receipt, {
       headRefOid: raw.headRefOid,
       baseRefOid: raw.isInMergeQueue && receipt ? receipt.baseRefOid : raw.baseRefOid,
       readinessFingerprint: receiptFingerprint,

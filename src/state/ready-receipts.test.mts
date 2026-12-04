@@ -61,6 +61,15 @@ describe("ready receipts", () => {
     );
   });
 
+  it("round-trips the all-threads-resolved marker and rejects any other value", async () => {
+    const read = { ...receipt, allThreadsResolved: true as const };
+    await writeReadyReceipt(read);
+    await expect(readReadyReceipt(key)).resolves.toEqual(read);
+    await expect(
+      writeReadyReceipt({ ...receipt, allThreadsResolved: false as unknown as true }),
+    ).rejects.toThrow("Invalid ready receipt");
+  });
+
   it("returns null for malformed or mismatched receipts", async () => {
     await writeReadyReceipt(receipt);
 
