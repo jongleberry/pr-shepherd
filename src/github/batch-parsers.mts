@@ -148,7 +148,7 @@ export function parseRawPr(
     return review;
   });
   const changesRequestedReviews: Review[] = allChangesRequestedReviews.filter(
-    (r) => !crDone.has(r.author),
+    (r) => !crDone.has(r.author.toLowerCase()),
   );
 
   const reviewSummaries: Review[] = rawReviewSummaryNodes

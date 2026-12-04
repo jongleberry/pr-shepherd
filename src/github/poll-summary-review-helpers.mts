@@ -131,7 +131,7 @@ export function countActionableSummaryReviews(input: {
       continue;
     }
     if (review.state !== "CHANGES_REQUESTED") continue;
-    if (settledAuthors.has(review.author?.login ?? "unknown")) continue;
+    if (settledAuthors.has((review.author?.login ?? "unknown").toLowerCase())) continue;
     if (
       ruleHides(summaryRuleAction(rules, "changes-requested", review), "changes-requested", false)
     )

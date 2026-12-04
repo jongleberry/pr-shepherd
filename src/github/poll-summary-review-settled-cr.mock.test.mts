@@ -48,4 +48,18 @@ describe("changes-requested reviews whose author's latest review settles them", 
     );
     expect(review.actionable).toBe(actionable);
   });
+
+  it("settles them when the latest review spells the login in another case", async () => {
+    const input = {
+      ...withLatest("DISMISSED"),
+      latestReviews: { nodes: [{ author: { login: "CodeRabbitAI" }, state: "DISMISSED" }] },
+    } as RawSummaryPr;
+    expect(latestApprovedLogins([{ login: "CodeRabbitAI", state: "DISMISSED" }])).toEqual(
+      new Set(["coderabbitai"]),
+    );
+    const { review } = await runWithGithubTransport("graphql", () =>
+      evaluatePollSummaryReview(input, new Map(), true),
+    );
+    expect(review.actionable).toBeUndefined();
+  });
 });
