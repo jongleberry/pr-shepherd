@@ -139,7 +139,7 @@ export async function settleSyncMerge(ctx: {
   suffix: string;
   route: NonNullable<ApplyMergeResult["merge_route"]>;
   /** Called on a definite 4xx refusal; true keeps the claim instead of retiring it. */
-  keepOnRefusal?: () => Promise<boolean>;
+  keepOnRefusal?: (refusal: GitHubRequestError) => Promise<boolean>;
 }): Promise<ApplyMergeResult> {
   const { repo, pr, key, record, method, options, factory, suffix, route, keepOnRefusal } = ctx;
   try {
@@ -165,7 +165,7 @@ export async function settleSyncMerge(ctx: {
       error instanceof GitHubRequestError &&
       error.status >= 400 &&
       error.status < 500 &&
-      !(await keepOnRefusal?.())
+      !(await keepOnRefusal?.(error))
     )
       await clearMergeRequestIf(key, record);
     if (options.mergeAction === "default" && isMethodRefusal(error))

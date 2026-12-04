@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitHubRequestError } from "../github/errors.mts";
+import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
 import type { RestMergeOptions } from "../github/rest-merge.mts";
 import { mergeResultFactory } from "./apply-merge-output.mts";
@@ -37,57 +38,54 @@ describe("stackedFailure", () => {
   });
 
   it.each([
-    [new GitHubRequestError("Malformed stack", { status: 200 }), "Malformed stack. Retry"],
-    [new TypeError("fetch failed"), "the stack lookup failed (fetch failed). Retry"],
-    [
-      new GitHubRequestError("throttled", { status: 403, retryAfterSeconds: 60 }),
-      "the stack lookup was rate limited (HTTP 403, secondary limit). Retry the same command after 60s.",
-    ],
-    [
-      new GitHubRequestError("throttled", {
-        status: 403,
-        rateLimit: { remaining: 0, limit: 5000, resetAt: 1_800_000_000 },
-      }),
-      "the stack lookup was rate limited (HTTP 403, primary limit). Retry the same command after 2027-01-15T08:00:00.000Z.",
-    ],
-    [
-      new GitHubRequestError("throttled", { status: 403, responseMessage: "secondary rate limit" }),
-      "the stack lookup was rate limited (HTTP 403, secondary limit). Retry the same command after backing off for at least a minute.",
-    ],
-    [
-      new GitHubRequestError("throttled", {
-        status: 403,
-        responseMessage: "secondary rate limit",
-        rateLimit: { remaining: 4000, limit: 5000, resetAt: 1_800_000_000 },
-      }),
-      "the stack lookup was rate limited (HTTP 403, secondary limit). Retry the same command after backing off for at least a minute.",
-    ],
+    [new GitHubRequestError("Malformed stack", { status: 200 }), false],
+    [new TypeError("fetch failed"), false],
+    ["socket closed", false],
+    [new GitHubRequestError("Service Unavailable", { status: 503, retryAfterSeconds: 30 }), false],
+    [new GitHubRequestError("secondary rate limit", { status: 403, retryAfterSeconds: 60 }), false],
     [
       new GitHubRequestError("Repository not enabled for this session", {
         status: 403,
         responseMessage: "Repository not enabled for this session",
       }),
-      "the session proxy refused the stack lookup (Repository not enabled for this session). Enable repository access",
+      false,
     ],
-    ["socket closed", "the stack lookup failed (socket closed). Retry"],
-  ])("names a lookup failure that is not an access problem: %s", async (error, expected) => {
+    [new GitHubRequestError("Resource not accessible", { status: 403 }), true],
+    [new GitHubRequestError("Not Found", { status: 404 }), true],
+  ])("reports the lookup's own error text: %s", async (error, access) => {
     vi.mocked(readRestStackMembership).mockRejectedValue(error);
     const result = await stackedFailure(ctx, 404);
+    const text = error instanceof Error ? error.message : String(error);
     expect(result?.details.message).toContain(
-      `unavailable (404). The PR is not merged; its request outcome is unknown and no duplicate was submitted. Shepherd could not verify native-stack membership: ${expected}`,
+      `unavailable (404). The PR is not merged; its request outcome is unknown and no duplicate was submitted. Shepherd could not verify native-stack membership: the stack lookup failed (${text}).`,
     );
-    expect(result?.details.message).not.toContain("stack-read access");
+    expect(result?.details.message?.includes("stack-read access")).toBe(access);
   });
 });
 
 describe("keepRefusedFallback", () => {
   it("retires a refused fallback only for a confirmed standalone PR", async () => {
+    const refused = new GitHubRequestError("Head branch was modified", { status: 409 });
     vi.mocked(readRestStackMembership).mockResolvedValue(null);
-    await expect(keepRefusedFallback(ctx, 403)).resolves.toBe(false);
+    await expect(keepRefusedFallback(ctx, 403, refused)).resolves.toBe(false);
     vi.mocked(readRestStackMembership).mockResolvedValue(stack);
-    await expect(keepRefusedFallback(ctx, 403)).resolves.toBe(true);
+    await expect(keepRefusedFallback(ctx, 403, refused)).resolves.toBe(true);
     vi.mocked(readRestStackMembership).mockRejectedValue(new TypeError("fetch failed"));
-    await expect(keepRefusedFallback(ctx, 403)).resolves.toBe(true);
+    await expect(keepRefusedFallback(ctx, 403, refused)).resolves.toBe(true);
+  });
+
+  it("keeps the record after a stack refusal even when membership then reads standalone", async () => {
+    vi.mocked(readRestStackMembership).mockResolvedValue(null);
+    const stackRefusal = new GitHubRequestError("405", {
+      status: 405,
+      responseMessage: '{"message":"Pull request in a stack must be merged asynchronously"}',
+    });
+    await expect(keepRefusedFallback(ctx, 403, stackRefusal)).resolves.toBe(true);
+    const methodRefusal = new GitHubRequestError("405", {
+      status: 405,
+      responseMessage: '{"message":"Merge commits are not allowed on this repository."}',
+    });
+    await expect(keepRefusedFallback(ctx, 403, methodRefusal)).resolves.toBe(false);
   });
 });
 
@@ -109,11 +107,23 @@ describe("supersedeRefusal", () => {
       exitCode: lookup.exitCode,
       cause: lookup,
     });
-    await expect(refusal).rejects.toThrow(/HTTP 502.*reconcile the persisted request/);
+    await expect(refusal).rejects.toThrow(/unavailable.*reconcile the persisted request/);
   });
 
-  it("rethrows a lookup failure that is not a GitHub request error", async () => {
-    vi.mocked(readRestStackMembership).mockRejectedValue(new TypeError("fetch failed"));
-    await expect(supersedeRefusal(102, repo)).rejects.toThrow("fetch failed");
+  it("adds the reconciliation step to a transport failure and keeps it as the cause", async () => {
+    const lookup = new TypeError("fetch failed");
+    vi.mocked(readRestStackMembership).mockRejectedValue(lookup);
+    const refusal = supersedeRefusal(102, repo);
+    await expect(refusal).rejects.not.toBeInstanceOf(ShepherdError);
+    await expect(refusal).rejects.toMatchObject({ cause: lookup });
+    await expect(refusal).rejects.toThrow(/fetch failed.*reconcile the persisted request/);
+  });
+
+  it("keeps a Shepherd error's exit code", async () => {
+    const lookup = new ShepherdError("deadline exceeded", EXIT.UNAVAILABLE);
+    vi.mocked(readRestStackMembership).mockRejectedValue(lookup);
+    const refusal = supersedeRefusal(102, repo);
+    await expect(refusal).rejects.toMatchObject({ exitCode: EXIT.UNAVAILABLE, cause: lookup });
+    await expect(refusal).rejects.toThrow(/deadline exceeded.*reconcile the persisted request/);
   });
 });

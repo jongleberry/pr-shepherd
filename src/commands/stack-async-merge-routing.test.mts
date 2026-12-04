@@ -23,7 +23,7 @@ describe("asynchronous merge routing for a detected stack", () => {
       uncertain: true,
       details: {
         message: expect.stringMatching(
-          /\(403\)\..*could not verify native-stack membership: the stack lookup returned HTTP 403\. Check REST stack-read access/,
+          /\(403\)\..*could not verify native-stack membership: the stack lookup failed \(.*403.*\)\. Check REST stack-read access/,
         ),
       },
     });
@@ -42,8 +42,8 @@ describe("asynchronous merge routing for a detected stack", () => {
     const result = await apply();
     expect(result).toMatchObject({ status: "failed", uncertain: true });
     expect(result.details.message).toContain("unavailable (404)");
-    expect(result.details.message).toContain(
-      "the stack lookup returned HTTP 502. Retry the same command.",
+    expect(result.details.message).toMatch(
+      /the stack lookup failed \(.*502.*\)\. Retry the same command\./,
     );
     expect(result.details.message).not.toContain("stack-read access");
     await expect(
