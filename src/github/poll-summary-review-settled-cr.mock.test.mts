@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RawSummaryPr } from "./poll-summary-raw.mts";
 import { latestApprovedLogins } from "./batch-parser-helpers.mts";
 import { raw } from "../../test-helpers/github/poll-summary-review-raw.mts";
@@ -14,10 +14,6 @@ vi.mock("../config/load.mts", async (importOriginal) => {
 });
 
 import { evaluatePollSummaryReview } from "./poll-summary-review.mts";
-
-beforeEach(() => {
-  vi.stubEnv("CLAUDE_CODE_REMOTE", "false");
-});
 
 // no-mistakes#5486 (issue #883): a bot's two older CHANGES_REQUESTED reviews, then its latest
 // review dismissed. The full check drops both, so the summary must too, or a stack layer's READY
@@ -82,6 +78,21 @@ describe("changes-requested reviews whose author's latest review settles them", 
       evaluatePollSummaryReview(input, new Map(), true),
     );
     // The authorless request still counts; the named reviewer's own approval settles theirs.
+    expect(review.actionable).toBe(1);
+  });
+
+  it("keeps a request from a reviewer named Unknown when only an authorless review was dismissed", async () => {
+    const named = {
+      ...changesRequested("cr-unknown"),
+      author: { login: "Unknown", __typename: "User" },
+    };
+    const input = {
+      ...raw({ reviews: [named] }),
+      latestReviews: { nodes: [{ author: null, state: "DISMISSED" }] },
+    } as RawSummaryPr;
+    const { review } = await runWithGithubTransport("graphql", () =>
+      evaluatePollSummaryReview(input, new Map(), true),
+    );
     expect(review.actionable).toBe(1);
   });
 });
