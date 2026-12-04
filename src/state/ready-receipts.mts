@@ -23,10 +23,11 @@ export interface ReadyReceipt {
   /** Exact merge-queue removal observed by the one-PR session, if any. */
   acknowledgedQueueRemovalId?: string;
   /**
-   * The READY full check read every review thread for the summary hashed here (same request).
-   * Only such a receipt vouches for threads older than the compact summary's window.
+   * The READY full check read every review thread, for the summary hashed here (same request),
+   * and found all of them resolved. Only such a receipt vouches for threads older than the
+   * compact summary's window.
    */
-  allThreadsRead?: true;
+  allThreadsResolved?: true;
   recordedAtUnix: number;
 }
 
@@ -105,13 +106,13 @@ export function isReadyReceiptCurrent(
   );
 }
 
-/** The receipt's full check read every review thread at exactly these commits. */
-export function receiptReadAllThreads(
+/** The receipt's full check found every review thread resolved at exactly these commits. */
+export function receiptResolvedAllThreads(
   receipt: ReadyReceipt | null,
   current: { headRefOid: string; baseRefOid: string },
 ): boolean {
   return (
-    receipt?.allThreadsRead === true &&
+    receipt?.allThreadsResolved === true &&
     receipt.headRefOid === current.headRefOid &&
     receipt.baseRefOid === current.baseRefOid
   );
@@ -146,7 +147,7 @@ function isReadyReceipt(value: unknown): value is ReadyReceipt {
     (candidate.acknowledgedQueueRemovalId === undefined ||
       (typeof candidate.acknowledgedQueueRemovalId === "string" &&
         candidate.acknowledgedQueueRemovalId.length > 0)) &&
-    (candidate.allThreadsRead === undefined || candidate.allThreadsRead === true) &&
+    (candidate.allThreadsResolved === undefined || candidate.allThreadsResolved === true) &&
     typeof candidate.recordedAtUnix === "number" &&
     Number.isFinite(candidate.recordedAtUnix)
   );

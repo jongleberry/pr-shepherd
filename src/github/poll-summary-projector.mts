@@ -114,7 +114,8 @@ export async function summarizePollSummaryPr(
       ? null
       : await receipts.readReadyReceipt({ owner: repo.owner, repo: repo.name, pr: raw.number });
   // Queued layers skip BLOCKED, so they get no exception; others cost no extra probe.
-  const olderThreadsSettled = !raw.isInMergeQueue && receipts.receiptReadAllThreads(receipt, raw);
+  const olderThreadsSettled =
+    !raw.isInMergeQueue && receipts.receiptResolvedAllThreads(receipt, raw);
   if (opts.stackPrNumber !== undefined)
     await probe.hydrateReadyAnnotationProbe(raw, repo, review, olderThreadsSettled);
   // A queued PR's base can advance. Keep the receipt base while the probe is complete.

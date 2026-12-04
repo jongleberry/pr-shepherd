@@ -56,7 +56,7 @@ function raw(overrides: Partial<RawSummaryPr> = {}): RawSummaryPr {
   };
 }
 
-const receipt = (headRefOid: string, allThreadsRead = true, baseRefOid = base) => ({
+const receipt = (headRefOid: string, allThreadsResolved = true, baseRefOid = base) => ({
   version: 1 as const,
   owner: repo.owner,
   repo: repo.name,
@@ -66,7 +66,7 @@ const receipt = (headRefOid: string, allThreadsRead = true, baseRefOid = base) =
   status: "READY" as const,
   isDraft: false as const,
   readinessFingerprint: fingerprintRawSummaryPr(raw())!,
-  ...(allThreadsRead && { allThreadsRead: true as const }),
+  ...(allThreadsResolved && { allThreadsResolved: true as const }),
   recordedAtUnix: 1,
 });
 

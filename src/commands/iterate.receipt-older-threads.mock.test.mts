@@ -93,9 +93,28 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
       expect.objectContaining({
         headRefOid: "head-1",
         readinessFingerprint: "fp-1",
-        allThreadsRead: true,
+        allThreadsResolved: true,
       }),
     );
+  });
+
+  it("is not written when the full check found an unresolved thread that is not work", async () => {
+    const unresolved = makeReport({
+      ...report,
+      mergeStatus: {
+        ...report.mergeStatus,
+        mergeRequirements: {
+          ...report.mergeStatus.mergeRequirements!,
+          conversationsResolved: { resolved: false, unresolvedCount: 1, required: true },
+        },
+      },
+    });
+    mockRunCheck.mockImplementation(async (_opts, context) => {
+      context?.setReceiptSummary(raw as never);
+      return unresolved;
+    });
+    await runIterate(makeOpts());
+    expect(mockWriteReadyReceipt).not.toHaveBeenCalled();
   });
 
   it("is not written from a later summary read, which the full check never saw", async () => {

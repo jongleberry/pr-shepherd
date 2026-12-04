@@ -607,10 +607,13 @@ async function recordReadyReceipt(
     return failed(
       `base moved (report ${short(report.baseRefOid)}, fresh ${short(raw.baseRefOid)})`,
     );
-  // The READY report's full check read every thread, so it covers threads older than the
-  // compact window, but only for the summary read in the same request: a later read could
+  // The full check read every thread and found all resolved (READY alone does not say so: an
+  // unresolved thread that is not review work leaves it READY). That covers threads older than
+  // the compact window, but only for the summary read in the same request: a later read could
   // hash a review revision the full check never saw (best effort: see `olderThreadsOnlyGap`).
-  const olderThreadsSettled = raw === context?.getReceiptSummary();
+  const olderThreadsSettled =
+    raw === context?.getReceiptSummary() &&
+    report.mergeStatus.mergeRequirements?.conversationsResolved.resolved === true;
   if (!isCurrentSummaryReady(raw, checks, review, { olderThreadsSettled })) {
     const onlyBlocked =
       raw.mergeStateStatus === "BLOCKED" &&
@@ -647,7 +650,7 @@ async function recordReadyReceipt(
       ...(removalEvent?.id && {
         acknowledgedQueueRemovalId: removalEvent.id,
       }),
-      ...(olderThreadsSettled && { allThreadsRead: true as const }),
+      ...(olderThreadsSettled && { allThreadsResolved: true as const }),
       recordedAtUnix: Math.floor(Date.now() / 1000),
     });
     return { status: "written" };
