@@ -36,4 +36,32 @@ describe("supersedesUnreadableDefault", () => {
   it("does not qualify a request whose synchronous fallback was sent", () => {
     expect(supersedesUnreadableDefault({ ...unreadable, syncMergeSent: true }, retry)).toBe(false);
   });
+
+  it("preserves a request with detected native-stack membership", () => {
+    expect(
+      supersedesUnreadableDefault(
+        { ...unreadable, stackHeads: [{ pr: 1, headRefOid: mergeHead }] },
+        retry,
+      ),
+    ).toBe(false);
+  });
+
+  it("preserves a legacy request with an explicit stack guard", () => {
+    expect(
+      supersedesUnreadableDefault(
+        {
+          ...unreadable,
+          options: {
+            ...unreadable.options,
+            expectedStack: {
+              number: 1,
+              baseRefName: "main",
+              prefix: [{ pr: 1, headRefName: "topic", headRefOid: mergeHead, baseRefName: "main" }],
+            },
+          },
+        },
+        retry,
+      ),
+    ).toBe(false);
+  });
 });

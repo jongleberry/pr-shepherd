@@ -56,7 +56,7 @@ describe("expected native-stack merge context over HTTP", () => {
   it("rejects native membership disappearing during receipt validation", async () => {
     const fixture = await stackedServer();
     await certify([101, 102]);
-    fixture.dropStackDuringValidation = true;
+    fixture.stackChange = "drop-on-settings";
     await expect(apply()).rejects.toThrow();
     expect(mutations()).toEqual([]);
     expect(await readMergeRequest(key)).toBeNull();

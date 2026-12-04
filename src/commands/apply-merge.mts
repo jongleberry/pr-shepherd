@@ -6,6 +6,7 @@ import {
   sameMergeOptions,
 } from "./apply-merge-options.mts";
 import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
+import { supersedeRefusal } from "./apply-merge-stack-membership.mts";
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
@@ -120,15 +121,26 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
     claimId: randomUUID(),
   };
-  const validatedHeads = await validateRestStackMergeReadiness(
-    pr,
-    repo,
-    input.requireSha,
-    input.expectedStack,
-  );
+  // A stacked PR can never replace its unreadable request, so membership alone decides, before
+  // any READY-receipt check could send the caller to `stack --merge`. A replacement confirmed
+  // standalone needs no stack readiness reads.
+  const blocked = supersede ? await supersedeRefusal(pr, repo) : null;
+  if (blocked) return failed(blocked, true);
+  const validate = () =>
+    validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
+  let validatedHeads = supersede ? null : await validate();
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
-  const cachedMethod = existing ? undefined : await cachedDefaultMethod(repo, pull, options);
+  let cachedMethod =
+    existing || validatedHeads ? undefined : await cachedDefaultMethod(repo, pull, options);
+  // A PR can join a stack (`gh stack link`) while the cached method resolves, and GitHub refuses a
+  // synchronous merge for a stacked PR. Readiness validation is the recheck: a stack it validates
+  // (READY receipts included) goes async with that baseline; a PR it finds standalone keeps the
+  // cached route, where GitHub's own refusal guards a later join.
+  if (cachedMethod) {
+    validatedHeads = await validate();
+    if (validatedHeads) cachedMethod = undefined;
+  }
   // The request binds only the top head, so re-read every layer right before submitting. This runs
   // before the claim: a refusal then leaves no durable record, and an unreadable re-read throws, so
   // the same command can be rerun and re-check instead of replaying a recorded failure.
@@ -147,6 +159,8 @@ async function submitApplyMerge(
   // A recovered successor may carry an older or absent baseline; resumes must compare against the
   // heads this run just checked.
   if (validatedHeads) record = { ...record, stackHeads: validatedHeads };
+  // A PR that joins a stack after the membership check above gets a definite refusal, which
+  // retires this unsent claim; the next run validates it as a stack layer and submits async.
   if (cachedMethod)
     return settleSyncMerge({
       repo,

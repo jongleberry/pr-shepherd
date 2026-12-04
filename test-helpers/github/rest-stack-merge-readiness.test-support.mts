@@ -6,6 +6,7 @@ import { fingerprintRawSummaryPr } from "../../src/github/poll-summary-fingerpri
 import { writeReadyReceipt } from "../../src/state/ready-receipts.mts";
 import { runApplyMerge } from "../../src/commands/apply-merge.mts";
 import type { RestMergeStackGuard } from "../../src/github/rest-merge.mts";
+import { onSettingsRead, syncMerge, type StackChange } from "./stack-hooks.test-support.mts";
 
 export const lowerSha = "a".repeat(40);
 export const upperSha = "c".repeat(40);
@@ -24,10 +25,9 @@ export const expectedStack: RestMergeStackGuard = {
   ],
 };
 
-export async function stackedServer() {
+export async function stackedServer(submitsDefault = false) {
   const fixture = {
     nativeStack: structuredClone(stack) as typeof stack | null,
-    dropStackDuringValidation: false,
     changeMembershipAfterFinalTopology: false,
     changeMembershipAfterInitialTopology: undefined as "identity" | "trunk" | undefined,
     viewerReads: 0,
@@ -48,10 +48,14 @@ export async function stackedServer() {
     /** The Nth read of PR 101 fails with a 500; 0 never fails. */
     failLowerAtRead: 0,
     stackListReads: 0,
+    stackListStatus: 200,
     /** Runs on the Nth stack-list read, before it is served, so every later read sees the change. */
     mutateStackAtListRead: 0,
     mutateStack: undefined as undefined | (() => void),
     changeFinalTopology: false,
+    mergeStatus: 200,
+    allowMergeCommit: !submitsDefault,
+    stackChange: undefined as StackChange | undefined,
   };
   await serve((request, response) => {
     const path = request.path.split("?")[0];
@@ -73,6 +77,7 @@ export async function stackedServer() {
           : JSON.stringify({ message: fixture.viewerMessage }),
       );
     } else if (path === `${prefix}/stacks`) {
+      response.statusCode = fixture.stackListStatus;
       fixture.stackListReads += 1;
       if (fixture.stackListReads === fixture.mutateStackAtListRead) fixture.mutateStack?.();
       response.end(JSON.stringify(fixture.nativeStack ? [fixture.nativeStack] : []));
@@ -124,29 +129,32 @@ export async function stackedServer() {
       );
     } else if (path === prefix) {
       if (fixture.changeDuringValidation) fixture.upperHeadSha = "d".repeat(40);
-      if (fixture.dropStackDuringValidation) fixture.nativeStack = null;
+      onSettingsRead(fixture, stack);
       response.end(
-        '{"allow_merge_commit":true,"allow_squash_merge":true,"allow_rebase_merge":false}',
+        JSON.stringify({ allow_merge_commit: fixture.allowMergeCommit, allow_squash_merge: true }),
       );
-    } else if (path?.endsWith("/protection")) response.end("{}");
-    else if (path?.endsWith("check-runs")) response.end('{"total_count":0,"check_runs":[]}');
+    } else if (path?.endsWith("/protection")) {
+      response.statusCode = submitsDefault ? 404 : 200;
+      response.end(submitsDefault ? '{"message":"Branch not protected"}' : "{}");
+    } else if (path?.endsWith("check-runs")) response.end('{"total_count":0,"check_runs":[]}');
     else if (path?.endsWith("check-suites")) response.end('{"total_count":0,"check_suites":[]}');
     else if (path?.endsWith("actions/runs")) response.end('{"total_count":0,"workflow_runs":[]}');
     else if (path?.includes("/merge-async") && ["PUT", "GET"].includes(request.method)) {
-      response.statusCode = request.method === "PUT" ? 202 : 200;
+      response.statusCode = request.method === "PUT" ? 202 : fixture.mergeStatus;
       response.end(
         JSON.stringify({
           status: "pending",
           details: {
             uuid: "630b9d5e-3f2a-4f7e-8b0c-2d5f9a8c1e42",
             expected_head_sha: upperSha,
-            merge_action: "direct_merge",
-            merge_method: "squash",
+            merge_action: submitsDefault ? "default" : "direct_merge",
+            ...(!submitsDefault && { merge_method: "squash" }),
             bypass_rules: false,
           },
         }),
       );
-    } else response.end("[]");
+    } else if (path === `${prefix}/pulls/102/merge`) syncMerge(response, fixture, stack);
+    else response.end("[]");
   });
   return fixture;
 }
@@ -172,14 +180,17 @@ export async function certify(prs: number[]) {
     }
   });
 }
-export const apply = (guard?: RestMergeStackGuard) =>
+export const apply = (
+  guard?: RestMergeStackGuard,
+  mergeAction = "direct_merge" as "direct_merge" | "default",
+) =>
   runWithGithubTransport("rest", () =>
     runApplyMerge({
       prNumber: 102,
       targetRepository: repo,
       requireSha: upperSha,
-      mergeAction: "direct_merge",
-      mergeMethod: "squash",
+      mergeAction,
+      ...(mergeAction === "direct_merge" && { mergeMethod: "squash" }),
       ...(guard && { expectedStack: guard }),
     }),
   );

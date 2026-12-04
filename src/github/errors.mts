@@ -124,6 +124,8 @@ export class GitHubRequestError extends ShepherdError {
        * an availability or permission problem).
        */
       exitCodeOverride?: number;
+      /** The error this one wraps. */
+      cause?: unknown;
     },
   ) {
     super(
@@ -137,6 +139,7 @@ export class GitHubRequestError extends ShepherdError {
           opts.retryAfterSeconds,
           opts.graphqlErrors,
         ),
+      opts.cause === undefined ? undefined : { cause: opts.cause },
     );
     this.name = "GitHubRequestError";
     this.status = opts.status;
