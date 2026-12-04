@@ -19,7 +19,11 @@ import { applyUnseenCheckAnnotations } from "./poll-summary-annotations.mts";
 import { isCurrentSummaryReady } from "./poll-summary-readiness.mts";
 import { applyOpenCheckBlockers } from "./poll-summary-check-blockers.mts";
 import { normalizePollSummaryState, routePollSummary } from "./poll-summary-route.mts";
-import { hydrateReadyAnnotationProbe, readyFingerprint } from "./poll-summary-annotation-probe.mts";
+import {
+  annotationProbeUnavailable,
+  hydrateReadyAnnotationProbe,
+  readyFingerprint,
+} from "./poll-summary-annotation-probe.mts";
 import {
   applyPendingWorkflowSuites,
   applyUnreportedRequiredChecks,
@@ -125,8 +129,8 @@ export async function summarizePollSummaryPr(
       : fingerprint;
   const currentReady = isCurrentSummaryReady(raw, checks, review, {
     allowQueuedProgress: opts.stackPrNumber !== undefined && raw.isInMergeQueue,
-    // The receipt's one-PR check read every thread; its fingerprint is checked below.
-    olderThreadsSettled: receipt?.headRefOid === raw.headRefOid,
+    // Its one-PR check read every thread; only a probed fingerprint proves nothing changed.
+    olderThreadsSettled: receipt?.headRefOid === raw.headRefOid && !annotationProbeUnavailable(raw),
   });
   const readyReceipt =
     receiptFingerprint !== null &&

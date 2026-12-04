@@ -85,6 +85,19 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
     expect(item.readyReceipt).toBeUndefined();
   });
 
+  it("is not current when the annotation probe fails, since nothing proves the PR unchanged", async () => {
+    vi.mocked(readReadyReceipt).mockResolvedValue(receipt(head));
+    const item = await summarizePollSummaryPr(
+      raw({
+        updatedAt: "2026-12-04T10:05:00Z",
+        [Symbol.for("prShepherd.annotationProbeUnavailable")]: true,
+      } as Partial<RawSummaryPr>),
+      repo,
+      { stackPrNumber: 42, merge: true },
+    );
+    expect(item.readyReceipt).toBeUndefined();
+  });
+
   it("is not current once the PR changes after the receipt", async () => {
     vi.mocked(readReadyReceipt).mockResolvedValue(receipt(head));
     const item = await summarizePollSummaryPr(raw({ updatedAt: "2026-12-04T10:05:00Z" }), repo, {

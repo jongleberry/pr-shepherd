@@ -63,22 +63,26 @@ beforeEach(() => {
     shouldCancel: true,
     remainingSeconds: 0,
   });
-  mockRunCheck.mockResolvedValue(
-    makeReport({
-      status: "READY",
-      headSha: "head-1",
-      baseRefOid: "base-1",
-      mergeStatus: {
-        ...makeReport().mergeStatus,
-        mergeStateStatus: "UNSTABLE",
-        mergeRequirements: {
-          approvals: { current: 1, requiredCount: 1 },
-          conversationsResolved: { resolved: true, unresolvedCount: 0, required: true },
-          stack: { number: 7, size: 2, position: 1, baseRefName: "main" },
-        },
-      },
-    }),
-  );
+  // GraphQL answers the summary in the same request as the full check.
+  mockRunCheck.mockImplementation(async (_opts, context) => {
+    context?.setReceiptSummary(raw as never);
+    return report;
+  });
+});
+
+const report = makeReport({
+  status: "READY",
+  headSha: "head-1",
+  baseRefOid: "base-1",
+  mergeStatus: {
+    ...makeReport().mergeStatus,
+    mergeStateStatus: "UNSTABLE",
+    mergeRequirements: {
+      approvals: { current: 1, requiredCount: 1 },
+      conversationsResolved: { resolved: true, unresolvedCount: 0, required: true },
+      stack: { number: 7, size: 2, position: 1, baseRefName: "main" },
+    },
+  },
 });
 
 describe("receipt for a layer whose threads overflow the compact window", () => {
@@ -89,10 +93,19 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
     );
   });
 
+  it("is not written from a later summary read, which the full check never saw", async () => {
+    mockRunCheck.mockResolvedValue(report);
+    const result = await runIterate(makeOpts());
+    expect(mockFetchRawSummaryPr).toHaveBeenCalled();
+    expect(mockWriteReadyReceipt).not.toHaveBeenCalled();
+    expect(result.action === "wait" && result.log).toContain("fresh summary is not ready");
+  });
+
   it("is not written when PR comments also overflow the compact window", async () => {
-    mockFetchRawSummaryPr.mockResolvedValue({
-      ...raw,
-      comments: { ...empty, pageInfo: { hasPreviousPage: true } },
+    const overflowing = { ...raw, comments: { ...empty, pageInfo: { hasPreviousPage: true } } };
+    mockRunCheck.mockImplementation(async (_opts, context) => {
+      context?.setReceiptSummary(overflowing as never);
+      return report;
     });
     const result = await runIterate(makeOpts());
     expect(mockWriteReadyReceipt).not.toHaveBeenCalled();

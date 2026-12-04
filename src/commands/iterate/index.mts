@@ -601,16 +601,15 @@ async function recordReadyReceipt(
     return failed(
       `base moved (report ${short(report.baseRefOid)}, fresh ${short(raw.baseRefOid)})`,
     );
-  // The READY report's full check read every thread at this head, so it covers threads
-  // older than the compact window (best effort: see `olderThreadsOnlyGap`).
-  if (!isCurrentSummaryReady(raw, checks, review, { olderThreadsSettled: true })) {
+  // The READY report's full check read every thread, so it covers threads older than the
+  // compact window, but only for the summary read in the same request: a later read could
+  // hash a review revision the full check never saw (best effort: see `olderThreadsOnlyGap`).
+  const olderThreadsSettled = raw === context?.getReceiptSummary();
+  if (!isCurrentSummaryReady(raw, checks, review, { olderThreadsSettled })) {
     const onlyBlocked =
       raw.mergeStateStatus === "BLOCKED" &&
       !raw.isInMergeQueue &&
-      isCurrentSummaryReady(raw, checks, review, {
-        allowBlocked: true,
-        olderThreadsSettled: true,
-      });
+      isCurrentSummaryReady(raw, checks, review, { allowBlocked: true, olderThreadsSettled });
     return onlyBlocked
       ? { status: "blocked" }
       : failed("fresh summary is not ready (checks, review, or merge state changed)");
@@ -685,9 +684,9 @@ async function revalidateReadyReceipt(
     if (annotationProbeUnavailable(raw)) {
       const sameHead = raw.headRefOid === report.headSha;
       const sameBase = retainQueuedReceipt || raw.baseRefOid === report.baseRefOid;
-      const stillReady = isCurrentSummaryReady(raw, summary.checks ?? {}, summary.review ?? {}, {
-        olderThreadsSettled: sameHead && report.status === "READY" && !hasReadinessWork,
-      });
+      // No exception for older threads here: without the probe the receipt cannot be
+      // re-fingerprinted, so a truncated sample must not keep it.
+      const stillReady = isCurrentSummaryReady(raw, summary.checks ?? {}, summary.review ?? {});
       if (!sameHead || !sameBase || !stillReady) {
         await clearReadyReceipt(key);
         return false;

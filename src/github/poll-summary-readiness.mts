@@ -77,8 +77,9 @@ export function isCurrentSummaryReady(
  * Best effort: a full one-PR check that found every thread resolved vouches for the older
  * threads. An older thread unresolved after that check is not caught here, because the
  * fingerprint records the sampled threads and the PR's `updatedAt`, not each older thread's
- * resolution. The next one-PR check reads every thread and routes it back to triage, and a
- * repository that requires conversation resolution has GitHub refuse the merge meanwhile.
+ * resolution. It can stay undetected until the next full one-PR check, which reads every thread
+ * and routes it back to triage; a repository that requires conversation resolution has GitHub
+ * refuse the merge meanwhile.
  */
 function olderThreadsOnlyGap(raw: RawSummaryPr): boolean {
   return (
