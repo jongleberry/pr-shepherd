@@ -2,9 +2,14 @@ import type { ServerResponse } from "node:http";
 
 /**
  * When the PR leaves or joins the native stack: during the repository settings read (which
- * validation and default-method resolution both make), or as the synchronous merge arrives.
+ * validation and default-method resolution both make), or as the synchronous merge arrives. A
+ * bounce joins for the synchronous merge, which GitHub refuses, and leaves right after it.
  */
-export type StackChange = "drop-on-settings" | "join-on-settings" | "join-on-sync-merge";
+export type StackChange =
+  | "drop-on-settings"
+  | "join-on-settings"
+  | "join-on-sync-merge"
+  | "bounce-on-sync-merge";
 interface StackFixture<Stack> {
   nativeStack: Stack | null;
   stackChange?: StackChange | undefined;
@@ -21,8 +26,11 @@ export function syncMerge<Stack>(
   fixture: StackFixture<Stack>,
   stack: Stack,
 ): void {
-  if (fixture.stackChange === "join-on-sync-merge") fixture.nativeStack = structuredClone(stack);
+  const bounce = fixture.stackChange === "bounce-on-sync-merge";
+  if (fixture.stackChange === "join-on-sync-merge" || bounce)
+    fixture.nativeStack = structuredClone(stack);
   const stacked = fixture.nativeStack !== null;
+  if (bounce) fixture.nativeStack = null;
   response.statusCode = stacked ? 405 : 200;
   response.end(
     JSON.stringify(

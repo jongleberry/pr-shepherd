@@ -69,25 +69,37 @@ describe("asynchronous merge routing for a detected stack", () => {
     ).resolves.toMatchObject({ uuid: original.details.uuid });
   });
 
-  it("keeps the original request and fails when GitHub refuses the fallback for a newly stacked PR", async () => {
-    const fixture = await stackedServer(true);
-    fixture.nativeStack = null;
-    const original = await apply(undefined, "default");
-    fixture.mergeStatus = 403;
-    fixture.stackChange = "join-on-sync-merge";
-    // The refusal stays an error, so batch callers stop and MCP reports `isError`.
-    await expect(apply(undefined, "default")).rejects.toMatchObject({ status: 405 });
-    // The record, its UUID, and its sent marker stay, so no run can send another fallback.
-    await expect(
-      readMergeRequest({ owner: repo.owner, repo: repo.name, pr: 102 }),
-    ).resolves.toMatchObject({ uuid: original.details.uuid, syncMergeSent: true });
-    await expect(apply(undefined, "default")).resolves.toMatchObject({
-      status: "failed",
-      uncertain: true,
-      details: { message: expect.stringContaining("already sent") },
-    });
-    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async", "merge"]);
-  });
+  // A bounce leaves the stack right after GitHub's refusal, so only the 405 itself shows the PR
+  // was stacked when the PUT ran.
+  it.each(["join-on-sync-merge", "bounce-on-sync-merge"] as const)(
+    "keeps the original request and fails when GitHub refuses the fallback for a stacked PR (%s)",
+    async (change) => {
+      const fixture = await stackedServer(true);
+      fixture.nativeStack = null;
+      const original = await apply(undefined, "default");
+      fixture.mergeStatus = 403;
+      fixture.stackChange = change;
+      // The refusal stays an error, so batch callers stop and MCP reports `isError`; it names why
+      // the record stayed.
+      await expect(apply(undefined, "default")).rejects.toMatchObject({
+        status: 405,
+        message: expect.stringContaining("were kept because GitHub refused it"),
+      });
+      // The record, its UUID, and its sent marker stay, so no run can send another fallback.
+      await expect(
+        readMergeRequest({ owner: repo.owner, repo: repo.name, pr: 102 }),
+      ).resolves.toMatchObject({ uuid: original.details.uuid, syncMergeSent: true });
+      await expect(apply(undefined, "default")).resolves.toMatchObject({
+        status: "failed",
+        uncertain: true,
+        details: { message: expect.stringContaining("already sent") },
+      });
+      expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual([
+        "merge-async",
+        "merge",
+      ]);
+    },
+  );
 
   it("refuses to supersede an unreadable request after its PR joined a stack", async () => {
     const fixture = await stackedServer(true);

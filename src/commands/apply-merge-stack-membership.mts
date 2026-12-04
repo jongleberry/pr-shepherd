@@ -30,21 +30,26 @@ export async function stackedFailure(
 /**
  * A PR that joined a stack after the last membership check makes GitHub refuse the synchronous
  * merge, while the original asynchronous request may still run. Only a confirmed standalone PR
- * lets the refusal retire the record. A stacked or unverifiable PR keeps the record, its UUID, and
- * its sent marker, so no run, including one that read membership earlier, can send another
- * fallback; later runs report the unconfirmed fallback. A stack-specific 405 keeps it too, whatever
- * membership reads afterwards. Either way the refusal itself is rethrown.
+ * lets the refusal retire the record (null). A stack-specific 405, a stacked PR, or a failed
+ * lookup keeps the record, its UUID, and its sent marker, so no run, including one that read
+ * membership earlier, can send another fallback; the returned reason says why. Either way the
+ * refusal itself is raised.
  */
 export async function keepRefusedFallback(
   ctx: ResumeContext,
-  statusCode: number,
   refusal: GitHubRequestError,
-) {
+): Promise<string | null> {
   // GitHub's own stack refusal proves the PR was stacked when the PUT ran, even if it has left
-  // the stack before the membership read below.
+  // the stack before any later membership read.
   if (refusal.status === 405 && /\bstack/i.test(refusal.responseMessage ?? refusal.message))
-    return true;
-  return (await stackedFailure(ctx, statusCode)) !== null;
+    return "GitHub refused it because the PR was in a native stack.";
+  try {
+    return (await readRestStackMembership(ctx.pr, ctx.repo))
+      ? "the PR now belongs to a native stack."
+      : null;
+  } catch (lookup) {
+    return `Shepherd could not verify native-stack membership: ${describeLookupFailure(lookup)}`;
+  }
 }
 
 const stackedSupersede =

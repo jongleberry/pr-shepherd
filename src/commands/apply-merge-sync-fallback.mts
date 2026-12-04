@@ -66,6 +66,6 @@ export async function syncFallback(
     factory,
     suffix: "(merged synchronously: the asynchronous status was unreadable)",
     route: "sync-fallback",
-    keepOnRefusal: (refusal) => keepRefusedFallback(ctx, statusCode, refusal),
+    keepOnRefusal: (refusal) => keepRefusedFallback(ctx, refusal),
   });
 }

@@ -138,8 +138,8 @@ export async function settleSyncMerge(ctx: {
   factory: ReturnType<typeof mergeResultFactory>;
   suffix: string;
   route: NonNullable<ApplyMergeResult["merge_route"]>;
-  /** Called on a definite 4xx refusal; true keeps the claim instead of retiring it. */
-  keepOnRefusal?: (refusal: GitHubRequestError) => Promise<boolean>;
+  /** Called on a definite 4xx refusal; a reason keeps the claim instead of retiring it. */
+  keepOnRefusal?: (refusal: GitHubRequestError) => Promise<string | null>;
 }): Promise<ApplyMergeResult> {
   const { repo, pr, key, record, method, options, factory, suffix, route, keepOnRefusal } = ctx;
   try {
@@ -161,15 +161,25 @@ export async function settleSyncMerge(ctx: {
       merge_route: route,
     };
   } catch (error) {
-    if (
-      error instanceof GitHubRequestError &&
-      error.status >= 400 &&
-      error.status < 500 &&
-      !(await keepOnRefusal?.(error))
-    )
-      await clearMergeRequestIf(key, record);
+    const refused =
+      error instanceof GitHubRequestError && error.status >= 400 && error.status < 500;
+    const kept = refused ? ((await keepOnRefusal?.(error)) ?? null) : null;
+    if (refused && kept === null) await clearMergeRequestIf(key, record);
     if (options.mergeAction === "default" && isMethodRefusal(error))
       await clearRepoMergeMethod({ owner: repo.owner, repo: repo.name });
+    // Name why the record stayed, so a later "already sent" report is not a mystery; the status
+    // and exit code stay GitHub's, so batches still stop.
+    if (kept !== null && error instanceof GitHubRequestError)
+      throw new GitHubRequestError(
+        `${error.message} The merge request record, its UUID, and the sent fallback marker were kept because ${kept}`,
+        {
+          status: error.status,
+          ...(error.responseMessage !== undefined && { responseMessage: error.responseMessage }),
+          ...(error.authSource !== undefined && { authSource: error.authSource }),
+          exitCodeOverride: error.exitCode,
+          cause: error,
+        },
+      );
     throw error;
   }
 }

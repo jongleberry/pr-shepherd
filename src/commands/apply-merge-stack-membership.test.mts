@@ -64,14 +64,22 @@ describe("stackedFailure", () => {
 });
 
 describe("keepRefusedFallback", () => {
+  const refused = new GitHubRequestError("Head branch was modified", { status: 409 });
+
   it("retires a refused fallback only for a confirmed standalone PR", async () => {
-    const refused = new GitHubRequestError("Head branch was modified", { status: 409 });
     vi.mocked(readRestStackMembership).mockResolvedValue(null);
-    await expect(keepRefusedFallback(ctx, 403, refused)).resolves.toBe(false);
+    await expect(keepRefusedFallback(ctx, refused)).resolves.toBeNull();
     vi.mocked(readRestStackMembership).mockResolvedValue(stack);
-    await expect(keepRefusedFallback(ctx, 403, refused)).resolves.toBe(true);
+    await expect(keepRefusedFallback(ctx, refused)).resolves.toContain(
+      "now belongs to a native stack",
+    );
+  });
+
+  it("names the lookup failure that kept the record", async () => {
     vi.mocked(readRestStackMembership).mockRejectedValue(new TypeError("fetch failed"));
-    await expect(keepRefusedFallback(ctx, 403, refused)).resolves.toBe(true);
+    await expect(keepRefusedFallback(ctx, refused)).resolves.toContain(
+      "could not verify native-stack membership: the stack lookup failed (fetch failed).",
+    );
   });
 
   it("keeps the record after a stack refusal even when membership then reads standalone", async () => {
@@ -80,12 +88,14 @@ describe("keepRefusedFallback", () => {
       status: 405,
       responseMessage: '{"message":"Pull request in a stack must be merged asynchronously"}',
     });
-    await expect(keepRefusedFallback(ctx, 403, stackRefusal)).resolves.toBe(true);
+    await expect(keepRefusedFallback(ctx, stackRefusal)).resolves.toContain(
+      "was in a native stack",
+    );
     const methodRefusal = new GitHubRequestError("405", {
       status: 405,
       responseMessage: '{"message":"Merge commits are not allowed on this repository."}',
     });
-    await expect(keepRefusedFallback(ctx, 403, methodRefusal)).resolves.toBe(false);
+    await expect(keepRefusedFallback(ctx, methodRefusal)).resolves.toBeNull();
   });
 });
 
