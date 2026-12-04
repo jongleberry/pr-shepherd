@@ -666,8 +666,23 @@ async function revalidateReadyReceipt(
   hasReadinessWork: boolean,
   context?: ReturnType<typeof createCheckExecutionContext>,
 ): Promise<boolean> {
-  const receipt = await readReadyReceipt(key);
+  let receipt = await readReadyReceipt(key);
   if (!receipt) return false;
+  // A full check that no longer finds every thread resolved withdraws the older-threads
+  // assurance, even while the plain READY receipt stays current.
+  if (
+    receipt.allThreadsResolved &&
+    report.mergeStatus.mergeRequirements?.conversationsResolved.resolved !== true
+  ) {
+    const { allThreadsResolved: _withdrawn, ...withdrawn } = receipt;
+    try {
+      await writeReadyReceipt(withdrawn);
+      receipt = withdrawn;
+    } catch {
+      await clearReadyReceipt(key);
+      return false;
+    }
+  }
   const retainQueuedReceipt =
     report.mergeQueue?.inQueue === true &&
     report.mergeStatus.state === "OPEN" &&

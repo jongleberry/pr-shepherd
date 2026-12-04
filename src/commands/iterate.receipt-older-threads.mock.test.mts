@@ -22,6 +22,7 @@ import {
   mockWriteReadyReceipt,
   makeOpts,
   makeReport,
+  mockReadReadyReceipt,
   mockRunCheck,
   mockUpdateReadyDelay,
 } from "../../test-helpers/commands/iterate-test-support.mts";
@@ -115,6 +116,38 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
     });
     await runIterate(makeOpts());
     expect(mockWriteReadyReceipt).not.toHaveBeenCalled();
+  });
+
+  it("withdraws a stored marker once a full check finds an unresolved thread", async () => {
+    const stored = {
+      version: 1 as const,
+      owner: "owner",
+      repo: "repo",
+      pr: 42,
+      headRefOid: "head-1",
+      baseRefOid: "base-1",
+      status: "READY" as const,
+      isDraft: false as const,
+      readinessFingerprint: "fp-1",
+      allThreadsResolved: true as const,
+      recordedAtUnix: 1,
+    };
+    mockReadReadyReceipt.mockResolvedValue(stored);
+    mockRunCheck.mockResolvedValue(
+      makeReport({
+        ...report,
+        mergeStatus: {
+          ...report.mergeStatus,
+          mergeRequirements: {
+            ...report.mergeStatus.mergeRequirements!,
+            conversationsResolved: { resolved: false, unresolvedCount: 1, required: true },
+          },
+        },
+      }),
+    );
+    await runIterate(makeOpts());
+    const { allThreadsResolved: _marker, ...withdrawn } = stored;
+    expect(mockWriteReadyReceipt).toHaveBeenCalledWith(withdrawn);
   });
 
   it("is not written from a later summary read, which the full check never saw", async () => {
