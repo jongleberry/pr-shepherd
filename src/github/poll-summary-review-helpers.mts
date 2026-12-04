@@ -11,7 +11,7 @@ import {
 import { classifyItem, mutationWasDenied, type SeenMarker } from "../state/seen-comments.mts";
 import type { MinimizeCommentsPolicy } from "../config/load.mts";
 import { canGenerateGithubMutation } from "./mutation-policy.mts";
-import { parseCreatedAt } from "./batch-parser-helpers.mts";
+import { latestApprovedLogins, parseCreatedAt } from "./batch-parser-helpers.mts";
 import type { RawAuthor, RawSummaryPr } from "./poll-summary-raw.mts";
 import { ruleHides, summaryRuleAction } from "./poll-summary-rule-items.mts";
 
@@ -95,9 +95,12 @@ export function countActionableSummaryReviews(input: {
     minimizeComments,
     bots,
   } = input;
-  const latestStateByAuthor = new Map(
+  // The full check's rule, shared: a latest APPROVED or DISMISSED review settles the author's
+  // older CHANGES_REQUESTED reviews, so the full check never shows or marks them.
+  const settledAuthors = latestApprovedLogins(
+    // A review with no author settles nothing, and nothing settles it.
     (raw.latestReviews?.nodes ?? []).flatMap((review) =>
-      review.author ? [[review.author.login.toLowerCase(), review.state] as const] : [],
+      review.author ? [{ login: review.author.login, state: review.state }] : [],
     ),
   );
   const supersededApprovalIds = summarySupersededApprovalIds(raw);
@@ -128,8 +131,8 @@ export function countActionableSummaryReviews(input: {
       continue;
     }
     if (review.state !== "CHANGES_REQUESTED") continue;
-    const login = review.author?.login.toLowerCase();
-    if (login && latestStateByAuthor.get(login) === "APPROVED") continue;
+    const login = review.author?.login;
+    if (login && settledAuthors.has(login.toLowerCase())) continue;
     if (
       ruleHides(summaryRuleAction(rules, "changes-requested", review), "changes-requested", false)
     )

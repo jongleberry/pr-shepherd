@@ -134,11 +134,16 @@ function extractCheckRunSummary(
   return firstLine || undefined;
 }
 
+/**
+ * Lowercased logins whose latest review is APPROVED or DISMISSED, which settles their older
+ * CHANGES_REQUESTED reviews. GitHub logins are case-insensitive, so callers look up a lowercased
+ * login. Callers pass only reviews that have an author: a missing author settles nothing.
+ */
 export function latestApprovedLogins(latest: Array<{ login: string; state: string }>): Set<string> {
   return new Set(
     latest
-      .filter((r) => r.login !== "unknown" && (r.state === "APPROVED" || r.state === "DISMISSED"))
-      .map((r) => r.login),
+      .filter((r) => r.state === "APPROVED" || r.state === "DISMISSED")
+      .map((r) => r.login.toLowerCase()),
   );
 }
 

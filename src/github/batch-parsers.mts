@@ -87,7 +87,12 @@ export function parseRawPr(
     login: n.author?.login ?? "unknown",
     state: n.state,
   }));
-  const crDone = latestApprovedLogins(latestReviews);
+  // Only real logins settle a review: a missing author is not the login "unknown".
+  const crDone = latestApprovedLogins(
+    (raw.latestReviews?.nodes ?? []).flatMap((n) =>
+      n.author ? [{ login: n.author.login, state: n.state }] : [],
+    ),
+  );
   const reviewThreads: ReviewThread[] = rawThreadPages.map((t) => {
     const comment = t.comments.nodes[0];
     const comments = t.comments.nodes.map((c) => ({
@@ -147,9 +152,10 @@ export function parseRawPr(
     }
     return review;
   });
-  const changesRequestedReviews: Review[] = allChangesRequestedReviews.filter(
-    (r) => !crDone.has(r.author),
-  );
+  const changesRequestedReviews: Review[] = allChangesRequestedReviews.filter((_, index) => {
+    const login = rawReviewNodes[index]?.author?.login;
+    return !login || !crDone.has(login.toLowerCase());
+  });
 
   const reviewSummaries: Review[] = rawReviewSummaryNodes
     .filter((r) => !r.isMinimized && r.body.trim() !== "")

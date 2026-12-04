@@ -84,6 +84,34 @@ describe("fetchPrBatch — changesRequestedReviews dedup via latestReviews", () 
     expect(data.changesRequestedReviews[0].id).toBe("PRR_CR_B");
   });
 
+  it("drops a CR whose author's latest review was dismissed, whatever the login's case", async () => {
+    const data = await fetchWithConfig({
+      latestReviews: {
+        nodes: [{ author: { __typename: "Bot", login: "CodeRabbitAI" }, state: "DISMISSED" }],
+      },
+      changesRequestedReviews: {
+        ...noPage,
+        nodes: [
+          { id: "PRR_CR_BOT", author: { __typename: "Bot", login: "coderabbitai" }, body: "x" },
+        ],
+      },
+    });
+    expect(data.changesRequestedReviews).toHaveLength(0);
+  });
+
+  it("keeps an authorless CR even when a reviewer named Unknown approved", async () => {
+    const data = await fetchWithConfig({
+      latestReviews: {
+        nodes: [{ author: { __typename: "User", login: "Unknown" }, state: "APPROVED" }],
+      },
+      changesRequestedReviews: {
+        ...noPage,
+        nodes: [{ id: "PRR_CR_NULL", author: null, body: "needs work" }],
+      },
+    });
+    expect(data.changesRequestedReviews.map((r) => r.id)).toEqual(["PRR_CR_NULL"]);
+  });
+
   it("keeps CR reviews from null-author accounts even if another null-author later approved", async () => {
     const data = await fetchWithConfig({
       latestReviews: { nodes: [{ author: null, state: "APPROVED" }] },
