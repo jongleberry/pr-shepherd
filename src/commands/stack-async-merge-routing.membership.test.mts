@@ -40,7 +40,7 @@ describe("native-stack membership that changes between checks", () => {
     await expect(readMergeRequest(key)).resolves.toHaveProperty("stackHeads");
   });
 
-  it("resubmits asynchronously when GitHub refuses a cached merge after a late stack join", async () => {
+  it("leaves no claim when GitHub refuses a cached merge after a late stack join", async () => {
     const fixture = await stackedServer(true);
     await certify([101, 102]);
     fixture.nativeStack = null;
@@ -49,9 +49,10 @@ describe("native-stack membership that changes between checks", () => {
       { method: "squash", reason: "merge-async-status-403", recordedAt: 1 },
     );
     fixture.stackChange = "join-on-sync-merge";
+    await expect(apply(undefined, "default")).rejects.toMatchObject({ status: 405 });
+    await expect(readMergeRequest(key)).resolves.toBeNull();
     await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "pending" });
     expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge", "merge-async"]);
-    await expect(readMergeRequest(key)).resolves.toHaveProperty("stackHeads");
   });
 
   it("caches no method for a default request whose PR is stacked when it resumes", async () => {

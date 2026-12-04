@@ -41,18 +41,33 @@ describe("stackedFailure", () => {
     [new TypeError("fetch failed"), "the stack lookup failed (fetch failed). Retry"],
     [
       new GitHubRequestError("throttled", { status: 403, retryAfterSeconds: 60 }),
-      "the stack lookup was rate limited (HTTP 403). Retry the same command after 60s.",
+      "the stack lookup was rate limited (HTTP 403, secondary limit). Retry the same command after 60s.",
     ],
     [
       new GitHubRequestError("throttled", {
         status: 403,
         rateLimit: { remaining: 0, limit: 5000, resetAt: 1_800_000_000 },
       }),
-      "the stack lookup was rate limited (HTTP 403). Retry the same command after 2027-01-15T08:00:00.000Z.",
+      "the stack lookup was rate limited (HTTP 403, primary limit). Retry the same command after 2027-01-15T08:00:00.000Z.",
     ],
     [
       new GitHubRequestError("throttled", { status: 403, responseMessage: "secondary rate limit" }),
-      "the stack lookup was rate limited (HTTP 403). Retry the same command later.",
+      "the stack lookup was rate limited (HTTP 403, secondary limit). Retry the same command after backing off for at least a minute.",
+    ],
+    [
+      new GitHubRequestError("throttled", {
+        status: 403,
+        responseMessage: "secondary rate limit",
+        rateLimit: { remaining: 4000, limit: 5000, resetAt: 1_800_000_000 },
+      }),
+      "the stack lookup was rate limited (HTTP 403, secondary limit). Retry the same command after backing off for at least a minute.",
+    ],
+    [
+      new GitHubRequestError("Repository not enabled for this session", {
+        status: 403,
+        responseMessage: "Repository not enabled for this session",
+      }),
+      "the session proxy refused the stack lookup (Repository not enabled for this session). Enable repository access",
     ],
     ["socket closed", "the stack lookup failed (socket closed). Retry"],
   ])("names a lookup failure that is not an access problem: %s", async (error, expected) => {
@@ -89,7 +104,11 @@ describe("supersedeRefusal", () => {
     vi.mocked(readRestStackMembership).mockRejectedValue(lookup);
     const refusal = supersedeRefusal(102, repo);
     await expect(refusal).rejects.toBeInstanceOf(GitHubRequestError);
-    await expect(refusal).rejects.toMatchObject({ status: 502, exitCode: lookup.exitCode });
+    await expect(refusal).rejects.toMatchObject({
+      status: 502,
+      exitCode: lookup.exitCode,
+      cause: lookup,
+    });
     await expect(refusal).rejects.toThrow(/HTTP 502.*reconcile the persisted request/);
   });
 

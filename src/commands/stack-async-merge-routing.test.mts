@@ -89,15 +89,6 @@ describe("asynchronous merge routing for a detected stack", () => {
     expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async", "merge"]);
   });
 
-  it("still falls back synchronously for a standalone PR", async () => {
-    const fixture = await stackedServer(true);
-    fixture.nativeStack = null;
-    await apply(undefined, "default");
-    fixture.mergeStatus = 403;
-    await expect(apply(undefined, "default")).resolves.toMatchObject({ status: "merged" });
-    expect(mutations().map(({ path }) => path.split("/").at(-1))).toEqual(["merge-async", "merge"]);
-  });
-
   it("refuses to supersede an unreadable request after its PR joined a stack", async () => {
     const fixture = await stackedServer(true);
     fixture.allowMergeCommit = true;

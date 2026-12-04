@@ -7,7 +7,6 @@ import {
 } from "./apply-merge-options.mts";
 import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
-import { GitHubRequestError } from "../github/errors.mts";
 import { supersedeRefusal } from "./apply-merge-stack-membership.mts";
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
@@ -66,7 +65,6 @@ async function submitApplyMerge(
   repo: { owner: string; name: string },
   pr: number,
   key: { owner: string; repo: string; pr: number },
-  restarted = false,
 ): Promise<ApplyMergeResult> {
   const options: RestMergeOptions = {
     requireSha: input.requireSha,
@@ -160,30 +158,19 @@ async function submitApplyMerge(
   // A recovered successor may carry an older or absent baseline; resumes must compare against the
   // heads this run just checked.
   if (validatedHeads) record = { ...record, stackHeads: validatedHeads };
-  if (cachedMethod) {
-    const cached = { repo, pr, key, record, method: cachedMethod, options };
-    try {
-      return await settleSyncMerge({
-        ...cached,
-        factory: { failed, project },
-        suffix: "(merged synchronously with the cached repository merge method)",
-        route: "cached-method",
-      });
-    } catch (error) {
-      // A PR that joined a stack after the check above gets a definite refusal, which retired
-      // this run's claim; nothing was submitted, so the request starts over as a stack layer,
-      // once: membership reads that keep disagreeing must not loop.
-      if (
-        !restarted &&
-        definiteRefusal(error) &&
-        (await readRestStackMembership(pr, repo).catch(() => null))
-      )
-        return submitApplyMerge(input, repo, pr, key, true);
-      throw error;
-    }
-  }
+  // A PR that joins a stack after the membership check above gets a definite refusal, which
+  // retires this unsent claim; the next run validates it as a stack layer and submits async.
+  if (cachedMethod)
+    return settleSyncMerge({
+      repo,
+      pr,
+      key,
+      record,
+      method: cachedMethod,
+      options,
+      factory: { failed, project },
+      suffix: "(merged synchronously with the cached repository merge method)",
+      route: "cached-method",
+    });
   return submitClaimedRequest({ repo, pr, key, record, options, factory: { failed, project } });
 }
-
-const definiteRefusal = (error: unknown) =>
-  error instanceof GitHubRequestError && error.status >= 400 && error.status < 500;

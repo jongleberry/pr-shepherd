@@ -2,6 +2,7 @@ import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { rateLimitKind } from "../github/rate-limit-kind.mts";
 import { readRestStackMembership } from "../github/rest-stack-read.mts";
+import { isRestSessionRefusalResponse } from "../github/rest-session-refusal.mts";
 import type { ResumeContext } from "./apply-merge-resume.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
 
@@ -60,6 +61,7 @@ export async function supersedeRefusal(pr: number, repo: RepoInfo): Promise<stri
         ...(lookup.responseMessage !== undefined && { responseMessage: lookup.responseMessage }),
         ...(lookup.authSource !== undefined && { authSource: lookup.authSource }),
         exitCodeOverride: lookup.exitCode,
+        cause: lookup,
       },
     );
   }
@@ -70,16 +72,25 @@ function describeLookupFailure(error: unknown): string {
   if (!(error instanceof GitHubRequestError))
     return `the stack lookup failed (${error instanceof Error ? error.message : String(error)}). Retry the same command.`;
   if (error.status < 400) return `${error.message}. Retry the same command.`;
-  if (rateLimitKind(error)) {
-    const resetAt = error.rateLimit?.resetAt;
+  const throttle = rateLimitKind(error);
+  if (throttle) {
+    // A primary limit lifts at the quota reset; a secondary one only after GitHub's Retry-After,
+    // whatever the primary bucket's reset time says.
+    const resetAt = throttle === "primary" ? error.rateLimit?.resetAt : undefined;
     const after =
       error.retryAfterSeconds !== undefined
         ? ` after ${error.retryAfterSeconds}s`
         : resetAt
           ? ` after ${new Date(resetAt * 1000).toISOString()}`
-          : " later";
-    return `the stack lookup was rate limited (HTTP ${error.status}). Retry the same command${after}.`;
+          : throttle === "secondary"
+            ? " after backing off for at least a minute"
+            : " later";
+    return `the stack lookup was rate limited (HTTP ${error.status}, ${throttle} limit). Retry the same command${after}.`;
   }
+  // The session proxy, not GitHub, refused the read; its redacted response says how to enable
+  // repository access for this session.
+  if (isRestSessionRefusalResponse(error.status, error.responseMessage ?? error.message))
+    return `the session proxy refused the stack lookup (${error.message}). Enable repository access for this session as the response describes, then retry the same command.`;
   const access = error.status === 401 || error.status === 403 || error.status === 404;
   return `the stack lookup returned HTTP ${error.status}. ${access ? "Check REST stack-read access and retry the same command." : "Retry the same command."}`;
 }
