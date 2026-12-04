@@ -98,10 +98,10 @@ export function countActionableSummaryReviews(input: {
   // The full check's rule, shared: a latest APPROVED or DISMISSED review settles the author's
   // older CHANGES_REQUESTED reviews, so the full check never shows or marks them.
   const settledAuthors = latestApprovedLogins(
-    (raw.latestReviews?.nodes ?? []).map((review) => ({
-      login: review.author?.login ?? "unknown",
-      state: review.state,
-    })),
+    // A review with no author settles nothing, and nothing settles it.
+    (raw.latestReviews?.nodes ?? []).flatMap((review) =>
+      review.author ? [{ login: review.author.login, state: review.state }] : [],
+    ),
   );
   const supersededApprovalIds = summarySupersededApprovalIds(raw);
   const canMinimize = (review: SummaryReviewNode): boolean =>
@@ -131,7 +131,8 @@ export function countActionableSummaryReviews(input: {
       continue;
     }
     if (review.state !== "CHANGES_REQUESTED") continue;
-    if (settledAuthors.has((review.author?.login ?? "unknown").toLowerCase())) continue;
+    const login = review.author?.login;
+    if (login && settledAuthors.has(login.toLowerCase())) continue;
     if (
       ruleHides(summaryRuleAction(rules, "changes-requested", review), "changes-requested", false)
     )

@@ -62,4 +62,26 @@ describe("changes-requested reviews whose author's latest review settles them", 
     );
     expect(review.actionable).toBeUndefined();
   });
+
+  it("lets no review without an author settle, or be settled by, a reviewer named unknown", async () => {
+    const authorless = { ...changesRequested("cr-null"), author: null };
+    const named = {
+      ...changesRequested("cr-unknown"),
+      author: { login: "Unknown", __typename: "User" },
+    };
+    const input = {
+      ...raw({ reviews: [authorless, named] }),
+      latestReviews: {
+        nodes: [
+          { author: { login: "Unknown" }, state: "APPROVED" },
+          { author: null, state: "DISMISSED" },
+        ],
+      },
+    } as RawSummaryPr;
+    const { review } = await runWithGithubTransport("graphql", () =>
+      evaluatePollSummaryReview(input, new Map(), true),
+    );
+    // The authorless request still counts; the named reviewer's own approval settles theirs.
+    expect(review.actionable).toBe(1);
+  });
 });
