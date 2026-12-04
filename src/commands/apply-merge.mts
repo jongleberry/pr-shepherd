@@ -66,6 +66,7 @@ async function submitApplyMerge(
   repo: { owner: string; name: string },
   pr: number,
   key: { owner: string; repo: string; pr: number },
+  restarted = false,
 ): Promise<ApplyMergeResult> {
   const options: RestMergeOptions = {
     requireSha: input.requireSha,
@@ -170,9 +171,14 @@ async function submitApplyMerge(
       });
     } catch (error) {
       // A PR that joined a stack after the check above gets a definite refusal, which retired
-      // this run's claim; nothing was submitted, so the request starts over as a stack layer.
-      if (definiteRefusal(error) && (await readRestStackMembership(pr, repo).catch(() => null)))
-        return submitApplyMerge(input, repo, pr, key);
+      // this run's claim; nothing was submitted, so the request starts over as a stack layer,
+      // once: membership reads that keep disagreeing must not loop.
+      if (
+        !restarted &&
+        definiteRefusal(error) &&
+        (await readRestStackMembership(pr, repo).catch(() => null))
+      )
+        return submitApplyMerge(input, repo, pr, key, true);
       throw error;
     }
   }
