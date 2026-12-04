@@ -90,7 +90,11 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
   it("is written from the READY one-PR check, which read every thread", async () => {
     await runIterate(makeOpts());
     expect(mockWriteReadyReceipt).toHaveBeenCalledWith(
-      expect.objectContaining({ headRefOid: "head-1", readinessFingerprint: "fp-1" }),
+      expect.objectContaining({
+        headRefOid: "head-1",
+        readinessFingerprint: "fp-1",
+        allThreadsRead: true,
+      }),
     );
   });
 

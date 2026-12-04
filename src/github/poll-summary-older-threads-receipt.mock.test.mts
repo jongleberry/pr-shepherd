@@ -56,16 +56,17 @@ function raw(overrides: Partial<RawSummaryPr> = {}): RawSummaryPr {
   };
 }
 
-const receipt = (headRefOid: string) => ({
+const receipt = (headRefOid: string, allThreadsRead = true, baseRefOid = base) => ({
   version: 1 as const,
   owner: repo.owner,
   repo: repo.name,
   pr: 42,
   headRefOid,
-  baseRefOid: base,
+  baseRefOid,
   status: "READY" as const,
   isDraft: false as const,
   readinessFingerprint: fingerprintRawSummaryPr(raw())!,
+  ...(allThreadsRead && { allThreadsRead: true as const }),
   recordedAtUnix: 1,
 });
 
@@ -77,6 +78,18 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
     const item = await summarizePollSummaryPr(raw(), repo, { stackPrNumber: 42, merge: true });
     expect(item.review?.incomplete).toBe(true);
     expect(item.readyReceipt).toBe(true);
+  });
+
+  it("is not current from a receipt that does not record reading every thread", async () => {
+    vi.mocked(readReadyReceipt).mockResolvedValue(receipt(head, false));
+    const item = await summarizePollSummaryPr(raw(), repo, { stackPrNumber: 42, merge: true });
+    expect(item.readyReceipt).toBeUndefined();
+  });
+
+  it("is not current from a receipt for another base", async () => {
+    vi.mocked(readReadyReceipt).mockResolvedValue(receipt(head, true, "c".repeat(40)));
+    const item = await summarizePollSummaryPr(raw(), repo, { stackPrNumber: 42, merge: true });
+    expect(item.readyReceipt).toBeUndefined();
   });
 
   it("is not current without a receipt for this head", async () => {

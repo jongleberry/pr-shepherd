@@ -22,6 +22,11 @@ export interface ReadyReceipt {
   readinessFingerprint: string;
   /** Exact merge-queue removal observed by the one-PR session, if any. */
   acknowledgedQueueRemovalId?: string;
+  /**
+   * The READY full check read every review thread for the summary hashed here (same request).
+   * Only such a receipt vouches for threads older than the compact summary's window.
+   */
+  allThreadsRead?: true;
   recordedAtUnix: number;
 }
 
@@ -100,6 +105,18 @@ export function isReadyReceiptCurrent(
   );
 }
 
+/** The receipt's full check read every review thread at exactly these commits. */
+export function receiptReadAllThreads(
+  receipt: ReadyReceipt | null,
+  current: { headRefOid: string; baseRefOid: string },
+): boolean {
+  return (
+    receipt?.allThreadsRead === true &&
+    receipt.headRefOid === current.headRefOid &&
+    receipt.baseRefOid === current.baseRefOid
+  );
+}
+
 function receiptPath(key: ReadyReceiptKey): string {
   return resolvePrStatePath(key, "ready-receipt.json");
 }
@@ -129,6 +146,7 @@ function isReadyReceipt(value: unknown): value is ReadyReceipt {
     (candidate.acknowledgedQueueRemovalId === undefined ||
       (typeof candidate.acknowledgedQueueRemovalId === "string" &&
         candidate.acknowledgedQueueRemovalId.length > 0)) &&
+    (candidate.allThreadsRead === undefined || candidate.allThreadsRead === true) &&
     typeof candidate.recordedAtUnix === "number" &&
     Number.isFinite(candidate.recordedAtUnix)
   );

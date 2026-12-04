@@ -647,6 +647,7 @@ async function recordReadyReceipt(
       ...(removalEvent?.id && {
         acknowledgedQueueRemovalId: removalEvent.id,
       }),
+      ...(olderThreadsSettled && { allThreadsRead: true as const }),
       recordedAtUnix: Math.floor(Date.now() / 1000),
     });
     return { status: "written" };

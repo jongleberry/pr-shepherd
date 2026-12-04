@@ -3,7 +3,7 @@ import { loadConfig } from "../config/load.mts";
 import { updateReadyDelay } from "../commands/ready-delay.mts";
 import { formatPrUrl } from "../pr-reference.mts";
 import { loadSeenMap } from "../state/seen-comments.mts";
-import { isReadyReceiptCurrent, readReadyReceipt } from "../state/ready-receipts.mts";
+import * as receipts from "../state/ready-receipts.mts";
 import type {
   MergeStateStatus,
   PollSummaryCommandOptions,
@@ -112,9 +112,9 @@ export async function summarizePollSummaryPr(
   const receipt =
     opts.stackPrNumber === undefined
       ? null
-      : await readReadyReceipt({ owner: repo.owner, repo: repo.name, pr: raw.number });
-  // Its one-PR check read every thread; queued layers skip BLOCKED, so they get no exception.
-  const olderThreadsSettled = receipt?.headRefOid === raw.headRefOid && !raw.isInMergeQueue;
+      : await receipts.readReadyReceipt({ owner: repo.owner, repo: repo.name, pr: raw.number });
+  // Queued layers skip BLOCKED, so they get no exception; others cost no extra probe.
+  const olderThreadsSettled = !raw.isInMergeQueue && receipts.receiptReadAllThreads(receipt, raw);
   if (opts.stackPrNumber !== undefined)
     await probe.hydrateReadyAnnotationProbe(raw, repo, review, olderThreadsSettled);
   // A queued PR's base can advance. Keep the receipt base while the probe is complete.
@@ -131,7 +131,7 @@ export async function summarizePollSummaryPr(
   });
   const readyReceipt =
     receiptFingerprint !== null &&
-    isReadyReceiptCurrent(receipt, {
+    receipts.isReadyReceiptCurrent(receipt, {
       headRefOid: raw.headRefOid,
       baseRefOid: raw.isInMergeQueue && receipt ? receipt.baseRefOid : raw.baseRefOid,
       readinessFingerprint: receiptFingerprint,
