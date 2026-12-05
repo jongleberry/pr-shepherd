@@ -114,9 +114,10 @@ describe("aggregate stack stall guard", () => {
     });
     expect(result).toMatchObject({ nextAction: "escalate", reason: "actionable" });
     const steps = result.instructions ?? [];
-    expect(steps[0]).toContain("`stall-timeout`");
-    expect(steps[1]).toMatch(/^2\. #2 has work but is not listed after `stack`/);
-    expect(steps[1]).toContain(
+    expect(steps[1]).toContain("`stall-timeout`");
+    expect(steps[1]).toContain("If no step above applies to you, stop and ask a human");
+    expect(steps[0]).toMatch(/^1\. #2 has work but is not listed after `stack`/);
+    expect(steps[0]).toContain(
       "run `pr-shepherd stack https://github.com/acme/widgets/pull/1 https://github.com/acme/widgets/pull/2 --until-terminal",
     );
     expect(steps).toHaveLength(2);
