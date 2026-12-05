@@ -49,6 +49,26 @@ describe("runPoll — ready-delay countdown", () => {
     stderr.mockRestore();
   });
 
+  it("--until-terminal returns READY when the countdown does not move", async () => {
+    // An unwritable ready-delay marker restarts the full delay on every tick.
+    mockRunIterate.mockResolvedValue(makeReadyResult(120));
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+    const pollPromise = runPoll({
+      prNumber: 42,
+      format: "text",
+      intervalSeconds: 30,
+      timeoutSeconds: 1,
+      untilTerminal: true,
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    const result = await pollPromise;
+
+    expect(mockRunIterate).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ action: "ready", remainingSeconds: 120 });
+    stderr.mockRestore();
+  });
+
   it("the bounded poll still returns READY on the first tick", async () => {
     mockRunIterate.mockResolvedValue(makeReadyResult(45));
 

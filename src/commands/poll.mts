@@ -72,9 +72,7 @@ async function runPollCore(
     const tickStartedAt = Date.now();
     const pastDebounce = debounceUntil !== null && Date.now() >= debounceUntil;
     const seenOptions = pollTickSeenOptions(debounceSeconds, pastDebounce);
-    const remainingBefore = untilTerminal
-      ? Number.POSITIVE_INFINITY
-      : timeoutMs - (Date.now() - start);
+    const remainingBefore = untilTerminal ? Infinity : timeoutMs - (Date.now() - start);
     const allowCache =
       debounceUntil === null && remainingBefore + TIMER_DRIFT_TOLERANCE_MS >= intervalMs;
     const runTick = createTickRunner({
@@ -98,6 +96,7 @@ async function runPollCore(
       onAllTerminal: (pulls) =>
         onePrCancelFromPulls(iterateOpts.targetRepository, lastResult?.repo, pulls),
     });
+    const previous = lastResult;
     lastResult = await runTick(allowCache);
     prNumber ??= lastResult.pr;
     pendingQuotaWarning = carryQuotaWarning(pendingQuotaWarning, lastResult.quotaWarning);
@@ -146,7 +145,7 @@ async function runPollCore(
       }
       break;
     }
-    if (holdsPoll(lastResult, pastDebounce, untilTerminal)) {
+    if (holdsPoll(lastResult, pastDebounce, untilTerminal, previous)) {
       if (pendingQuotaWarning === undefined) debounceUntil = null;
       const elapsedMs = Date.now() - start;
       const waiting = lastResult;
