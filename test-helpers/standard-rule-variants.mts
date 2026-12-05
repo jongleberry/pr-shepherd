@@ -20,7 +20,11 @@ const notices = JSON.parse(
 /** The notice fixture with this name. */
 export const fixture = (name: string): Fixture => notices.find((notice) => notice.name === name)!;
 
-/** Standard rules matching `body` as a bot item from the fixture's author and kind. */
+/**
+ * Standard rules matching `body` as a bot item from the fixture's author and kind, except
+ * `coderabbit-walkthrough`. That rule hides CodeRabbit's whole summary comment by design and has its
+ * own tests, so the variant checks here test the other rules' strictness on the same bodies.
+ */
 export const matches = (
   f: Fixture,
   body: string,
@@ -34,7 +38,10 @@ export const matches = (
     authorType: "Bot",
     body,
   };
-  return STANDARD_RULE_NAMES.filter((name) => STANDARD_RULES[name]!(item as ClassifyItem) != null);
+  return STANDARD_RULE_NAMES.filter(
+    (name) =>
+      name !== "coderabbit-walkthrough" && STANDARD_RULES[name]!(item as ClassifyItem) != null,
+  );
 };
 
 /** Replaces exactly one occurrence so a variant cannot silently leave the fixture unchanged. */
