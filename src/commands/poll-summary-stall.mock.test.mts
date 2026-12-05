@@ -90,4 +90,36 @@ describe("aggregate stack stall guard", () => {
       "PR #1 (pending-or-unknown); PR #2 (pending-or-unknown)",
     );
   });
+
+  it("keeps an unlisted layer's claim command when the until-terminal wait trips stall-timeout", async () => {
+    // Fixture 195's shape: the listed layer is ready, only the unlisted layer #2 needs a session.
+    mockFetch.mockResolvedValue({
+      selection: { kind: "stack", anchor: 2, stackNumber: 9, stackSize: 2 },
+      prs: [
+        row(1, 1, { readyReceipt: true }),
+        row(2, 2, {
+          action: "triage",
+          reasons: ["failing-checks"],
+          checks: { failing: 1, inProgress: 0 } as never,
+        }),
+      ],
+    });
+    const result = await runAggregatePoll({
+      ...opts,
+      stackOwned: [1],
+      intervalSeconds: 60,
+      timeoutSeconds: 0,
+      untilTerminal: true,
+      stallTimeoutSeconds: 180,
+    });
+    expect(result).toMatchObject({ nextAction: "escalate", reason: "actionable" });
+    const steps = result.instructions ?? [];
+    expect(steps[1]).toContain("`stall-timeout`");
+    expect(steps[1]).toContain("If no step above applies to you, stop and ask a human");
+    expect(steps[0]).toMatch(/^1\. #2 has work but is not listed after `stack`/);
+    expect(steps[0]).toContain(
+      "run `pr-shepherd stack https://github.com/acme/widgets/pull/1 https://github.com/acme/widgets/pull/2 --until-terminal",
+    );
+    expect(steps).toHaveLength(2);
+  });
 });

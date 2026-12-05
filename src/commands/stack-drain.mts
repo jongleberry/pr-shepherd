@@ -15,6 +15,11 @@ export interface StackPlan {
   waiting?: boolean;
   /** Set only by {@link idleWaitPlan}: the layers whose one-PR probes could only report waiting. */
   idle?: PollSummaryItem[];
+  /**
+   * Set with {@link StackPlan.idle} when unlisted layers have work: their claim steps, which an
+   * until-terminal poll never returns while it waits, so the stall escalation carries them.
+   */
+  claims?: string[];
   instructions: string[];
 }
 
