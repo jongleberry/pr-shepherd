@@ -1,0 +1,25 @@
+{
+  "description": "A draft was marked ready 15s ago, with every other event older; 105s remain.",
+  "readyDelay": "real",
+  "config": {
+    "iterate": {
+      "ready-delay-minutes": 2
+    }
+  },
+  "batchData": {
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://example.test/owner/repo/actions/runs/100",
+        "runId": "100",
+        "completedAtUnix": 1715796400
+      }
+    ],
+    "lastPushAtUnix": 1715796400,
+    "readyForReviewAtUnix": 1715799985
+  },
+  "expectedExitCode": 10
+}

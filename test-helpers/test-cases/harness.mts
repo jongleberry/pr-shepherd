@@ -220,6 +220,9 @@ const mockFetchCheckRunAnnotationsBatch = vi.mocked(fetchCheckRunAnnotationsBatc
 const mockLoadSeenMap = vi.mocked(loadSeenMap);
 const mockMarkSeen = vi.mocked(markSeen);
 const mockUpdateReadyDelay = vi.mocked(updateReadyDelay);
+const actualReadyDelay = await vi.importActual<typeof import("../../src/commands/ready-delay.mts")>(
+  "../../src/commands/ready-delay.mts",
+);
 const mockReadStallState = vi.mocked(readStallState);
 const mockWriteStallState = vi.mocked(writeStallState);
 const mockClearStallState = vi.mocked(clearStallState);
@@ -351,6 +354,13 @@ export interface Fixture {
   seenMap?: Record<string, { seenAt: number; bodyHash: string; deniedMutationBodyHash?: string }>;
   /** Config-file overlay (kebab-case keys), validated and resolved like a `.pr-shepherdrc.yml`. */
   config?: Record<string, unknown>;
+  /**
+   * `"real"` runs the real `updateReadyDelay` (against the per-test state dir, so no marker
+   * carries over from another fixture) instead of returning `readyDelayState`. The delay comes
+   * from `config`; event times come from `batchData` (`lastPushAtUnix`, `lastFeedbackAtUnix`,
+   * `readyForReviewAtUnix`, and each check's `completedAtUnix`). REST projects them away.
+   */
+  readyDelay?: "real";
   /** Return value of updateReadyDelay(). */
   readyDelayState?: { isReady: boolean; shouldCancel: boolean; remainingSeconds: number };
   /**
@@ -743,7 +753,11 @@ export function applyFixture(fixture: Fixture, transport: FixtureTransport = "gr
   }
   mockMarkSeen.mockResolvedValue(undefined);
 
-  mockUpdateReadyDelay.mockResolvedValue(fixture.readyDelayState ?? DEFAULT_READY_STATE);
+  if (fixture.readyDelay === "real") {
+    mockUpdateReadyDelay.mockImplementation(actualReadyDelay.updateReadyDelay);
+  } else {
+    mockUpdateReadyDelay.mockResolvedValue(fixture.readyDelayState ?? DEFAULT_READY_STATE);
+  }
 
   mockReadStallState.mockResolvedValue({ ok: true, state: null });
   mockWriteStallState.mockResolvedValue({ ok: true });

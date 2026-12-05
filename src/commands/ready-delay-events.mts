@@ -33,3 +33,12 @@ export function computeLastEventAtUnix(
   }
   return Math.max(...times);
 }
+
+/** Seconds since the delay's anchor: the newest PR event when known, else the marker. */
+export function elapsedSince(
+  now: number,
+  readySince: number,
+  lastEventAtUnix: number | undefined,
+): number {
+  return now - (lastEventAtUnix === undefined ? readySince : Math.min(lastEventAtUnix, now));
+}

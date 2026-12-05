@@ -58,6 +58,8 @@ Human-authored threads stay visible. Shepherd later pairs reply-and-resolve for 
 
 `updateReadyDelay(pr, isCleanReadyState, readyDelaySeconds, owner, repo, options)` reads and writes `ready-since.txt`. The default delay is 0 (no countdown); set `iterate.ready-delay-minutes` or `--ready-delay`.
 
+The delay counts from the newest PR event (current-head push, review or comment, CI completion, ready for review) when all four times are known, clamped so a future time means no time has passed. If any is unknown (always on REST), it counts from the `ready-since.txt` marker, written on the first clean sweep on the head. The marker is still written and kept either way; `ready-since.txt` also feeds the receipt-evidence hint, which is therefore marker-based.
+
 A **clean ready state** is `status === "READY"`, `hasReadinessWork` false, and no active auto-merge or merge-queue state being handled. It includes BLOCKED/UNSTABLE states where Shepherd has nothing left to do (green CI, no unresolved items, no blocking bot review pending).
 
 - An initial first look at a hidden PR comment routes to `triage` for acknowledgement without restarting the countdown or voiding a READY receipt.

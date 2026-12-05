@@ -13,6 +13,7 @@ import { writeFile, mkdir, unlink } from "../state/guarded-fs.mts";
 import { dirname } from "node:path";
 import { resolvePrStatePath } from "../state/base.mts";
 import { isReadOnly } from "../execution-context.mts";
+import { elapsedSince } from "./ready-delay-events.mts";
 
 // ---------------------------------------------------------------------------
 // Ready-delay state machine
@@ -27,6 +28,14 @@ interface ReadyDelayState {
   shouldCancel: boolean;
   /** How many seconds remain in the ready-delay. */
   remainingSeconds: number;
+}
+
+interface ReadyDelayOptions {
+  headSha: string;
+  alreadyElapsed?: boolean;
+  summary?: boolean;
+  /** Newest PR event time when all four classes are known; counts instead of the marker. */
+  lastEventAtUnix?: number;
 }
 
 /**
@@ -45,7 +54,7 @@ export async function updateReadyDelay(
   readyDelaySeconds: number,
   owner: string,
   repo: string,
-  options: { headSha: string; alreadyElapsed?: boolean; summary?: boolean },
+  options: ReadyDelayOptions,
 ): Promise<ReadyDelayState> {
   const markerPath = readySincePath(prNumber, owner, repo, options.summary);
 
@@ -75,7 +84,7 @@ export async function updateReadyDelay(
     await safeWriteFile(markerPath, `${now} ${options.headSha}`);
   }
 
-  const elapsed = now - readySince;
+  const elapsed = elapsedSince(now, readySince, options.lastEventAtUnix);
   const remaining = readyDelaySeconds - elapsed;
 
   if (remaining <= 0) {
@@ -93,18 +102,18 @@ async function readOnlyReadyDelay(
   markerPath: string,
   isReady: boolean,
   readyDelaySeconds: number,
-  options: { headSha: string; alreadyElapsed?: boolean },
+  options: ReadyDelayOptions,
 ): Promise<ReadyDelayState> {
   if (!isReady) return { isReady: false, shouldCancel: false, remainingSeconds: readyDelaySeconds };
   if (options.alreadyElapsed || readyDelaySeconds <= 0) {
     return { isReady: true, shouldCancel: true, remainingSeconds: 0 };
   }
   const now = Math.floor(Date.now() / 1000);
-  const readySince = await readReadySince(markerPath, options.headSha);
+  const since = await readReadySince(markerPath, options.headSha);
   const remaining =
-    readySince === null || readySince > now
+    since === null || since > now
       ? readyDelaySeconds
-      : readyDelaySeconds - (now - readySince);
+      : readyDelaySeconds - elapsedSince(now, since, options.lastEventAtUnix);
   return remaining <= 0
     ? { isReady: true, shouldCancel: true, remainingSeconds: 0 }
     : { isReady: true, shouldCancel: false, remainingSeconds: remaining };

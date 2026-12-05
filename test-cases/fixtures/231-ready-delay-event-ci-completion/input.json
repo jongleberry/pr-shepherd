@@ -1,0 +1,25 @@
+{
+  "description": "CI finished 45s ago, after a push 5 minutes ago; the delay counts from the completion and 75s remain.",
+  "readyDelay": "real",
+  "config": {
+    "iterate": {
+      "ready-delay-minutes": 2
+    }
+  },
+  "batchData": {
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://example.test/owner/repo/actions/runs/100",
+        "runId": "100",
+        "completedAtUnix": 1715799955
+      }
+    ],
+    "lastPushAtUnix": 1715799700,
+    "readyForReviewAtUnix": null
+  },
+  "expectedExitCode": 10
+}

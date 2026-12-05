@@ -1,0 +1,26 @@
+{
+  "description": "A new head was pushed 20s ago; its check suite is the newest event and 100s remain.",
+  "readyDelay": "real",
+  "config": {
+    "iterate": {
+      "ready-delay-minutes": 2
+    }
+  },
+  "batchData": {
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://example.test/owner/repo/actions/runs/100",
+        "runId": "100",
+        "completedAtUnix": 1715799979
+      }
+    ],
+    "lastPushAtUnix": 1715799980,
+    "readyForReviewAtUnix": null,
+    "lastFeedbackAtUnix": 1715796400
+  },
+  "expectedExitCode": 10
+}

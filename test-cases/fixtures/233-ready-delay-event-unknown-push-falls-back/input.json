@@ -1,0 +1,25 @@
+{
+  "description": "No check suite or force-push time is known for the head, so the delay falls back to the first clean sweep and the full 120s remain.",
+  "readyDelay": "real",
+  "config": {
+    "iterate": {
+      "ready-delay-minutes": 2
+    }
+  },
+  "batchData": {
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://example.test/owner/repo/actions/runs/100",
+        "runId": "100",
+        "completedAtUnix": 1715796400
+      }
+    ],
+    "readyForReviewAtUnix": null,
+    "lastFeedbackAtUnix": 1715796400
+  },
+  "expectedExitCode": 10
+}
