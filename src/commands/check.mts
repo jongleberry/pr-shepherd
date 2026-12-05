@@ -1,4 +1,5 @@
 import { fetchPrBatch } from "../github/batch.mts";
+import { capReviewBody } from "../cli/review-body-cap.mts";
 import { headArrivalUnix, queueRemovalAppliesToHead } from "../github/queue-removal-freshness.mts";
 import {
   readQueueRemovalAcknowledgment,
@@ -123,6 +124,8 @@ type CheckOptions = GlobalOptions & {
   merge?: boolean;
   /** Per-tick review-item body budget (`iterate.review-output-max-chars`). Omitted or 0: no cap. */
   reviewOutputMaxChars?: number;
+  /** Cap on a changes-requested review body (`iterate.changes-requested-review-max-chars`). Omitted or 0: no cap. */
+  changesRequestedReviewMaxChars?: number;
 };
 
 export async function runCheck(
@@ -587,7 +590,16 @@ async function runScopedCheck(
     heldThreadReviewIds,
   } = applyReviewOutputBudget(
     {
-      changesRequested: changesRequestedReviewVisibility,
+      // A review body shows once: a re-surfaced review carries no body, and a first showing is
+      // capped. What the tick shows is what the budget charges; seen markers keep the raw body.
+      changesRequested: {
+        visible: changesRequestedReviewVisibility.visible.map((review) =>
+          review.staleBotCr
+            ? { ...review, body: "" }
+            : capReviewBody(review, opts.changesRequestedReviewMaxChars ?? 0),
+        ),
+        toMarkSeen: changesRequestedReviewVisibility.toMarkSeen,
+      },
       threads: threadVisibility,
       comments: visibleCommentClassification,
       firstLookComments,

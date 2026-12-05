@@ -806,17 +806,25 @@ Shepherd recognizes its own reply only when the latest visible comment begins `<
 
 Sections 3–14, 6a and 6b are omitted when empty.
 
-**Body truncation (Markdown only).** Thread, actionable-comment, changes-requested-review, and review-summary bodies (sections 2–4, 7, 8, 9, 11, and 12) are capped at 1,200 characters for a top-level body and 600 characters for a nested thread reply; a thread's first transcript entry always gets the top-level budget.
+**Body truncation (Markdown only).** Thread, actionable-comment, and review-summary bodies (sections 2–4, 7, 8, 9, 11, and 12) are capped at 1,200 characters for a top-level body and 600 characters for a nested thread reply; a thread's first transcript entry always gets the top-level budget.
 
 - Before the cap, a body is reduced to the text GitHub displays: closed HTML comments (`<!-- … -->`) are dropped, a `<picture>` becomes a Markdown image (`![alt](src)`), or is dropped when its image has an empty `alt` (a decorative icon), links left empty are dropped, and blank runs collapse. Fenced and indented code blocks (also inside blockquotes and list items), inline code spans, and an unclosed `<!--` are kept verbatim, and a body with no visible text is shown raw. One-line previews use the first visible line.
 - The cap keeps a head and a tail so an opening question and a trailing summary both survive; a single line too long to fit either end falls back to a character-level slice instead of being dropped.
 - An elided body carries `[…N chars elided — full text: <pointer>]` in place of the missing middle. `<pointer>` is a `gh api repos/<owner>/<repo>/pulls/comments/<id>` (inline review comment) or `gh api repos/<owner>/<repo>/issues/comments/<id>` (PR-level comment) command derived from the comment's URL; it falls back to the bare URL when the shape isn't recognized, and is omitted where no URL is available (e.g. review summaries).
 - The cut point snaps to a line boundary outside any ` ``` ` or `~~~` fence; if no fence-safe cut exists, the body is left uncapped.
-- `--verbose` renders bodies raw and uncapped. **JSON is never capped or reduced:** `body` fields always carry the full text, so a capped Markdown body's pointer and the JSON `body` agree.
+- `--verbose` renders bodies raw and uncapped. **JSON is never capped or reduced:** `body` fields always carry the full text, so a capped Markdown body's pointer and the JSON `body` agree. Changes-requested reviews are the exception below.
+
+**Changes-requested review bodies.** A changes-requested review body shows in full once: on its first tick, and again only if its author edits it. A later tick shows a re-surfaced bot review as a one-line reminder, and its JSON entry (`staleBotCr: true`) carries no `body`. On `iterate`, a body whose GitHub-visible text is longer than `iterate.changes-requested-review-max-chars` (default `10000`, `0` disables it) is capped in the result itself, so JSON, MCP, Markdown, and escalations carry the same capped text. The cap keeps a head and a tail around this notice:
+
+```markdown
+[…23897 chars elided — reviewId=PRR_kwDO… is over the 10000-char cap; read the full review with: gh api graphql -f query='query { node(id: "PRR_kwDO…") { ... on PullRequestReview { body } } }' --jq .data.node.body]
+```
+
+On the REST transport, which reads the review URL, the command is `gh api repos/<owner>/<repo>/pulls/<pr>/reviews/<id> --jq .body` instead. A body within the cap keeps its raw text. The `check` command never caps.
 
 ### Review output budget
 
-`iterate.review-output-max-chars` (default `50000`, `0` disables it) caps how many characters of review-item bodies one `triage` tick shows. Every item is still fetched; the budget only decides which are shown this tick. Review items are changes-requested reviews, active and resolution-only threads, actionable PR comments, first-look threads and comments, first-look and edited review summaries, and edited comments. A thread costs its full transcript; any other item costs its body. Approvals, already-seen summaries queued for minimization, and rule-suppressed items are not budgeted.
+`iterate.review-output-max-chars` (default `50000`, `0` disables it) caps how many characters of review-item bodies one `triage` tick shows. Every item is still fetched; the budget only decides which are shown this tick. Review items are changes-requested reviews, active and resolution-only threads, actionable PR comments, first-look threads and comments, first-look and edited review summaries, and edited comments. A thread costs its full transcript; a changes-requested review costs its body after the cap above, and a re-surfaced bot review costs only its one-line reminder; any other item costs its body. Approvals, already-seen summaries queued for minimization, and rule-suppressed items are not budgeted.
 
 When every item fits, the output is unchanged. Otherwise Shepherd shows items in this priority order until the next item would exceed the budget, always showing at least one:
 
@@ -835,7 +843,7 @@ A held item is absent from every section, from the generated `apply review` IDs,
 6. Rerun Shepherd now.
 ```
 
-While review items are held, the action stays `triage`; it is never `ready`, `mark_ready`, or `merge`. Edited comments are held only when other review items are held too, because edits never block readiness ([Edited comments](#edited-comments)). If every other item fits, all edited comments are shown, even past the budget, so a ready or terminal tick never leaves an edit unshown. While a held unresolved thread waits, its parent review summary is not minimized. If the tick escalates instead, the escalation shows the same subset and carries the rollup (`escalate.reviewItems`, the same `**showing**` line); the held items stay unmarked, so the next run shows them. A merge-queue deferral tick is never capped, because it shows no review items. Items that repeat every tick (bot threads and stale bot changes-requested reviews with authorized mutations) take budget on every tick until they are resolved or dismissed. The `check` command is never capped.
+While review items are held, the action stays `triage`; it is never `ready`, `mark_ready`, or `merge`. Edited comments are held only when other review items are held too, because edits never block readiness ([Edited comments](#edited-comments)). If every other item fits, all edited comments are shown, even past the budget, so a ready or terminal tick never leaves an edit unshown. While a held unresolved thread waits, its parent review summary is not minimized. If the tick escalates instead, the escalation shows the same subset and carries the rollup (`escalate.reviewItems`, the same `**showing**` line); the held items stay unmarked, so the next run shows them. A merge-queue deferral tick is never capped, because it shows no review items. Items that repeat every tick (bot threads, and the one-line reminders of stale bot changes-requested reviews with authorized mutations) take budget on every tick until they are resolved or dismissed. The `check` command is never capped.
 
 ### `triage` JSON
 

@@ -111,6 +111,7 @@ async function runIterateCore(
       autoResolve: true,
       autoMinimizeSuppressed: !readOnly && config.actions["auto-minimize-suppressed"],
       reviewOutputMaxChars: config.iterate["review-output-max-chars"],
+      changesRequestedReviewMaxChars: config.iterate["changes-requested-review-max-chars"],
     },
     checkContext,
   );

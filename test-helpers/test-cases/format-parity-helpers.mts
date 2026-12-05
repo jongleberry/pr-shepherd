@@ -144,15 +144,6 @@ export const CONDITIONAL_LOSSY_PATHS: ConditionalLossyPath[] = [
         container.title.includes("]") ||
         container.title.includes("\\")),
   },
-  {
-    path: "triage.changesRequestedReviews[].body",
-    description:
-      "a stale bot CR (staleBotCr: true) keeps its full body in JSON for API consumers, but text intentionally renders only a terse one-line dismissal reminder on resurfacing ticks (triage-formatter.mts) — every other review (human, or a bot CR's first emission) must render its full body",
-    isExempt: (container) =>
-      typeof container === "object" &&
-      container !== null &&
-      (container as { staleBotCr?: boolean }).staleBotCr === true,
-  },
 ];
 
 export function normalizeText(text: string): string {
@@ -165,9 +156,8 @@ export function normalizeText(text: string): string {
 }
 
 // The third tuple element is the leaf's immediate containing object (or array, for a scalar
-// array item) — needed so a path-level allowlist entry can be conditioned on a sibling field
-// (see the triage.changesRequestedReviews[].body handling in format-parity.test.mts), not just on
-// the path string.
+// array item) — needed so a path-level allowlist entry can be conditioned on the containing
+// object, not just on the path string.
 export function* walkLeaves(
   value: unknown,
   path: string,

@@ -1,14 +1,14 @@
-const HEAD_FRACTION = 0.7;
+export const HEAD_FRACTION = 0.7;
 
 export const BODY_TRUNCATE_MAX_CHARS = 1200;
 export const NESTED_BODY_TRUNCATE_MAX_CHARS = 600;
 
-interface FenceOpener {
+export interface FenceOpener {
   char: string;
   len: number;
 }
 
-function fenceOpener(trimmed: string): FenceOpener | null {
+export function fenceOpener(trimmed: string): FenceOpener | null {
   const char = trimmed[0];
   if (char !== "`" && char !== "~") return null;
   let len = 0;
@@ -16,7 +16,7 @@ function fenceOpener(trimmed: string): FenceOpener | null {
   return len >= 3 ? { char, len } : null;
 }
 
-function isFenceCloser(trimmed: string, fence: FenceOpener): boolean {
+export function isFenceCloser(trimmed: string, fence: FenceOpener): boolean {
   return trimmed.length >= fence.len && [...trimmed].every((c) => c === fence.char);
 }
 
@@ -109,6 +109,15 @@ function elisionMarker(charCount: number, url?: string): string {
  * character-level slice of that line rather than dropping it entirely.
  */
 export function truncateBody(body: string, maxChars: number, url?: string): string {
+  return truncateBodyWith(body, maxChars, (elided) => elisionMarker(elided, url));
+}
+
+/** {@link truncateBody} with a caller-built marker for the elided middle. */
+function truncateBodyWith(
+  body: string,
+  maxChars: number,
+  marker: (elidedChars: number) => string,
+): string {
   if (body.length <= maxChars) return body;
   const lines = body.split("\n");
   const states = fenceStatesAfterEachLine(lines);
@@ -131,5 +140,5 @@ export function truncateBody(body: string, maxChars: number, url?: string): stri
 
   const elidedChars = body.length - head.length - tail.length;
   if (elidedChars <= 0) return body;
-  return [head, elisionMarker(elidedChars, url), tail].join("\n\n");
+  return [head, marker(elidedChars), tail].join("\n\n");
 }

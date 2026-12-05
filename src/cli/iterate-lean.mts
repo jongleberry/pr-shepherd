@@ -16,6 +16,15 @@ interface IterateProjectionOptions {
  * Omits fields that are the trivial default (false, 0, empty) or state-gated fields
  * outside the state where they are meaningful.
  */
+/** A re-surfaced review showed its body on an earlier tick, so it carries none. */
+function leanChangesRequestedReview<T extends { body: string; staleBotCr?: boolean }>(
+  review: T,
+): T | Omit<T, "body"> {
+  if (review.staleBotCr !== true) return review;
+  const { body: _body, ...rest } = review;
+  return rest;
+}
+
 export function projectIterateLean(
   result: IterateResult,
   opts?: IterateProjectionOptions,
@@ -193,7 +202,9 @@ export function projectIterateLean(
           ...(result.triage.stalledChecks && { stalledChecks: result.triage.stalledChecks }),
           ...(result.triage.inProgressRuns && { inProgressRuns: result.triage.inProgressRuns }),
           ...(result.triage.changesRequestedReviews.length > 0 && {
-            changesRequestedReviews: result.triage.changesRequestedReviews,
+            changesRequestedReviews: result.triage.changesRequestedReviews.map(
+              leanChangesRequestedReview,
+            ),
           }),
           resolveCommand: result.triage.resolveCommand,
           ...(result.triage.resolveOnlyCommand && {
@@ -223,7 +234,9 @@ export function projectIterateLean(
             ambiguousComments: result.escalate.ambiguousComments,
           }),
           ...(result.escalate.changesRequestedReviews.length > 0 && {
-            changesRequestedReviews: result.escalate.changesRequestedReviews,
+            changesRequestedReviews: result.escalate.changesRequestedReviews.map(
+              leanChangesRequestedReview,
+            ),
           }),
           ...(result.escalate.firstLookSummaries &&
             result.escalate.firstLookSummaries.length > 0 && {

@@ -175,6 +175,14 @@ export function buildEscalateHumanMessage(
       }
     }
     for (const r of escalate.changesRequestedReviews) {
+      if (r.staleBotCr) {
+        // Its body was shown on an earlier tick.
+        lines.push(
+          `- review \`${r.id}\` (${renderEscalateAuthor(r)})${renderReviewCommitTag(r)} [already surfaced]`,
+          "",
+        );
+        continue;
+      }
       lines.push(`- review \`${r.id}\` (${renderEscalateAuthor(r)})${renderReviewCommitTag(r)}:`);
       lines.push("");
       for (const bodyLine of r.body.split("\n")) lines.push(`  > ${bodyLine}`);

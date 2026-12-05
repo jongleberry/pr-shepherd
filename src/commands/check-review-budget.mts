@@ -3,6 +3,7 @@ import {
   type BudgetItem,
   type ReviewItemRollup,
 } from "../comments/review-output-budget.mts";
+import { renderReviewBullet } from "../cli/list-formatters.mts";
 import { threadTranscriptBody } from "../threads/transcript.mts";
 import type {
   ActionableComment,
@@ -39,6 +40,17 @@ const bodyItem = (item: { id: string; body: string; createdAtUnix?: number }): B
   ...(item.createdAtUnix !== undefined && { createdAtUnix: item.createdAtUnix }),
 });
 
+/**
+ * A changes-requested review shows its body once. A re-surfaced bot review is a one-line
+ * reminder, so it costs that line, not the body it already showed.
+ */
+const changesRequestedItem = (review: Review): BudgetItem => ({
+  ...bodyItem(review),
+  ...(review.staleBotCr === true && {
+    cost: renderReviewBullet(review, { pendingInlineThreads: true }).length,
+  }),
+});
+
 const threadItem = (thread: ReviewThread): BudgetItem => ({
   ...bodyItem(thread),
   cost: threadTranscriptBody(thread).length,
@@ -61,7 +73,7 @@ export function applyReviewOutputBudget(
   const { changesRequested, threads, comments } = buckets;
   const selection = selectReviewOutput(
     [
-      changesRequested.visible.map(bodyItem),
+      changesRequested.visible.map(changesRequestedItem),
       [
         ...threads.activeThreads.map(threadItem),
         ...threads.resolutionOnlyThreads.map(threadItem),
