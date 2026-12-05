@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyReviewOutputBudget, type ReviewOutputBuckets } from "./check-review-budget.mts";
-import type { EditedComment, ReviewThread } from "../types.mts";
+import type { EditedComment, Review, ReviewThread } from "../types.mts";
 
 const thread = (id: string, createdAtUnix: number, reviewId?: string): ReviewThread =>
   ({
@@ -54,5 +54,34 @@ describe("applyReviewOutputBudget", () => {
     const result = applyReviewOutputBudget(input, 15);
     expect(result.rollup).toEqual({ shown: 1, total: 2 });
     expect(result.heldThreadReviewIds).toBeUndefined();
+  });
+
+  it("charges a re-surfaced bot changes-requested review its reminder line, not its body", () => {
+    const staleReview = (id: string): Review =>
+      ({
+        id,
+        author: "coderabbitai",
+        authorType: "Bot",
+        body: "r".repeat(30_000),
+        staleBotCr: true,
+      }) as Review;
+    const input: ReviewOutputBuckets = {
+      ...buckets([thread("t1", 1, "PRR_a"), thread("t2", 2, "PRR_b")], []),
+      changesRequested: { visible: [staleReview("PRR_a"), staleReview("PRR_b")], toMarkSeen: [] },
+    };
+    const result = applyReviewOutputBudget(input, 50_000);
+    expect(result.rollup).toBeUndefined();
+    expect(result.buckets).toBe(input);
+  });
+
+  it("charges a review shown in full its body", () => {
+    const review = { id: "PRR_a", body: "r".repeat(30_000) } as Review;
+    const input: ReviewOutputBuckets = {
+      ...buckets([thread("t1", 1, "PRR_a")], []),
+      changesRequested: { visible: [review], toMarkSeen: [review] },
+    };
+    const result = applyReviewOutputBudget(input, 20_000);
+    expect(result.rollup).toEqual({ shown: 1, total: 2 });
+    expect(result.buckets.threads.activeThreads).toEqual([]);
   });
 });

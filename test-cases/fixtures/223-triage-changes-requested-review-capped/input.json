@@ -1,0 +1,35 @@
+{
+  "description": "A bot changes-requested review body past iterate.changes-requested-review-max-chars 1000 is capped in the result: a head and a tail around a notice naming the review ID, the cap, and a gh command for the full text.",
+  "batchData": {
+    "changesRequestedReviews": [
+      {
+        "id": "PRR_longbot",
+        "author": "coderabbitai",
+        "authorType": "Bot",
+        "body": "Finding 0: `src/module0.ts` must validate its input before indexing.\nFinding 1: `src/module1.ts` must validate its input before indexing.\nFinding 2: `src/module2.ts` must validate its input before indexing.\nFinding 3: `src/module3.ts` must validate its input before indexing.\nFinding 4: `src/module4.ts` must validate its input before indexing.\nFinding 5: `src/module5.ts` must validate its input before indexing.\nFinding 6: `src/module6.ts` must validate its input before indexing.\nFinding 7: `src/module0.ts` must validate its input before indexing.\nFinding 8: `src/module1.ts` must validate its input before indexing.\nFinding 9: `src/module2.ts` must validate its input before indexing.\nFinding 10: `src/module3.ts` must validate its input before indexing.\nFinding 11: `src/module4.ts` must validate its input before indexing.\nFinding 12: `src/module5.ts` must validate its input before indexing.\nFinding 13: `src/module6.ts` must validate its input before indexing.\nFinding 14: `src/module0.ts` must validate its input before indexing.\nFinding 15: `src/module1.ts` must validate its input before indexing.\nFinding 16: `src/module2.ts` must validate its input before indexing.\nFinding 17: `src/module3.ts` must validate its input before indexing.\nFinding 18: `src/module4.ts` must validate its input before indexing.\nFinding 19: `src/module5.ts` must validate its input before indexing.\nFinding 20: `src/module6.ts` must validate its input before indexing.\nFinding 21: `src/module0.ts` must validate its input before indexing.\nFinding 22: `src/module1.ts` must validate its input before indexing.\nFinding 23: `src/module2.ts` must validate its input before indexing.\nFinding 24: `src/module3.ts` must validate its input before indexing.\nFinding 25: `src/module4.ts` must validate its input before indexing.\nFinding 26: `src/module5.ts` must validate its input before indexing.\nFinding 27: `src/module6.ts` must validate its input before indexing.\nFinding 28: `src/module0.ts` must validate its input before indexing.\nFinding 29: `src/module1.ts` must validate its input before indexing.\nFinding 30: `src/module2.ts` must validate its input before indexing.\nFinding 31: `src/module3.ts` must validate its input before indexing.\nFinding 32: `src/module4.ts` must validate its input before indexing.\nFinding 33: `src/module5.ts` must validate its input before indexing.\nFinding 34: `src/module6.ts` must validate its input before indexing.\nFinding 35: `src/module0.ts` must validate its input before indexing.\nFinding 36: `src/module1.ts` must validate its input before indexing.\nFinding 37: `src/module2.ts` must validate its input before indexing.\nFinding 38: `src/module3.ts` must validate its input before indexing.\nFinding 39: `src/module4.ts` must validate its input before indexing.\nFinding 40: `src/module5.ts` must validate its input before indexing.\nFinding 41: `src/module6.ts` must validate its input before indexing.\nFinding 42: `src/module0.ts` must validate its input before indexing.\nFinding 43: `src/module1.ts` must validate its input before indexing.\nFinding 44: `src/module2.ts` must validate its input before indexing.\nFinding 45: `src/module3.ts` must validate its input before indexing.\nFinding 46: `src/module4.ts` must validate its input before indexing.\nFinding 47: `src/module5.ts` must validate its input before indexing.\nFinding 48: `src/module6.ts` must validate its input before indexing.\nFinding 49: `src/module0.ts` must validate its input before indexing.\nFinding 50: `src/module1.ts` must validate its input before indexing.\nFinding 51: `src/module2.ts` must validate its input before indexing.\nFinding 52: `src/module3.ts` must validate its input before indexing.\nFinding 53: `src/module4.ts` must validate its input before indexing.\nFinding 54: `src/module5.ts` must validate its input before indexing.\nFinding 55: `src/module6.ts` must validate its input before indexing.\nFinding 56: `src/module0.ts` must validate its input before indexing.\nFinding 57: `src/module1.ts` must validate its input before indexing.\nFinding 58: `src/module2.ts` must validate its input before indexing.\nFinding 59: `src/module3.ts` must validate its input before indexing.",
+        "createdAtUnix": 1715000000
+      }
+    ],
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/100",
+        "runId": "100"
+      }
+    ]
+  },
+  "config": {
+    "iterate": {
+      "changes-requested-review-max-chars": 1000
+    }
+  },
+  "readyDelayState": {
+    "isReady": false,
+    "shouldCancel": false,
+    "remainingSeconds": 600
+  },
+  "expectedExitCode": 12
+}

@@ -1,3 +1,17 @@
+/** `gh pr merge` flags Shepherd sets itself, so `merge.command-args` may not pass them. */
+export const SHEPHERD_OWNED_MERGE_FLAGS = [
+  "--repo",
+  "-R",
+  "--auto",
+  "--disable-auto",
+  "--match-head-commit",
+  "--admin",
+  "--body-file",
+  "-F",
+  "--help",
+  "-h",
+];
+
 const MERGE_STRATEGY_FLAGS = new Map([
   ["--merge", "merge"],
   ["-m", "merge"],

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { STANDARD_RULE_NAMES } from "../classify/standard/index.mts";
 import { DEFAULT_BOT_USERNAMES } from "./default-bot-usernames.mts";
-import { findMergeStrategies } from "./merge-command-args.mts";
+import { findMergeStrategies, SHEPHERD_OWNED_MERGE_FLAGS } from "./merge-command-args.mts";
 
 /**
  * The strict v1 `.pr-shepherdrc.yml` schema. Keys are kebab-case, durations carry their unit in
@@ -12,19 +12,6 @@ const DEFAULT_QUOTA_WARNINGS = [
   { "remaining-percent": 30, "interval-factor": 2 },
   { "remaining-percent": 20, "interval-factor": 5 },
   { "remaining-percent": 10, "interval-factor": 10 },
-];
-
-const SHEPHERD_OWNED_MERGE_FLAGS = [
-  "--repo",
-  "-R",
-  "--auto",
-  "--disable-auto",
-  "--match-head-commit",
-  "--admin",
-  "--body-file",
-  "-F",
-  "--help",
-  "-h",
 ];
 
 const strings = () => z.array(z.string());
@@ -138,6 +125,7 @@ export const configSchema = z.strictObject({
       "behind-base-hint": z.string().default(""),
       "branch-update": z.enum(["rebase", "merge"]).default("rebase"),
       "review-output-max-chars": z.number().int().nonnegative().default(50000),
+      "changes-requested-review-max-chars": z.number().int().nonnegative().default(10000),
       "resolve-other-human-threads": z.enum(["none", "outdated", "always"]).default("none"),
       instructions: z.enum(["inline", "playbook"]).default("inline"),
     })

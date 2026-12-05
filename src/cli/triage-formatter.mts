@@ -221,7 +221,12 @@ export function formatTriageResult(
       sections.push(
         `### \`reviewId=${r.id}\` (${renderAuthor(r.author, r.authorType, r.authorAssociation)})${renderReviewCommitTag(r)}${staleTag}`,
       );
-      sections.push(r.body.trim() === "" ? "(no review body)" : blockquote(r.body, topCap));
+      // The body is already capped by `iterate.changes-requested-review-max-chars`; it shows once.
+      sections.push(
+        r.body.trim() === ""
+          ? "(no review body)"
+          : blockquote(r.body, verbose ? undefined : Infinity),
+      );
     }
   }
 

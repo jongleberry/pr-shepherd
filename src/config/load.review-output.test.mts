@@ -27,3 +27,21 @@ describe("loadConfig — iterate.review-output-max-chars", () => {
     await expectConfigError("`iterate.reviewOutputMaxChars` → `iterate.review-output-max-chars`");
   });
 });
+
+describe("loadConfig — iterate.changes-requested-review-max-chars", () => {
+  it("defaults to 10000", async () => {
+    const loadConfig = await freshLoadConfig();
+    expect(loadConfig().iterate["changes-requested-review-max-chars"]).toBe(10000);
+  });
+
+  it("accepts 0 (no cap) from the rc file", async () => {
+    writeRc("iterate:\n  changes-requested-review-max-chars: 0\n");
+    const loadConfig = await freshLoadConfig();
+    expect(loadConfig().iterate["changes-requested-review-max-chars"]).toBe(0);
+  });
+
+  it.each(["-1", "1.5", '"big"'])("rejects %s", async (raw) => {
+    writeRc(`iterate:\n  changes-requested-review-max-chars: ${raw}\n`);
+    await expectConfigError("`iterate.changes-requested-review-max-chars`");
+  });
+});

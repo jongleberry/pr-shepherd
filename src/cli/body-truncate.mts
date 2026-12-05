@@ -1,3 +1,5 @@
+import { displayBody } from "./display-body.mts";
+
 const HEAD_FRACTION = 0.7;
 
 export const BODY_TRUNCATE_MAX_CHARS = 1200;
@@ -109,6 +111,15 @@ function elisionMarker(charCount: number, url?: string): string {
  * character-level slice of that line rather than dropping it entirely.
  */
 export function truncateBody(body: string, maxChars: number, url?: string): string {
+  return truncateBodyWith(body, maxChars, (elided) => elisionMarker(elided, url));
+}
+
+/** {@link truncateBody} with a caller-built marker for the elided middle. */
+function truncateBodyWith(
+  body: string,
+  maxChars: number,
+  marker: (elidedChars: number) => string,
+): string {
   if (body.length <= maxChars) return body;
   const lines = body.split("\n");
   const states = fenceStatesAfterEachLine(lines);
@@ -131,5 +142,42 @@ export function truncateBody(body: string, maxChars: number, url?: string): stri
 
   const elidedChars = body.length - head.length - tail.length;
   if (elidedChars <= 0) return body;
-  return [head, elisionMarker(elidedChars, url), tail].join("\n\n");
+  return [head, marker(elidedChars), tail].join("\n\n");
+}
+
+const REVIEW_URL_RE =
+  /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)#pullrequestreview-(\d+)$/;
+
+/**
+ * A `gh` command that prints a review's full body: REST when the review URL is known (the REST
+ * transport reads it, and GraphQL can be refused there), otherwise GraphQL by node ID.
+ */
+function reviewViewCommand(id: string, url?: string): string {
+  const match = url === undefined ? null : REVIEW_URL_RE.exec(url);
+  if (match) {
+    const [, owner, repo, pr, reviewId] = match;
+    return `gh api repos/${owner}/${repo}/pulls/${pr}/reviews/${reviewId} --jq .body`;
+  }
+  return `gh api graphql -f query='query { node(id: "${id}") { ... on PullRequestReview { body } } }' --jq .data.node.body`;
+}
+
+/**
+ * Caps a review body at `maxChars` of GitHub-visible text (`0` disables the cap). An over-cap body
+ * keeps a head and a tail around a notice that names the review ID and the cap, and gives the
+ * command that prints the full text. A body within the cap is returned unchanged.
+ */
+export function capReviewBody<T extends { id: string; body: string; url?: string }>(
+  review: T,
+  maxChars: number,
+): T {
+  if (maxChars <= 0) return review;
+  const shown = displayBody(review.body);
+  if (shown.length <= maxChars) return review;
+  const body = truncateBodyWith(
+    shown,
+    maxChars,
+    (elided) =>
+      `[…${elided} chars elided — reviewId=${review.id} is over the ${maxChars}-char cap; read the full review with: ${reviewViewCommand(review.id, review.url)}]`,
+  );
+  return body === shown ? review : { ...review, body };
 }
