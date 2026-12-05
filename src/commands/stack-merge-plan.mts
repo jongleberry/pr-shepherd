@@ -130,7 +130,13 @@ function mergePlan(
     first.text,
   ].filter((step): step is string => step !== undefined);
   const instructions = steps.map((step, index) => `${index + 1}. ${step}`);
-  appendAutonomousInstructions(instructions, work.sessions, hasListedOwnership(result));
+  appendAutonomousInstructions(
+    instructions,
+    work.sessions,
+    hasListedOwnership(result),
+    approve,
+    true,
+  );
   const handoffs = findHumanHandoffs(result);
   if (handoffs) appendHumanHandoffInstructions(instructions, handoffs, false);
   instructions.push(

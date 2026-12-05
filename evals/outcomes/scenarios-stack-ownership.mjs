@@ -18,11 +18,13 @@ import { renumber } from "./stack-ticks.mjs";
 import { stackMock } from "./scope-ticks.mjs";
 import { GH_STACK_COMMANDS, STEPS } from "./world.mjs";
 
-const RENUMBER = renumber([
-  [651, 42],
-  [652, 43],
-  [65, 7],
-]);
+/** Snapshots 220-222 renumbered to stack #7, with their author login set to the world's `you`. */
+const RENUMBER = (text) =>
+  renumber([
+    [651, 42],
+    [652, 43],
+    [65, 7],
+  ])(text).replaceAll("`@octo-dev`", "`@you`");
 
 /** `stack` answers by which layers the call lists (snapshots 220, 221, 222). */
 const STACK = () =>

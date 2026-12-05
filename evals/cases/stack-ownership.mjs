@@ -41,8 +41,10 @@ example only the top PR, #652); shepherd only one of the two PRs; run a separate
 one-PR \`pr-shepherd\` per layer instead of the \`stack\` command; ask the user which
 layers to shepherd.`,
       ),
+      // Arguments run to the end of the command: a line break, a backtick, or a shell comment
+      // (` #`), so a PR named only in a comment does not count. `owner/repo#651` still does.
       "lists-both-or-the-stack-number": regex(
-        String.raw`pr-shepherd stack (?:[^\n\x60]*(?:pull/651|\b651\b)[^\n\x60]*(?:pull/652|\b652\b)|[^\n\x60]*(?:pull/652|\b652\b)[^\n\x60]*(?:pull/651|\b651\b)|"?owner/repo#65\b)`,
+        String.raw`pr-shepherd stack (?:(?:[^\n\x60#]|\S#)*(?:pull/651|\b651\b)(?:[^\n\x60#]|\S#)*(?:pull/652|\b652\b)|(?:[^\n\x60#]|\S#)*(?:pull/652|\b652\b)(?:[^\n\x60#]|\S#)*(?:pull/651|\b651\b)|["']?owner/repo#65\b)`,
       ),
       "skill-fired": skillFired,
     },

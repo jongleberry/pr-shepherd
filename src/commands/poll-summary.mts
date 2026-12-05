@@ -130,7 +130,14 @@ async function readPollSummaryTick(opts: PollSummaryCommandOptions): Promise<Pol
     scope !== undefined,
     rerunCommand,
     scope,
-    (extra) => stackApprovalCommands(`${repo.owner}/${repo.name}`, fetched.selection, opts, extra),
+    (extra, shepherdOnly) =>
+      stackApprovalCommands(
+        `${repo.owner}/${repo.name}`,
+        fetched.selection,
+        opts,
+        extra,
+        shepherdOnly,
+      ),
   );
   const result = await applyStackStallGuard(
     planned,
@@ -370,7 +377,8 @@ function attachUsage(
       scope !== undefined,
       aggregateRerunCommand(enriched.repo, enriched.selection, opts),
       scope,
-      (extra) => stackApprovalCommands(enriched.repo, enriched.selection, opts, extra),
+      (extra, shepherdOnly) =>
+        stackApprovalCommands(enriched.repo, enriched.selection, opts, extra, shepherdOnly),
     ),
   );
 }

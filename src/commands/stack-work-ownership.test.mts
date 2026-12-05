@@ -41,12 +41,43 @@ describe("stack session ownership wording", () => {
     );
     const steps = result.instructions ?? [];
     expect(steps[0]).toContain(
-      'If you opened it, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/1 https://github.com/owner/repo/pull/2 --until-terminal` instead (or `pr-shepherd stack "owner/repo#9" --until-terminal`; the stack number lists every layer)',
+      'If you opened it, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/1 https://github.com/owner/repo/pull/2 --until-terminal` instead (or, only if every layer of this stack is yours, `pr-shepherd stack "owner/repo#9" --until-terminal`)',
     );
     expect(steps[1]).toBe(
       "2. Start one concurrent one-PR session per command below; none for layers without one.",
     );
     expect(steps[2]).toContain("pull/2 --until-terminal");
+  });
+
+  it("never prints a merge flag in the command that lists an unlisted layer", () => {
+    const mine = row(1, 1, { action: "triage", reasons: ["failing-checks"] });
+    const unowned = row(2, 2, { action: "triage", reasons: ["failing-checks"] });
+    delete unowned.owned;
+    const base = stack([mine, unowned]);
+    const calls: Array<boolean | undefined> = [];
+    const result = withPollSummaryInstructions(
+      { ...base, selection: { ...base.selection, owned: [1] } } as typeof base,
+      true,
+      "pr-shepherd stack https://github.com/owner/repo/pull/1 --until-terminal --merge",
+      { kind: "all" },
+      (extra, shepherdOnly) => {
+        calls.push(shepherdOnly);
+        const flag = shepherdOnly ? "" : " --merge";
+        return {
+          listed: `pr-shepherd stack ${[1, ...extra].map((pr) => `https://github.com/owner/repo/pull/${pr}`).join(" ")} --until-terminal${flag}`,
+          whole: `pr-shepherd stack "owner/repo#9" --until-terminal${flag}`,
+        };
+      },
+    );
+    const step = (result.instructions ?? []).find((line) => line.includes("#2 has work"));
+    expect(calls).toContain(true);
+    expect(step).toContain(
+      'run `pr-shepherd stack https://github.com/owner/repo/pull/1 https://github.com/owner/repo/pull/2 --until-terminal` instead (or, only if every layer of this stack is yours, `pr-shepherd stack "owner/repo#9" --until-terminal`)',
+    );
+    expect(step).toContain(
+      "That command has no merge flag, so it shepherds it without merging; list it in a merge command only if the user's merge request covers it.",
+    );
+    expect(step).not.toContain("--merge`");
   });
 
   it("says every layer is the caller's when the whole stack is owned", () => {

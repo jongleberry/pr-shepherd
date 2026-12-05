@@ -118,6 +118,16 @@ describe("aggregateRerunCommand", () => {
     });
     expect(stackApprovalCommands("o/r", prs, {}, [1])).toEqual({ listed: "", whole: "" });
   });
+
+  it("drops every merge flag when the commands only shepherd the unlisted layers", () => {
+    const owned: PollSummarySelection = { ...stack, owned: [9] };
+    const through = { merge: true, stackMerge: { kind: "through" as const, pr: 9 } };
+    expect(stackApprovalCommands("o/r", owned, through, [7], true)).toEqual({
+      listed:
+        "pr-shepherd stack https://github.com/o/r/pull/7 https://github.com/o/r/pull/9 --until-terminal",
+      whole: 'pr-shepherd stack "o/r#1" --until-terminal',
+    });
+  });
 });
 
 describe("mergeReadyCommand", () => {

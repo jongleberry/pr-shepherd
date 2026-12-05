@@ -29,7 +29,7 @@ nextAction: shepherd
 
 ## Instructions
 
-1. #401 has work but is not listed after `stack`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened it, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/401 https://github.com/owner/repo/pull/402 https://github.com/owner/repo/pull/403 --until-terminal --transport rest` instead (or `pr-shepherd stack "owner/repo#40" --until-terminal --transport rest`; the stack number lists every layer) and follow that output rather than the steps below. Otherwise do not run a session for it.
+1. #401 has work but is not listed after `stack`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened it, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/401 https://github.com/owner/repo/pull/402 https://github.com/owner/repo/pull/403 --until-terminal --transport rest` instead (or, only if every layer of this stack is yours, `pr-shepherd stack "owner/repo#40" --until-terminal --transport rest`) and follow that output rather than the steps below. Otherwise do not run a session for it.
 2. Start one concurrent one-PR session per command below; none for layers without one.
 3. Run `pr-shepherd https://github.com/owner/repo/pull/402 --until-terminal --layers 401:1:u:foundation,402:2:o:review-work,403:3:o:pending-ci`.
 4. Run `pr-shepherd https://github.com/owner/repo/pull/403 --until-terminal --layers 401:1:u:foundation,402:2:o:review-work,403:3:o:pending-ci`.
