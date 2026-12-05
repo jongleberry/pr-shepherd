@@ -47,6 +47,13 @@ describe("createEventWaiter", () => {
     expect(h.now() - start).toBe(20_000);
   });
 
+  it("ends the settle window at a time-based deadline", async () => {
+    const h = harness([{ events: [] }, { events: [hit] }]);
+    const start = h.now();
+    await h.waiter.wait(h.request({ tickStartedAt: start - 60_000, deadlineAt: start + 20_000 }));
+    expect(h.now() - start).toBe(20_000);
+  });
+
   it("caps the deadline at the window when no event arrives", async () => {
     const h = harness([{ events: [] }]);
     const start = h.now();

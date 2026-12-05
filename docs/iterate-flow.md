@@ -158,7 +158,7 @@ There is no `mergeStateStatus === "CLEAN"` requirement: a draft whose derived st
 ### 6. Ready-delay completion
 
 - **Elapsed** (`readyState.shouldCancel`, non-draft): writes the READY receipt (the one a later stack read calls shepherded), clears the marker and stall state, then emits `merge` when `--merge` is set (transport-aware, head-pinned merge or queue commands; native stacks route to the `stack` command instead; not gated on `viewerCanEnableAutoMerge` — GitHub reports authorization or policy failures), otherwise `cancel` with `reason: "ready-delay-elapsed"`. On a native-stack layer whose receipt cannot be written, it emits `wait` (through the stall guard) and keeps the marker so the next tick retries.
-- **Counting** (`isReady`, not `shouldCancel`, `remainingSeconds > 0`): emits `action: 'ready'` and clears stall state. `--until-terminal` returns it instead of sleeping; the stall guard does not apply.
+- **Counting** (`isReady`, not `shouldCancel`, `remainingSeconds > 0`): emits `action: 'ready'` and clears stall state. The bounded poll returns it instead of sleeping, and `--until-terminal` keeps polling through it; the stall guard does not apply.
 
 ### 7. Wait
 

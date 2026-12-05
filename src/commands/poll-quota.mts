@@ -8,6 +8,7 @@ import type {
   ApiResourceUsage,
   GraphqlApiUsage,
   GraphqlQuotaWarning,
+  IterateResult,
   PollSummaryResult,
 } from "../types.mts";
 import { getGithubTransport } from "../github/transport.mts";
@@ -69,13 +70,22 @@ export function quotaPollIntervalMs(
 }
 
 /** The plain poll sleep for a single-PR tick: the interval raised by any quota band. */
+/** A single-PR pause: the quota-scaled interval, cut short by a `ready` tick's countdown. */
 export function onePrSleepMs(
   bands: GraphqlQuotaWarningBand[],
-  usage: Parameters<typeof quotaPollIntervalMs>[1],
+  result: IterateResult,
   intervalMs: number,
   maxMs: number,
 ): number {
-  return quotaPollIntervalMs(bands, usage, intervalMs, maxMs, getGithubTransport());
+  const sleepMs = quotaPollIntervalMs(
+    bands,
+    result.apiUsage,
+    intervalMs,
+    maxMs,
+    getGithubTransport(),
+  );
+  if (result.action !== "ready" || result.remainingSeconds <= 0) return sleepMs;
+  return Math.min(sleepMs, result.remainingSeconds * 1000);
 }
 
 export interface RateLimitRetry {

@@ -68,7 +68,7 @@ pr-shepherd admin watch-status <PR> [--format text|json]
 - `TRIAGE` and aggregate stack-level `SHEPHERD` are delayed by `--debounce` (default `poll.debounce-seconds`, built-in 1m): poll keeps iterating at `--interval` for that window, then returns one later tick.
 - If `--timeout` expires during WAIT polling, poll returns that final `WAIT` result rather than a terminal action. The timeout covers the debounce too: a window that would run past it ends at the deadline, and one last tick returns the action it finds (`TRIAGE` while the work is still there).
 - With `--merge` it also continues through `MARK_READY`; the rerun after the ready-delay completes emits `MERGE`. A native-stack member instead returns non-terminal `TRIAGE` with a complete `stack <PR URL> --until-terminal --merge-through <PR URL>` route; the aggregate command verifies the bottom layer before emitting its merge command.
-- `--until-terminal` ignores `--timeout` for WAIT ticks and continues through `WAIT`/`MARK_READY` until READY, TRIAGE, MERGE, CANCEL, ESCALATE, or stack SHEPHERD. A crossed quota warning returns its `WAIT` or `MARK_READY` early so the caller can apply the warning cadence.
+- `--until-terminal` ignores `--timeout` for WAIT ticks and continues through `WAIT`/`MARK_READY`/`READY` until TRIAGE, MERGE, CANCEL, ESCALATE, or stack SHEPHERD; a `READY` tick sleeps no longer than its `remainingSeconds`. A crossed quota warning returns its `WAIT`, `MARK_READY`, or `READY` early so the caller can apply the warning cadence.
 
 ```sh
 pr-shepherd 42 --interval 60s --timeout 4.5m --quiet-status

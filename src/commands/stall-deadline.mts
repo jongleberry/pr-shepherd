@@ -26,7 +26,7 @@ export async function aggregateDeadline(
   return firstDeadline([stall, "stall-timeout"], ...ready);
 }
 
-/** The `deadlineAt` for a single-PR wait: the stall timeout or the CI-start timeout. */
+/** The `deadlineAt` for a single-PR wait: the stall timeout, the CI-start timeout, or the ready-delay. */
 export async function onePrDeadline(
   result: IterateResult,
   opts: { stallTimeoutSeconds?: number },
@@ -35,6 +35,12 @@ export async function onePrDeadline(
   return firstDeadline(
     [await readStallDeadline(result, opts.stallTimeoutSeconds), "stall-timeout"],
     [result.action === "wait" ? sink.ciStartDeadlineSeconds : undefined, "CI-start"],
+    [
+      result.action === "ready" && result.remainingSeconds > 0
+        ? Date.now() / 1000 + result.remainingSeconds
+        : undefined,
+      "ready-delay",
+    ],
   );
 }
 

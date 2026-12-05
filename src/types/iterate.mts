@@ -120,7 +120,7 @@ interface IterateResultWait extends IterateResultBase {
   deferredWork?: import("./merge-queue.mts").IterateDeferredWork;
 }
 
-/** Clean PR whose ready-delay is still counting. `--until-terminal` returns this instead of sleeping. */
+/** Clean PR whose ready-delay is still counting. The bounded poll returns this; `--until-terminal` polls through it. */
 interface IterateResultReady extends IterateResultBase {
   action: "ready";
   log: string;

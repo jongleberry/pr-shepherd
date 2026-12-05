@@ -59,7 +59,9 @@ describe("public CLI help surface", () => {
       }
     }
     for (const page of [USAGE.top, USAGE.default]) {
-      expect(page).toContain("until READY/TRIAGE/MERGE/CANCEL/ESCALATE or stack SHEPHERD.");
+      expect(page).toContain(
+        "WAIT/MARK_READY/READY until TRIAGE/MERGE/CANCEL/ESCALATE or stack SHEPHERD.",
+      );
       expect(page).toContain(
         "Settle window after first TRIAGE or stack SHEPHERD before returning.",
       );

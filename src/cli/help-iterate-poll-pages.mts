@@ -52,6 +52,7 @@ returns the last WAIT result. TRIAGE starts a --debounce settle window (default:
 poll.debounce-seconds; built-in 1m): poll keeps
 iterating at --interval, then runs one more tick after the window and returns that result.
 With --until-terminal or --merge, poll also continues through MARK_READY.
+With --until-terminal, poll also continues through READY until the ready-delay elapses.
 Only one live process polls a PR at a time. A PR another process already watches is skipped and
 reported; when every requested PR is watched, the command exits 17 without polling. The report names the
 holder's PID and flags.
@@ -67,7 +68,7 @@ Poll flags:
   --debounce <duration>          Settle window after first TRIAGE or stack SHEPHERD before returning. Bare number = seconds. Default: poll.debounce-seconds (built-in 60s). 0 disables.
   --quiet-status                 Print only changed WAIT snapshots. Overrides poll.quiet-status.
   --no-quiet-status              Print every WAIT snapshot. Overrides poll.quiet-status.
-  --until-terminal               Continue through WAIT/MARK_READY until READY/TRIAGE/MERGE/CANCEL/ESCALATE or stack SHEPHERD.
+  --until-terminal               Continue through WAIT/MARK_READY/READY until TRIAGE/MERGE/CANCEL/ESCALATE or stack SHEPHERD.
                                  For background runs that wake the caller on exit; foreground waits use the bounded default.
 
 Forwarded iterate flags:
@@ -87,7 +88,7 @@ for --interval/--timeout/--debounce, minutes for --ready-delay/--stall-timeout);
 an explicit unit (4.5m).
 Each WAIT tick writes a stderr line naming what it is waiting on by default; poll.quiet-status can change that default, --quiet-status/--no-quiet-status override it, and --verbose emits detailed per-tick lines.
 TRIAGE debounce writes a remaining-seconds line to stderr. --timeout covers the debounce: the window ends at the poll deadline, and one last tick then returns the action it finds (TRIAGE while the work is still there).
-With --until-terminal, --timeout is ignored for WAIT ticks and polling continues until READY, TRIAGE, MERGE, CANCEL, or ESCALATE. With --merge, --timeout still bounds WAIT ticks; it only continues through MARK_READY while polling remains within that timeout.
+With --until-terminal, --timeout is ignored for WAIT ticks and polling continues through a READY countdown until TRIAGE, MERGE, CANCEL, or ESCALATE; a crossed quota warning returns early. With --merge, --timeout still bounds WAIT ticks; it only continues through MARK_READY while polling remains within that timeout.
 
 Exit codes: same as iterate (the final tick's action/reason decides the code).
   0   CANCEL (merged, ready-delay elapsed, or clean draft left in draft by disabled auto mark-ready)
