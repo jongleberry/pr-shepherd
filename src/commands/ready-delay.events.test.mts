@@ -105,4 +105,12 @@ describe("updateReadyDelay with lastEventAtUnix", () => {
     expect(state).toEqual({ isReady: true, shouldCancel: true, remainingSeconds: 0 });
     expect(await readFile(markerPath(), "utf8")).toBe(content);
   });
+
+  it("anchors a read-only sweep to a known event before any marker exists", async () => {
+    const state = await runReadOnly(() =>
+      updateReadyDelay(PR, true, DELAY, OWNER, REPO, { ...HEAD, lastEventAtUnix: secondsAgo(30) }),
+    );
+    expect(state).toEqual({ isReady: true, shouldCancel: false, remainingSeconds: DELAY - 30 });
+    await expect(access(markerPath())).rejects.toThrow();
+  });
 });

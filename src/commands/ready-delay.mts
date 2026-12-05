@@ -111,9 +111,9 @@ async function readOnlyReadyDelay(
   const now = Math.floor(Date.now() / 1000);
   const since = await readReadySince(markerPath, options.headSha);
   const remaining =
-    since === null || since > now
+    options.lastEventAtUnix === undefined && (since === null || since > now)
       ? readyDelaySeconds
-      : readyDelaySeconds - elapsedSince(now, since, options.lastEventAtUnix);
+      : readyDelaySeconds - elapsedSince(now, since ?? now, options.lastEventAtUnix);
   return remaining <= 0
     ? { isReady: true, shouldCancel: true, remainingSeconds: 0 }
     : { isReady: true, shouldCancel: false, remainingSeconds: remaining };
