@@ -109,6 +109,13 @@ query BatchPr($owner: String!, $repo: String!, $pr: Int!) {
           }
         }
       }
+      readyForReviewEvents: timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) {
+        nodes {
+          ... on ReadyForReviewEvent {
+            createdAt
+          }
+        }
+      }
       # Native-stack topology and trunk rules ride along so a stack layer needs no
       # separate PollStackTopology or RefRules read. Neither nested selection
       # multiplies a connection by 50, so together they add about 3 requests.

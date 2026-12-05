@@ -72,6 +72,11 @@ export interface ShepherdReport {
   nodeId: string;
   /** GitHub PR head OID from the same batch used to decide the action. */
   headSha?: string;
+  /**
+   * Internal: the newest push, review/comment, CI completion or ready-for-review time, when all
+   * are known. Anchors the ready delay; never printed.
+   */
+  lastEventAtUnix?: number;
   /** PR head branch name. Used to compare a native stack against its trunk. */
   headRefName?: string;
   /** Internal. True when this report was reused from the fingerprint cache. */

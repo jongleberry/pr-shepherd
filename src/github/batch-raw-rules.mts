@@ -102,6 +102,11 @@ export interface RawPrMergeFields {
   mergeQueueRemovalTimes?: { nodes: Array<{ createdAt: string }> } | null;
   /** The latest force-push, which dates a head whose commit time predates its push. */
   headRefForcePushes?: { nodes: Array<{ createdAt: string }> } | null;
+  /**
+   * The latest draft-to-ready event. Only `BatchPr` selects it: absent means unknown, empty nodes
+   * mean the PR was never marked ready from draft.
+   */
+  readyForReviewEvents?: { nodes: Array<{ createdAt: string }> } | null;
   stack?: RawStack | null;
   stackEntry?: { position: number } | null;
   baseRef?: RawBaseRef | null;
