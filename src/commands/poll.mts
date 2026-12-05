@@ -2,7 +2,7 @@ import { runIterate } from "./iterate/index.mts";
 import { debounceDeadline, pollTickSeenOptions } from "./poll-seen-options.mts";
 import { markEditedCommentsSeen } from "./iterate/edited-comment-markers.mts";
 import type { IterateResult } from "../types.mts";
-import type { Announce, PollCommandOptions } from "./poll-options.mts";
+import { holdsPoll, type Announce, type PollCommandOptions } from "./poll-options.mts";
 import { sleep } from "../util/sleep.mts";
 import { withPollApiUsage } from "./poll-run.mts";
 import { loadConfig } from "../config/load.mts";
@@ -109,7 +109,7 @@ async function runPollCore(
     /** Wait for the next tick; true when the poll window ends first and the poll should stop. */
     const pause = async (result: IterateResult, announce: Announce) => {
       const deadline = events && (await onePrDeadline(result, iterateOpts, head));
-      const sleepMs = onePrSleepMs(quotaBands, result.apiUsage, intervalMs, MAX_TIMER_MS);
+      const sleepMs = onePrSleepMs(quotaBands, result, intervalMs, MAX_TIMER_MS);
       return pauseBeforeNextTick({
         events,
         targets: onePrTargets(result, head),
@@ -146,7 +146,7 @@ async function runPollCore(
       }
       break;
     }
-    if (lastResult.action === "wait" && (!pastDebounce || untilTerminal)) {
+    if (holdsPoll(lastResult, pastDebounce, untilTerminal)) {
       if (pendingQuotaWarning === undefined) debounceUntil = null;
       const elapsedMs = Date.now() - start;
       const waiting = lastResult;

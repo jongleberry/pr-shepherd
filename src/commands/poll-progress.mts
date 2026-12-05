@@ -1,16 +1,24 @@
 import type { IterateResult } from "../types.mts";
+import type { HeldResult } from "./poll-options.mts";
 
-type WaitResult = Extract<IterateResult, { action: "wait" }>;
-
-function writeTickProgress(tick: number, elapsedSeconds: number, detail: string): void {
-  process.stderr.write(`[poll tick ${tick} / +${elapsedSeconds}s] WAIT — ${detail}\n`);
+function label(result: HeldResult): string {
+  return result.action.toUpperCase();
 }
 
-function waitReason(result: WaitResult): string {
-  return result.log.replace(/^WAIT: /, "");
+function writeTickProgress(
+  tick: number,
+  elapsedSeconds: number,
+  result: HeldResult,
+  detail: string,
+): void {
+  process.stderr.write(`[poll tick ${tick} / +${elapsedSeconds}s] ${label(result)} — ${detail}\n`);
 }
 
-function waitSignature(result: WaitResult): string {
+function waitReason(result: HeldResult): string {
+  return result.log.replace(/^(?:WAIT|READY): /, "");
+}
+
+function waitSignature(result: HeldResult): string {
   const activity = result.activity ?? {
     commitCount: 0,
     reviewRoundCount: 0,
@@ -18,6 +26,7 @@ function waitSignature(result: WaitResult): string {
     reviewItemsSinceLatestCommit: [],
   };
   return JSON.stringify({
+    action: result.action,
     status: result.status,
     mergeStateStatus: result.mergeStateStatus,
     reviewDecision: result.reviewDecision,
@@ -34,7 +43,7 @@ function writeQuietStatus(
   tick: number,
   elapsedSeconds: number,
   sleepSeconds: number,
-  result: WaitResult,
+  result: HeldResult,
   viaEvents: boolean,
 ): void {
   const activeChecks = result.inProgressChecks ?? [];
@@ -47,7 +56,7 @@ function writeQuietStatus(
   const reviewRoundSeg = reviewRounds > 0 ? ` · ${reviewRounds} review rounds` : "";
   const reviewSeg = reviewItems > 0 ? ` · ${reviewItems} review items since latest commit` : "";
   process.stderr.write(
-    `[poll tick ${tick} / +${elapsedSeconds}s] WAIT ${result.status}/${result.mergeStateStatus}/${result.reviewDecision ?? "NO_REVIEW_DECISION"}${active}${commitSeg}${reviewRoundSeg}${reviewSeg} — ${viaEvents ? "waiting for an event" : `sleeping ${sleepSeconds}s`}\n`,
+    `[poll tick ${tick} / +${elapsedSeconds}s] ${label(result)} ${result.status}/${result.mergeStateStatus}/${result.reviewDecision ?? "NO_REVIEW_DECISION"}${active}${commitSeg}${reviewRoundSeg}${reviewSeg} — ${viaEvents ? "waiting for an event" : `sleeping ${sleepSeconds}s`}\n`,
   );
 }
 
@@ -57,7 +66,7 @@ export function writeWaitProgress(opts: {
   sleepMs: number;
   /** The pause waits for a hook-harness event, so `sleepMs` is not its length. */
   viaEvents?: boolean;
-  result: WaitResult;
+  result: HeldResult;
   quietStatus: boolean;
   verbose: boolean;
   lastWaitSignature: string | null;
@@ -70,6 +79,7 @@ export function writeWaitProgress(opts: {
     writeTickProgress(
       opts.tick,
       elapsedSeconds,
+      opts.result,
       opts.verbose
         ? `${reason} — ${opts.viaEvents ? "waiting for an event" : `sleeping ${sleepSeconds}s`}`
         : reason,

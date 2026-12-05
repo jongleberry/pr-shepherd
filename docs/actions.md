@@ -47,9 +47,10 @@ The bare command accepts `--interval`, `--timeout`, `--debounce`, `--quiet-statu
 
 ### `--until-terminal`
 
-- Ordinary `WAIT` and `MARK_READY` stay inside the poll, including the first tick after a `TRIAGE` debounce window (for example CI starting after a push; the bounded poll still returns that post-debounce `WAIT`). `--quiet-status` keeps unchanged WAIT ticks out of agent context.
-- It returns `READY` while a clean ready-delay counts down; `TRIAGE` or stack-level `SHEPHERD` after `--debounce` (`poll.debounce-seconds`, default 1m, `0` disables; a bounded poll ends the window at its `--timeout`); `MERGE`; a non-terminal quota warning (follow its cadence and rerun without `--timeout`); and terminal `CANCEL` / `ESCALATE`. Debounce ticks set `persistSeen: false`; seen markers and first-look suppression wait for the post-window tick.
-- After any other non-terminal result (including `[READY]` and a quota-warning `WAIT` or `MARK_READY`), follow `## Instructions` and run the same command again. `[READY]` is non-terminal: rerun when `remainingSeconds` elapses and invent no unrelated work. If you own a later layer of this stack or another stack, continue that work and schedule the rerun. A parent of more than one stack delegates that wait to the worker that owns the stack.
+- Ordinary `WAIT`, `MARK_READY`, and `READY` stay inside the poll, including the first tick after a `TRIAGE` debounce window (for example CI starting after a push; the bounded poll still returns that post-debounce `WAIT`). `--quiet-status` keeps unchanged WAIT ticks out of agent context.
+- A `READY` tick sleeps no longer than its `remainingSeconds` (with events engaged, the countdown caps the event wait too), so the tick after the delay elapses returns `CANCEL` / `ready-delay-elapsed` or, with `--merge`, `MERGE`. Each `READY` tick writes a stderr progress line like a `WAIT` tick.
+- It returns `TRIAGE` or stack-level `SHEPHERD` after `--debounce` (`poll.debounce-seconds`, default 1m, `0` disables; a bounded poll ends the window at its `--timeout`); `MERGE`; a non-terminal quota warning (follow its cadence and rerun without `--timeout`); and terminal `CANCEL` / `ESCALATE`. Debounce ticks set `persistSeen: false`; seen markers and first-look suppression wait for the post-window tick.
+- After any other non-terminal result (including a quota-warning `WAIT`, `MARK_READY`, or `READY`), follow `## Instructions` and run the same command again. `[READY]` is non-terminal: rerun when `remainingSeconds` elapses and invent no unrelated work. If you own a later layer of this stack or another stack, continue that work and schedule the rerun. A parent of more than one stack delegates that wait to the worker that owns the stack.
 
 ### Watcher lock
 
@@ -416,7 +417,7 @@ READY: PR #42 is ready — 127s of ready-delay remaining — 1 passing
 1. PR #42 is ready. Ready-delay has 127s left. Rerun this command when the timer elapses. Do not invent unrelated work.
 ```
 
-The bounded poll and `--until-terminal` return this action instead of sleeping through the countdown. When the delay elapses, the next tick is `cancel` / `ready-delay-elapsed` or `merge`, and that completion writes the READY receipt a later stack read calls shepherded.
+The bounded poll returns this action instead of sleeping through the countdown. `--until-terminal` keeps polling through it and returns it only with a quota warning. When the delay elapses, the next tick is `cancel` / `ready-delay-elapsed` or `merge`, and that completion writes the READY receipt a later stack read calls shepherded.
 
 ## `wait`
 

@@ -52,6 +52,7 @@ returns the last WAIT result. TRIAGE starts a --debounce settle window (default:
 poll.debounce-seconds; built-in 1m): poll keeps
 iterating at --interval, then runs one more tick after the window and returns that result.
 With --until-terminal or --merge, poll also continues through MARK_READY.
+With --until-terminal, poll also continues through READY until the ready-delay elapses.
 Only one live process polls a PR at a time. A PR another process already watches is skipped and
 reported; when every requested PR is watched, the command exits 17 without polling. The report names the
 holder's PID and flags.
