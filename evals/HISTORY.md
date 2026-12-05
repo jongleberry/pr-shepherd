@@ -8,7 +8,7 @@ current results see [README.md](README.md). For the suite design see
 
 ## 2026-12-04: unlisted stack layers and the author label (issue 887, not run)
 
-One agent session opened both layers of a native stack, then ran `pr-shepherd stack <top URL>`, as `references/create-a-pr.md` told it to. A single PR URL lists only that PR, so the lower layer's failing checks got no session, and the overview printed the shared GitHub login as the layer's `owner`, so the agent told the user the lower PR was theirs. The change: the playbook now lists every layer the agent opened after `stack`; the overview labels the login `author`; an unlisted layer with work gets one step that says "not listed" is about the command line, not authorship, and prints the command that lists it (or the stack-number command); the branch-update boundary says "not listed" instead of "unowned" and no longer sends the user to the layer's "owner".
+One agent session opened both layers of a native stack, then ran `pr-shepherd stack <top URL>`, as `references/create-a-pr.md` told it to. A single PR URL lists only that PR, so the lower layer's failing checks got no session, and the overview printed the shared GitHub login as the layer's `owner`, so the agent told the user the lower PR was theirs. The change: the playbook now lists every layer the agent opened after `stack`; the overview labels the login `author`; an unlisted layer with work gets one step that says "not listed" is about the command line, not authorship, and prints the command that lists it by PR; the branch-update boundary says "not listed" instead of "unowned" and no longer sends the user to the layer's "owner".
 
 Added, none run yet:
 

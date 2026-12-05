@@ -47,7 +47,7 @@ export function planPollSummary(
   rerunCommand?: string,
   scope: StackMergeScope | undefined = mergeRequested ? { kind: "all" } : undefined,
   approve?: ApproveCommands,
-): { result: PollSummaryResult; idle?: PollSummaryItem[] } {
+): { result: PollSummaryResult; idle?: PollSummaryItem[]; claims?: string[] } {
   if (result.selection.kind !== "stack") {
     return { result: { ...result, instructions: explicitInstructions(result, rerunCommand) } };
   }
@@ -158,6 +158,7 @@ export function planPollSummary(
       instructions,
     },
     ...(planned.idle && { idle: planned.idle }),
+    ...(planned.claims && { claims: planned.claims }),
   };
 }
 
@@ -339,7 +340,15 @@ function sessionsPlan(
   stackMergeable: boolean,
   instructions: string[],
 ): StackPlan {
-  return action === "wait"
-    ? { action, stackMergeable, waiting: true, idle: layers, instructions }
-    : { action, stackMergeable, instructions };
+  if (action !== "wait") return { action, stackMergeable, instructions };
+  // The closing wait step is last; every step before it claims an unlisted layer.
+  const claims = instructions.slice(0, -1);
+  return {
+    action,
+    stackMergeable,
+    waiting: true,
+    idle: layers,
+    ...(claims.length > 0 && { claims }),
+    instructions,
+  };
 }

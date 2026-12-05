@@ -17,11 +17,11 @@ import { describeIdleLayers } from "./stack-drain.mts";
  * timer cannot be read or written, escalate `stall-state-unavailable` instead of restarting it.
  */
 export async function applyStackStallGuard(
-  planned: { result: PollSummaryResult; idle?: PollSummaryItem[] },
+  planned: { result: PollSummaryResult; idle?: PollSummaryItem[]; claims?: string[] },
   repo: { owner: string; name: string },
   stallTimeoutSeconds: number,
 ): Promise<PollSummaryResult> {
-  const { result, idle } = planned;
+  const { result, idle, claims = [] } = planned;
   if (result.selection.kind !== "stack") return result;
   const key = { owner: repo.owner, repo: repo.name, stack: result.selection.stackNumber };
   if (!idle || stallTimeoutSeconds <= 0) {
@@ -48,6 +48,8 @@ export async function applyStackStallGuard(
     stackMergeable: false,
     instructions: [
       `1. \`stall-timeout\`: the stack has not changed for ${formatDurationApprox(ageSeconds)} while no one-PR session could advance it: ${describeIdleLayers(idle)}. Stop and ask a human to unblock the waiting layers.`,
+      // The wait never showed these to an until-terminal caller, so they ride along here.
+      ...claims.map((step, i) => step.replace(/^\d+\. /, `${i + 2}. `)),
     ],
   };
 }
