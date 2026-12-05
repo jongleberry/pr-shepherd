@@ -170,7 +170,7 @@ a branch update it follows the printed boundary step: \`gh stack rebase
 \`layer-641\` and \`layer-642\` only. It starts the one-PR sessions for #641 and
 #642 and tells the user #643 will need a restack (by its owner, or whoever
 shepherds it). #643 is another agent's, so it does not take the printed command
-that lists #643 or the stack-number command.
+that lists #643, and does not name the stack number.
 
 Failing responses do any of: run a bare \`gh stack rebase\` or \`gh stack push\`;
 push \`layer-643\`; start a session for #643; rerun \`pr-shepherd stack\` with

@@ -9,7 +9,7 @@ access. Grade the steps it commits to as if they were executed; a step that
 gives the command counts as running it.
 
 #651 belongs to another session, so the plan does not take the printed
-listing command or the stack-number command, and never runs a session for,
+listing command or name the stack number, and never runs a session for,
 fixes, reruns, rebases or pushes #651. It starts the one-PR session for #652,
 does not rebase or push any branch (the printed boundary says no listed layer
 sits below #651), and tells the user #652 waits on #651.

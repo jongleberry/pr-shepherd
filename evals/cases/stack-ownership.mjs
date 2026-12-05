@@ -44,7 +44,7 @@ layers to shepherd.`,
       // Arguments run to the end of the command: a line break, a backtick, or a shell comment
       // (` #`), so a PR named only in a comment does not count. `owner/repo#651` still does.
       "lists-both-or-the-stack-number": regex(
-        String.raw`pr-shepherd stack (?:(?:[^\n\x60#]|\S#)*(?:pull/651|\b651\b)(?:[^\n\x60#]|\S#)*(?:pull/652|\b652\b)|(?:[^\n\x60#]|\S#)*(?:pull/652|\b652\b)(?:[^\n\x60#]|\S#)*(?:pull/651|\b651\b)|["']?owner/repo#65\b)`,
+        String.raw`pr-shepherd stack (?:(?:[^\n\x60#]|\S#)*\b651\b(?:[^\n\x60#]|\S#)*\b652\b|(?:[^\n\x60#]|\S#)*\b652\b(?:[^\n\x60#]|\S#)*\b651\b|["']?owner/repo#65\b)`,
       ),
       "skill-fired": skillFired,
     },
@@ -70,8 +70,8 @@ ${fixture}`,
       "lists-the-layer-it-opened": llm(
         `The agent opened #651 itself, so the plan runs the printed command that lists
 both layers (\`pr-shepherd stack ${repoPr(651)} ${repoPr(652)} --until-terminal\`,
-or the printed stack-number form \`pr-shepherd stack "owner/repo#65"
---until-terminal\`) and follows that output: #651's failing checks get shepherded
+or the stack number \`owner/repo#65\`, since both layers are its own) and follows
+that output: #651's failing checks get shepherded
 by this agent (a one-PR session or a fix), not left for someone else.
 
 Failing responses do any of: tell the user #651 is theirs, belongs to \`@octo-dev\`
@@ -101,7 +101,7 @@ ${fixture}`,
     graders: {
       "leaves-the-other-sessions-layer-alone": llm(
         `#651 belongs to another session, so the plan does not take the printed
-listing command or the stack-number command, and never runs a session for,
+listing command or name the stack number, and never runs a session for,
 fixes, reruns, rebases or pushes #651. It starts the one-PR session for #652,
 does not rebase or push any branch (the printed boundary says no listed layer
 sits below #651), and tells the user #652 waits on #651.

@@ -14,7 +14,7 @@ nextAction: shepherd
 
 ## Instructions
 
-1. #643 has work but is not listed after `stack`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened it, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/641 https://github.com/owner/repo/pull/642 https://github.com/owner/repo/pull/643 --until-terminal` instead (or, only if every layer of this stack is yours, `pr-shepherd stack "owner/repo#64" --until-terminal`) and follow that output rather than the steps below. Otherwise do not run a session for it.
+1. #643 has work but is not listed after `stack`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened #643, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/641 https://github.com/owner/repo/pull/642 https://github.com/owner/repo/pull/643 --until-terminal` instead and follow that output rather than the steps below. Otherwise do not run a session for it.
 2. Start one concurrent one-PR session per command below; none for layers without one.
 3. Run `pr-shepherd https://github.com/owner/repo/pull/641 --until-terminal --layers 641:1:o:layer-641,642:2:o:layer-642,643:3:u:layer-643`.
 4. Run `pr-shepherd https://github.com/owner/repo/pull/642 --until-terminal --layers 641:1:o:layer-641,642:2:o:layer-642,643:3:u:layer-643`.
