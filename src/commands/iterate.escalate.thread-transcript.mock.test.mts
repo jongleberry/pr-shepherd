@@ -45,4 +45,30 @@ describe("escalate thread transcripts", () => {
       ].join("\n"),
     );
   });
+
+  it("names a re-surfaced changes-requested review without repeating its body", () => {
+    const message = buildEscalateHumanMessage(
+      {
+        triggers: ["triage-thrash"],
+        unresolvedThreads: [],
+        ambiguousComments: [],
+        changesRequestedReviews: [
+          {
+            id: "PRR_stale",
+            author: "coderabbitai",
+            authorType: "Bot",
+            body: "",
+            staleBotCr: true,
+          },
+          { id: "PRR_new", author: "alice", authorType: "User", body: "Fix the retry loop." },
+        ],
+        suggestion: "manual",
+      },
+      42,
+    );
+
+    expect(message).toContain("- review `PRR_stale` (@coderabbitai · Bot) [already surfaced]\n");
+    expect(message).not.toContain("- review `PRR_stale` (@coderabbitai · Bot):");
+    expect(message).toContain("- review `PRR_new` (@alice · User):\n\n  > Fix the retry loop.");
+  });
 });

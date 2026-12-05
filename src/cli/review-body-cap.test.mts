@@ -76,4 +76,14 @@ describe("capReviewBody", () => {
     );
     expect(capped.body.endsWith("```\nDone.")).toBe(true);
   });
+
+  it("keeps the end of a last line too long for the tail budget", () => {
+    const body = [
+      ...Array.from({ length: 50 }, (_, i) => `Finding ${i}.`),
+      `${"detail ".repeat(200)}Recommendation: stop after five attempts.`,
+    ].join("\n");
+    const capped = capReviewBody({ id: "PRR_a", body }, 1_000);
+    expect(capped.body.endsWith("Recommendation: stop after five attempts.")).toBe(true);
+    expect(capped.body).toContain("Finding 0.");
+  });
 });

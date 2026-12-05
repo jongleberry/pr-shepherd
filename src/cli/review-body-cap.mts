@@ -79,9 +79,13 @@ function boundedCut(
   }
   const head =
     headEnd >= 0 ? lines.slice(0, headEnd + 1).join("\n") : lines[0]!.slice(0, headBudget);
-  const tail = lines.slice(tailStart).join("\n");
+  // A last line too long for the tail budget keeps its end rather than dropping the whole tail.
+  const last = lines.length - 1;
+  const slicedLast = tailStart > last && last > headEnd && tailBudget > 0;
+  const tailFrom = slicedLast ? last : tailStart;
+  const tail = slicedLast ? lines[last]!.slice(-tailBudget) : lines.slice(tailStart).join("\n");
   const headFence = headEnd >= 0 ? open[headEnd] : null;
-  const tailFence = tailStart > 0 && tailStart < lines.length ? open[tailStart - 1] : null;
+  const tailFence = tail !== "" && tailFrom > 0 ? open[tailFrom - 1] : null;
   const parts = [
     headFence ? `${head}\n${fenceLine(headFence)}` : head,
     marker(body.length - head.length - tail.length),
