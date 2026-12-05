@@ -1,11 +1,21 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 
-const { mockFetchRawSummaryPr, mockFingerprintRawSummaryPr, mockSummarizePollSummaryPr } =
-  vi.hoisted(() => ({
-    mockFetchRawSummaryPr: vi.fn(),
-    mockFingerprintRawSummaryPr: vi.fn(),
-    mockSummarizePollSummaryPr: vi.fn(),
-  }));
+const {
+  mockFetchRawSummaryPr,
+  mockFingerprintRawSummaryPr,
+  mockSummarizePollSummaryPr,
+  mockHydrateAnnotationTotals,
+} = vi.hoisted(() => ({
+  mockFetchRawSummaryPr: vi.fn(),
+  mockFingerprintRawSummaryPr: vi.fn(),
+  mockSummarizePollSummaryPr: vi.fn(),
+  mockHydrateAnnotationTotals: vi.fn(),
+}));
+
+vi.mock("../../src/github/poll-summary-annotation-probe.mts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/github/poll-summary-annotation-probe.mts")>()),
+  hydrateAnnotationTotals: mockHydrateAnnotationTotals,
+}));
 
 vi.mock("../../src/github/poll-summary.mts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/github/poll-summary.mts")>()),
@@ -60,6 +70,7 @@ beforeEach(() => {
     checks: {},
     review: { incomplete: true },
   });
+  mockHydrateAnnotationTotals.mockReset().mockResolvedValue(undefined);
   mockWriteReadyReceipt.mockReset().mockResolvedValue(undefined);
   mockUpdateReadyDelay.mockResolvedValue({
     isReady: true,
@@ -91,6 +102,7 @@ const report = makeReport({
 describe("receipt for a layer whose threads overflow the compact window", () => {
   it("is written from the READY one-PR check, which read every thread", async () => {
     await runIterate(makeOpts());
+    expect(mockHydrateAnnotationTotals).toHaveBeenCalledTimes(1);
     expect(mockWriteReadyReceipt).toHaveBeenCalledWith(
       expect.objectContaining({
         headRefOid: "head-1",
@@ -117,6 +129,7 @@ describe("receipt for a layer whose threads overflow the compact window", () => 
     });
     await runIterate(makeOpts());
     expect(mockWriteReadyReceipt).not.toHaveBeenCalled();
+    expect(mockHydrateAnnotationTotals).not.toHaveBeenCalled();
   });
 
   it("withdraws a stored marker once a full check finds an unresolved thread", async () => {

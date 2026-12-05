@@ -298,9 +298,10 @@ The compact summary reads two kinds of check evidence the way the one-PR check d
 
 ### READY receipts
 
-READY-receipt certification uses the compact review sample independently of the full one-PR review check.
+READY-receipt certification uses the compact review sample. It does not re-run the full one-PR review check, except for the older-threads exception below.
 
 - When the base branch requires conversation resolution and GitHub reports `CLEAN`, a truncated sample does not prevent certification (the raw `review.incomplete` flag stays visible). Without required conversation resolution, truncation alone is not a blocker, but that exception requires a complete branch-rule page; queue membership alone does not waive completeness when conversation resolution is required. Sampled actionable feedback, incomplete CI, and blocked or unknown merge states still prevent certification.
+- A sample truncated only by review threads older than the 20-thread window can also certify when the receipt records `allThreadsResolved`: the same-request full check found every thread resolved, the layer is not queued, the annotation probe succeeded, and the head and base match. See [poll-summary reads](graphql.md#poll-summary-reads).
 - A truncated review sample binds the receipt to the PR's `updatedAt`, so a later PR update invalidates it and routes the layer back through its full one-PR poll before stack merging.
 - Invalidated by: close/reopen and draft/ready transitions (even on the same commit); a changed base branch name; outside the queue, a changed `baseRefOid`; a hard `CONFLICTING` or `DIRTY` state (even in the queue); and a late annotation on a completed check (compact annotation counts are part of the receipt). While a PR stays queued, an earlier entry advancing the target branch does not invalidate it by itself; Shepherd still requires the same source head and review evidence and checks the current merge-group state.
 - The receipt hash is deliberately conservative: it covers every comment, review, and thread node and the ignored checks without applying rules, so a rule-suppressed bot comment or an ignored-check change also invalidates it. That costs one more one-PR session (`no-ready-receipt`) and never certifies a state the one-PR check did not examine.

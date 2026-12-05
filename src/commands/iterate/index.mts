@@ -570,6 +570,7 @@ async function recordReadyReceipt(
   let raw: Awaited<ReturnType<typeof receiptSummaryForReport>>;
   let fingerprint: string;
   let summary: Awaited<ReturnType<typeof summarizePollSummaryPr>>;
+  let olderThreadsSettled: boolean;
   try {
     raw = await receiptSummaryForReport(key, report, context);
     if (raw.state !== "OPEN") return failed(`fresh summary shows PR ${raw.state}, not OPEN`);
@@ -580,8 +581,16 @@ async function recordReadyReceipt(
         reason: `the head moved (report ${short(report.headSha)}, fresh ${short(raw.headRefOid)})`,
         regressed: true,
       };
-    // The stack side probes an overflowing same-head layer, so hash the same evidence here.
-    if (raw === context?.getReceiptSummary() && raw.reviewThreads?.pageInfo.hasPreviousPage)
+    // The full check read every thread and found all resolved (READY alone does not say so: an
+    // unresolved thread that is not review work leaves it READY). That covers threads older than
+    // the compact window, but only for the summary read in the same request: a later read could
+    // hash a review revision the full check never saw (best effort: see `olderThreadsOnlyGap`).
+    olderThreadsSettled =
+      raw === context?.getReceiptSummary() &&
+      report.mergeStatus.mergeRequirements?.conversationsResolved.resolved === true;
+    // The stack side probes an overflowing same-head layer that holds the exception, so hash the
+    // same evidence here. Other rows are hydrated inside the summary, as before.
+    if (olderThreadsSettled && raw.reviewThreads?.pageInfo.hasPreviousPage)
       await hydrateAnnotationTotals(raw, { owner: key.owner, name: key.repo });
     // Summarize hydrates annotation totals onto the snapshot; hash only after,
     // so the stored hash matches the stack side's (which hashes hydrated evidence).
@@ -608,13 +617,6 @@ async function recordReadyReceipt(
     return failed(
       `base moved (report ${short(report.baseRefOid)}, fresh ${short(raw.baseRefOid)})`,
     );
-  // The full check read every thread and found all resolved (READY alone does not say so: an
-  // unresolved thread that is not review work leaves it READY). That covers threads older than
-  // the compact window, but only for the summary read in the same request: a later read could
-  // hash a review revision the full check never saw (best effort: see `olderThreadsOnlyGap`).
-  const olderThreadsSettled =
-    raw === context?.getReceiptSummary() &&
-    report.mergeStatus.mergeRequirements?.conversationsResolved.resolved === true;
   if (!isCurrentSummaryReady(raw, checks, review, { olderThreadsSettled })) {
     const onlyBlocked =
       raw.mergeStateStatus === "BLOCKED" &&
