@@ -414,10 +414,10 @@ READY: PR #42 is ready — 127s of ready-delay remaining — 1 passing
 
 ## Instructions
 
-1. PR #42 is ready. Ready-delay has 127s left. Rerun this command when the timer elapses. Do not invent unrelated work.
+1. PR #42 is ready. Ready-delay has 127s left. Rerun this command at `2026-12-05T22:50:08Z`, when the timer elapses. Do not invent unrelated work.
 ```
 
-The bounded poll returns this action instead of sleeping through the countdown. `--until-terminal` keeps polling through it and returns it only with a quota warning. With a quota warning, the step names one rerun time instead, the later of `remainingSeconds` and the warning's poll interval (`Rerun this command in <N>s, once both the ready-delay and the quota cadence below allow it.`), followed by the quota cadence text. When the delay elapses, the next tick is `cancel` / `ready-delay-elapsed` or `merge`, and that completion writes the READY receipt a later stack read calls shepherded.
+The bounded poll returns this action instead of sleeping through the countdown. `--until-terminal` keeps polling through it and returns it only with a quota warning or a countdown that stops moving (see [`--until-terminal`](#--until-terminal)). The step names the UTC time to rerun at: `now + remainingSeconds`, rounded up to a whole second. With a quota warning, that time is the later of `remainingSeconds` and the warning's poll interval (`Rerun this command at <time> (in <N>s), once both the ready-delay and the quota cadence below allow it.`), followed by the quota cadence text. A single tick (`iterate`, MCP, or a cloud session) prints a `nextCheck` wake-up instead. When the delay elapses, the next tick is `cancel` / `ready-delay-elapsed` or `merge`, and that completion writes the READY receipt a later stack read calls shepherded.
 
 ## `wait`
 

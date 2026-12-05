@@ -1,7 +1,15 @@
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makeIterateResult } from "../../fixtures/cli-parser.iterate-fixtures.mts";
 import type { IterateResult } from "../types.mts";
 import { buildSimpleIterateInstructions } from "./iterate-instructions.mts";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-05T22:48:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 it("gives READY one rerun time: the later of the countdown and the quota cadence", () => {
   const result = {
@@ -19,6 +27,6 @@ it("gives READY one rerun time: the later of the countdown and the quota cadence
   } as Exclude<IterateResult, { action: "triage" }>;
 
   const [step] = buildSimpleIterateInstructions(result);
-  expect(step).toContain("Rerun this command in 120s");
+  expect(step).toContain("Rerun this command at `2026-12-05T22:50:00Z` (in 120s)");
   expect(step).not.toContain("when the timer elapses");
 });
