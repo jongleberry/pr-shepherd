@@ -47,6 +47,13 @@ const WHOLE_REPORT_RULES = new Set(["codecov-report"]);
 const matches = (i: ClassifyItem) =>
   STANDARD_RULE_NAMES.filter((name) => STANDARD_RULES[name]!(i) != null);
 
+/**
+ * `coderabbit-walkthrough` hides CodeRabbit's whole summary comment by design (see its own tests),
+ * so the visibility checks below test every other rule's strictness without it.
+ */
+const strictMatches = (i: ClassifyItem) =>
+  matches(i).filter((name) => name !== "coderabbit-walkthrough");
+
 describe("standard classification rules", () => {
   it("names every rule in kebab-case and covers each with a notice fixture", () => {
     for (const name of STANDARD_RULE_NAMES) {
@@ -83,13 +90,13 @@ describe("standard classification rules", () => {
       "keeps the notice visible when real feedback is appended",
       () => {
         const body = `${f.body}\n\n## Potential bug\n\nThis line dereferences \`user\` before the null check.`;
-        expect(matches(item(f, { body }))).toEqual([]);
+        expect(strictMatches(item(f, { body }))).toEqual([]);
       },
     );
   });
 
   it.each(mixed)("keeps $name visible", (f) => {
-    expect(matches(item(f))).toEqual([]);
+    expect(strictMatches(item(f))).toEqual([]);
   });
 
   it.each(["gemini-notices", "sourcery-notices", "kilo-no-issues"])(
@@ -97,22 +104,22 @@ describe("standard classification rules", () => {
     (ruleName) => {
       for (const fixture of notices.filter((notice) => notice.rule === ruleName)) {
         const body = `${fixture.body}\n\nI found a bug in the authorization check.`;
-        expect(matches(item(fixture, { body }))).toEqual([]);
+        expect(strictMatches(item(fixture, { body }))).toEqual([]);
       }
     },
   );
 
   it("keeps a Kilo report with an inconsistent file count visible", () => {
     const fixture = notices.find((notice) => notice.name === "kilo-no-issues")!;
-    expect(matches(item(fixture, { body: fixture.body.replace("2 files", "3 files") }))).toEqual(
-      [],
-    );
+    expect(
+      strictMatches(item(fixture, { body: fixture.body.replace("2 files", "3 files") })),
+    ).toEqual([]);
   });
 
   it("keeps a Codex activity table with appended feedback visible", () => {
     const fixture = notices.find((notice) => notice.name === "codex-activity-with-state")!;
     const body = `${fixture.body}\n\nI found a bug in the authorization check.`;
-    expect(matches(item(fixture, { body }))).toEqual([]);
+    expect(strictMatches(item(fixture, { body }))).toEqual([]);
   });
 
   it("keeps CodeRabbit progress with finishing-touch UI visible when feedback or UI changes", () => {
@@ -121,10 +128,12 @@ describe("standard classification rules", () => {
     )!;
     const body = fixture.body;
     expect(
-      matches(item(fixture, { body: `${body}\n\nI found a bug in the authorization check.` })),
+      strictMatches(
+        item(fixture, { body: `${body}\n\nI found a bug in the authorization check.` }),
+      ),
     ).toEqual([]);
     expect(
-      matches(
+      strictMatches(
         item(fixture, {
           body: body.replace(
             "\n\n<!-- finishing_touch_checkbox_start -->",
@@ -134,10 +143,12 @@ describe("standard classification rules", () => {
       ),
     ).toEqual([]);
     expect(
-      matches(item(fixture, { body: body.replace("✨ Finishing Touches", "✨ Review finding") })),
+      strictMatches(
+        item(fixture, { body: body.replace("✨ Finishing Touches", "✨ Review finding") }),
+      ),
     ).toEqual([]);
     expect(
-      matches(
+      strictMatches(
         item(fixture, { body: body.replace("Autofix</strong>", "Fix authorization</strong>") }),
       ),
     ).toEqual([]);
@@ -149,7 +160,7 @@ describe("standard classification rules", () => {
       "### 💡 Codex Review",
       "",
     ]) {
-      for (const f of notices) expect(matches(item(f, { body }))).toEqual([]);
+      for (const f of notices) expect(strictMatches(item(f, { body }))).toEqual([]);
     }
   });
 });

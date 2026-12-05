@@ -1,10 +1,12 @@
 import type { ClassifyRule } from "../types.mts";
 import claudeNotices from "./claude-notices.mts";
 import coderabbitNotices from "./coderabbit-notices.mts";
+import coderabbitWalkthrough from "./coderabbit-walkthrough.mts";
 import codecovReport from "./codecov-report.mts";
 import codexNotices from "./codex-notices.mts";
 import dependabotNotices from "./dependabot-notices.mts";
 import dependencyReviewNoIssues from "./dependency-review-no-issues.mts";
+import devinNoIssues from "./devin-no-issues.mts";
 import geminiNotices from "./gemini-notices.mts";
 import kiloNoIssues from "./kilo-no-issues.mts";
 import snykNoIssues from "./snyk-no-issues.mts";
@@ -16,15 +18,18 @@ import sourceryReviewGuide from "./sourcery-review-guide.mts";
 /**
  * Bundled classification rules that `classify.standard` can enable by name.
  * Rules match conversation comments (`pr-comment`) only, except `coderabbit-notices` also
- * suppresses CodeRabbit's chat rate-limit notice on review-thread replies (`review-thread-reply`).
+ * suppresses CodeRabbit's chat rate-limit notice on review-thread replies (`review-thread-reply`),
+ * and `devin-no-issues` also matches Devin's no-issues review (`review-summary`).
  */
 export const STANDARD_RULES: Readonly<Record<string, ClassifyRule>> = {
   "claude-notices": claudeNotices,
   "coderabbit-notices": coderabbitNotices,
+  "coderabbit-walkthrough": coderabbitWalkthrough,
   "codecov-report": codecovReport,
   "codex-notices": codexNotices,
   "dependabot-notices": dependabotNotices,
   "dependency-review-no-issues": dependencyReviewNoIssues,
+  "devin-no-issues": devinNoIssues,
   "gemini-notices": geminiNotices,
   "kilo-no-issues": kiloNoIssues,
   "snyk-no-issues": snykNoIssues,
