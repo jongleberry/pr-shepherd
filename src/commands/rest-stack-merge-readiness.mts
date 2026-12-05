@@ -141,8 +141,8 @@ function oneLineError(error: unknown): string {
   return sanitizeBody(message.replace(unsafe, " ").trim());
 }
 
-function short(sha: string | null | undefined): string {
-  return sha ? sha.slice(0, 8) : "unknown";
+function short(sha: string): string {
+  return sha.slice(0, 8);
 }
 
 function guardMember(member: StackMemberRefs) {
