@@ -15,7 +15,6 @@ export function computeLastEventAtUnix(
   checks: {
     passing: readonly CheckRun[];
     failing: readonly CheckRun[];
-    skipped: readonly CheckRun[];
   },
 ): number | undefined {
   if (batch.unreadNodes?.checks || batch.unreadNodes?.feedback) return undefined;
@@ -25,7 +24,7 @@ export function computeLastEventAtUnix(
   const times = [batch.lastPushAtUnix];
   if (batch.readyForReviewAtUnix !== null) times.push(batch.readyForReviewAtUnix);
   if (batch.lastFeedbackAtUnix !== undefined) times.push(batch.lastFeedbackAtUnix);
-  for (const check of [...checks.passing, ...checks.failing, ...checks.skipped]) {
+  for (const check of [...checks.passing, ...checks.failing]) {
     const at = check.completedAtUnix ?? check.createdAtUnix;
     // A counted check with no time could be the newest event.
     if (at === undefined || at <= 0) return undefined;

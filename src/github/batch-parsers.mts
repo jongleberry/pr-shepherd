@@ -240,11 +240,13 @@ export function parseRawPr(
         Date.parse(raw.headRefForcePushes.nodes[0].createdAt) / 1000,
       ),
     }),
-    ...parseRawEventTimes(raw, rawThreadPages, rawCommentNodes, [
-      ...rawReviewNodes,
-      ...rawReviewSummaryNodes,
-      ...rawApprovedReviewNodes,
-    ]),
+    ...parseRawEventTimes(
+      raw,
+      rawThreadPages,
+      rawCommentNodes,
+      [...rawReviewNodes, ...rawReviewSummaryNodes],
+      rawApprovedReviewNodes,
+    ),
     ...(raw.mergeQueueRemovalTimes && {
       mergeQueueRemovalTimesUnix: raw.mergeQueueRemovalTimes.nodes.map((node) =>
         Math.floor(Date.parse(node.createdAt) / 1000),

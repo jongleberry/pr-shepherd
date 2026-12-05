@@ -12,13 +12,13 @@ describe("computeLastEventAtUnix", () => {
     expect(computeLastEventAtUnix(known, none)).toBe(100);
     expect(computeLastEventAtUnix({ ...known, lastFeedbackAtUnix: 300 }, none)).toBe(300);
     expect(computeLastEventAtUnix({ ...known, readyForReviewAtUnix: 250 }, none)).toBe(250);
-    expect(
-      computeLastEventAtUnix(known, {
-        passing: [check({ completedAtUnix: 200 })],
-        failing: [],
-        skipped: [check({ completedAtUnix: 150 })],
-      }),
-    ).toBe(200);
+    // Skipped checks do not count toward readiness, so one finishing last moves nothing.
+    const checks = {
+      passing: [check({ completedAtUnix: 200 })],
+      failing: [check({ completedAtUnix: 150, conclusion: "FAILURE" })],
+      skipped: [check({ completedAtUnix: 900, conclusion: "SKIPPED" })],
+    };
+    expect(computeLastEventAtUnix(known, checks)).toBe(200);
   });
 
   it("uses a status context's creation time", () => {

@@ -133,6 +133,8 @@ export interface RawThreadComment {
   line: number | null;
   startLine: number | null;
   createdAt?: string;
+  /** When the comment was published; a pending review's comments are created before that. */
+  publishedAt?: string | null;
   updatedAt?: string;
 }
 
@@ -181,6 +183,8 @@ export interface RawReview {
   author: RawAuthor | null;
   body: string;
   createdAt?: string;
+  /** When the review was submitted; a pending review's `createdAt` is when it was started. */
+  submittedAt?: string | null;
   commit?: { oid: string };
 }
 
@@ -193,6 +197,8 @@ export interface RawReviewSummary {
   author: RawAuthor | null;
   body: string;
   createdAt?: string;
+  /** When the review was submitted; a pending review's `createdAt` is when it was started. */
+  submittedAt?: string | null;
   url?: string;
 }
 
