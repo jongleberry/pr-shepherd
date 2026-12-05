@@ -70,6 +70,27 @@ describe("runPoll — ready-delay countdown", () => {
     expect(result).toMatchObject({ action: "ready", remainingSeconds: 120 });
   });
 
+  it("--until-terminal keeps polling when a new head restarts the countdown", async () => {
+    mockRunIterate
+      .mockResolvedValueOnce({ ...makeReadyResult(30), headSha: "aaa" } as IterateResult)
+      .mockResolvedValueOnce({ ...makeReadyResult(120), headSha: "bbb" } as IterateResult)
+      .mockResolvedValue(elapsed);
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+    const pollPromise = runPoll({
+      prNumber: 42,
+      format: "text",
+      intervalSeconds: 30,
+      timeoutSeconds: 1,
+      untilTerminal: true,
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    const result = await pollPromise;
+
+    expect(mockRunIterate).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ action: "cancel", reason: "ready-delay-elapsed" });
+  });
+
   it("the bounded poll still returns READY on the first tick", async () => {
     mockRunIterate.mockResolvedValue(makeReadyResult(45));
 

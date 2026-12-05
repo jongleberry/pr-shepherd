@@ -19,8 +19,9 @@ export type HeldResult = Extract<IterateResult, { action: "wait" | "ready" }>;
 /**
  * Whether a single-PR poll sleeps on this tick rather than returning it: `wait` until the
  * debounce window ends (always under `--until-terminal`), and `ready` under `--until-terminal`
- * while its countdown moves. A `ready` tick right after another with no less time left (an
- * unwritable ready-delay marker restarts the full delay every tick) is returned instead.
+ * while its countdown moves. A `ready` tick right after another on the same head with no less
+ * time left (an unwritable ready-delay marker restarts the full delay every tick) is returned
+ * instead; a new head restarts the countdown legitimately.
  */
 export function holdsPoll(
   result: IterateResult,
@@ -30,7 +31,9 @@ export function holdsPoll(
 ): result is HeldResult {
   if (result.action === "ready") {
     const stalled =
-      previous?.action === "ready" && result.remainingSeconds >= previous.remainingSeconds;
+      previous?.action === "ready" &&
+      previous.headSha === result.headSha &&
+      result.remainingSeconds >= previous.remainingSeconds;
     return untilTerminal && !stalled;
   }
   return result.action === "wait" && (!pastDebounce || untilTerminal);
