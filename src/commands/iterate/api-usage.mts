@@ -8,7 +8,7 @@ import { isTriageContinuation } from "./check-instructions.mts";
 import { scanGhCacheForRateLimit } from "./gh-cache.mts";
 
 function shouldWarn(result: IterateResult): boolean {
-  return ["wait", "mark_ready", "merge", "triage"].includes(result.action);
+  return ["wait", "ready", "mark_ready", "merge", "triage"].includes(result.action);
 }
 
 /**

@@ -87,6 +87,7 @@ describe("attachApiUsage", () => {
 
   it.each([
     ["wait", makeIterateResult("wait"), true],
+    ["ready", makeIterateResult("ready"), true],
     ["mark_ready", makeIterateResult("mark_ready"), true],
     ["merge", makeIterateResult("merge"), true],
     ["ordinary triage", triageResult(), true],

@@ -105,7 +105,9 @@ export function createEventWaiter(options: {
         const hit = fresh(result.events).find((event) => matchesAny(event, request.targets));
         if (hit) {
           const hitAt = deps.now();
-          const settled = Math.max(hitAt + SETTLE_MS, request.tickStartedAt + request.minGapMs);
+          // A time-based deadline also ends the settle window; the minimum gap still holds.
+          const settleEnd = Math.min(hitAt + SETTLE_MS, request.deadlineAt ?? Infinity);
+          const settled = Math.max(settleEnd, request.tickStartedAt + request.minGapMs);
           const wakeAt = Math.min(settled, Math.max(start + request.windowMs, hitAt));
           await deps.sleep(Math.max(wakeAt - hitAt, 0));
           return { wake: { kind: "event", event: hit }, degraded };

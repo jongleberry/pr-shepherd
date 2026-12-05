@@ -55,7 +55,7 @@ After `## Instructions`, rerun the same command unless the action is `[CANCEL]` 
 - `[READY]` is non-terminal. Rerun when `remainingSeconds` elapses.
 - `[TRIAGE]` and stack-level `[SHEPHERD]` are non-terminal.
 - Run an emitted `[MERGE]` command before the next invocation.
-- A quota warning can return `WAIT` or `MARK_READY` to change cadence (non-terminal).
+- A quota warning can return `WAIT`, `MARK_READY`, or `READY` to change cadence (non-terminal).
 - `[CANCEL]` ends polling this PR and prints no instructions. Only `[ESCALATE]` hands work to a human. A stack overview heading carries them when `nextAction` is `cancel` or `escalate`.
 - A one-PR `[CANCEL]` or `[ESCALATE]` ends only that PR's loop. Keep every other PR's loop running until it is terminal, and continue any remaining work from the original request.
 - If you own a later layer or another stack, continue that work and schedule the rerun. A parent of several stacks delegates each wait to the worker that owns the stack.
