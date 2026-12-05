@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   mockRunIterate,
   makeWaitResult,
@@ -8,6 +8,9 @@ import {
 import type { IterateResult } from "../types.mts";
 import { runPoll } from "./poll.mts";
 registerPollHooks();
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const makeReadyResult = (remainingSeconds: number): IterateResult =>
   makeWaitResult({
@@ -46,13 +49,12 @@ describe("runPoll — ready-delay countdown", () => {
     expect(stderr).toHaveBeenCalledWith(
       "[poll tick 1 / +0s] READY — PR #42 is ready — 45s of ready-delay remaining — 3 passing\n",
     );
-    stderr.mockRestore();
   });
 
   it("--until-terminal returns READY when the countdown does not move", async () => {
     // An unwritable ready-delay marker restarts the full delay on every tick.
     mockRunIterate.mockResolvedValue(makeReadyResult(120));
-    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    vi.spyOn(process.stderr, "write").mockReturnValue(true);
 
     const pollPromise = runPoll({
       prNumber: 42,
@@ -66,7 +68,6 @@ describe("runPoll — ready-delay countdown", () => {
 
     expect(mockRunIterate).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ action: "ready", remainingSeconds: 120 });
-    stderr.mockRestore();
   });
 
   it("the bounded poll still returns READY on the first tick", async () => {

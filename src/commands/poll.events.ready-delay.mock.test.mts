@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IterateResult } from "../types.mts";
 vi.mock("./iterate/index.mts", () => ({ runIterate: vi.fn() }));
 vi.mock("../config/load.mts", () => ({
@@ -41,6 +41,10 @@ beforeEach(() => {
     close: vi.fn(),
   });
 });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 it("--until-terminal wakes at the ready-delay deadline instead of the event fallback", async () => {
   const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -59,6 +63,4 @@ it("--until-terminal wakes at the ready-delay deadline instead of the event fall
   expect((await done).action).toBe("cancel");
   expect(runIterate).toHaveBeenCalledTimes(2);
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining("woke on ready-delay deadline"));
-  stderr.mockRestore();
-  vi.useRealTimers();
 });

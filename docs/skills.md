@@ -45,14 +45,13 @@ Canonical command: `pr-shepherd [PR] --until-terminal`. Bare `pr-shepherd [PR]` 
 
 | The poll...   | When                                                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| keeps polling | Ordinary `WAIT` and `MARK_READY`.                                                                                                                      |
-| returns       | `READY` while a clean ready-delay counts down.                                                                                                         |
+| keeps polling | Ordinary `WAIT`, `MARK_READY`, and `READY` while a clean ready-delay counts down.                                                                      |
 | returns       | `TRIAGE` and stack-level `SHEPHERD` after `--debounce` (default 1m; `0` disables), which batches late review comments and CI failures into one result. |
 | returns       | `MERGE`, any non-terminal result that carries a quota warning, and terminal `CANCEL` or `ESCALATE`.                                                    |
 
 After `## Instructions`, rerun the same command unless the action is `[CANCEL]` or `[ESCALATE]`, the instructions say to end the turn or not rerun (a single tick), or a human says stop.
 
-- `[READY]` is non-terminal. Rerun when `remainingSeconds` elapses.
+- `[READY]` is non-terminal. Rerun when `remainingSeconds` elapses, or, with a quota warning, at the later of that and the warning's poll interval (the instructions name the time).
 - `[TRIAGE]` and stack-level `[SHEPHERD]` are non-terminal.
 - Run an emitted `[MERGE]` command before the next invocation.
 - A quota warning can return `WAIT`, `MARK_READY`, or `READY` to change cadence (non-terminal).
