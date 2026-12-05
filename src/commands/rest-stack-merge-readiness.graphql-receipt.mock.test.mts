@@ -7,6 +7,7 @@ const BASE = "b".repeat(40);
 const reads: string[] = [];
 let rawHead = HEAD;
 let rawBase = BASE;
+let graphqlReceipt = true;
 let graphqlRead: () => Promise<unknown>;
 
 vi.mock("../github/rest-stack-read.mts", () => ({
@@ -42,7 +43,7 @@ vi.mock("../github/poll-summary.mts", () => ({
 // A receipt earned over GraphQL matches only the GraphQL snapshot's evidence.
 vi.mock("../github/poll-summary-projector.mts", () => ({
   summarizePollSummaryPr: vi.fn(async (raw: { transport: string }) => ({
-    readyReceipt: raw.transport === "graphql",
+    readyReceipt: raw.transport === "graphql" && graphqlReceipt,
   })),
 }));
 
@@ -63,6 +64,7 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
     graphqlRead = async () => undefined;
     rawHead = HEAD;
     rawBase = BASE;
+    graphqlReceipt = true;
   });
 
   it("reports a moved head, not a missing receipt, when the layer changes during the read", async () => {
@@ -73,6 +75,13 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
     );
     expect(rejected.message).not.toContain("no current Shepherd READY receipt");
     expect(reads).toEqual(["rest"]);
+  });
+
+  it("reports a missing receipt when neither the REST nor the GraphQL snapshot matches", async () => {
+    graphqlReceipt = false;
+    const rejected = (await validate().catch((error: unknown) => error)) as Error;
+    expect(rejected.message).toContain("PR #1 has no current Shepherd READY receipt");
+    expect(reads).toEqual(["rest", "graphql"]);
   });
 
   it("names both head and base when both moved", async () => {
