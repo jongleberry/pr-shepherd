@@ -814,7 +814,7 @@ Sections 3–14, 6a and 6b are omitted when empty.
 - The cut point snaps to a line boundary outside any ` ``` ` or `~~~` fence; if no fence-safe cut exists, the body is left uncapped.
 - `--verbose` renders bodies raw and uncapped. **JSON is never capped or reduced:** `body` fields always carry the full text, so a capped Markdown body's pointer and the JSON `body` agree. Changes-requested reviews are the exception below.
 
-**Changes-requested review bodies.** A changes-requested review body shows in full once: on its first tick, and again only if its author edits it. A later tick shows a re-surfaced bot review as a one-line reminder. On `iterate`, a body whose GitHub-visible text is longer than `iterate.changes-requested-review-max-chars` (default `10000`, `0` disables it) is capped in the result itself, so JSON, MCP, Markdown, and escalations carry the same capped text. The cap keeps a head and a tail around this notice:
+**Changes-requested review bodies.** A changes-requested review body shows in full once: on its first tick, and again only if its author edits it. A later tick shows a re-surfaced bot review as a one-line reminder, and its JSON entry (`staleBotCr: true`) carries no `body`. On `iterate`, a body whose GitHub-visible text is longer than `iterate.changes-requested-review-max-chars` (default `10000`, `0` disables it) is capped in the result itself, so JSON, MCP, Markdown, and escalations carry the same capped text. The cap keeps a head and a tail around this notice:
 
 ```markdown
 […23897 chars elided — reviewId=PRR_kwDO… is over the 10000-char cap; read the full review with: gh api graphql -f query='query { node(id: "PRR_kwDO…") { ... on PullRequestReview { body } } }' --jq .data.node.body]

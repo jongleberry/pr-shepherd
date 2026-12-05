@@ -1,5 +1,5 @@
 import { fetchPrBatch } from "../github/batch.mts";
-import { capReviewBody } from "../cli/body-truncate.mts";
+import { capReviewBody } from "../cli/review-body-cap.mts";
 import { headArrivalUnix, queueRemovalAppliesToHead } from "../github/queue-removal-freshness.mts";
 import {
   readQueueRemovalAcknowledgment,
@@ -590,11 +590,12 @@ async function runScopedCheck(
     heldThreadReviewIds,
   } = applyReviewOutputBudget(
     {
-      // A capped body is what the tick shows and what the budget charges; seen markers keep the raw body.
+      // A review body shows once: a re-surfaced review carries no body, and a first showing is
+      // capped. What the tick shows is what the budget charges; seen markers keep the raw body.
       changesRequested: {
         visible: changesRequestedReviewVisibility.visible.map((review) =>
           review.staleBotCr
-            ? review
+            ? { ...review, body: "" }
             : capReviewBody(review, opts.changesRequestedReviewMaxChars ?? 0),
         ),
         toMarkSeen: changesRequestedReviewVisibility.toMarkSeen,
