@@ -112,7 +112,7 @@ function mergePlan(
   const landing = lands.length === 1 ? `PR #${top.pr} alone` : `PRs ${list(lands)}`;
   const partial = result.selection.kind === "stack" && result.selection.owned !== undefined;
   const ownership = partial
-    ? ` (${above.every((item) => item.owned) ? "owned" : above.some((item) => item.owned) ? "owned and unowned" : "not owned"})`
+    ? ` (${above.every((item) => item.owned) ? "listed" : above.some((item) => item.owned) ? "listed and unlisted" : "not listed"})`
     : "";
   const left =
     above.length > 0
@@ -130,7 +130,13 @@ function mergePlan(
     first.text,
   ].filter((step): step is string => step !== undefined);
   const instructions = steps.map((step, index) => `${index + 1}. ${step}`);
-  appendAutonomousInstructions(instructions, work.sessions, hasListedOwnership(result));
+  appendAutonomousInstructions(
+    instructions,
+    work.sessions,
+    hasListedOwnership(result),
+    approve,
+    true,
+  );
   const handoffs = findHumanHandoffs(result);
   if (handoffs) appendHumanHandoffInstructions(instructions, handoffs, false);
   instructions.push(

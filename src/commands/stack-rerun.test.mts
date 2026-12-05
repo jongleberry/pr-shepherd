@@ -14,7 +14,7 @@ function unowned(pr: number, position: number): PollSummaryItem {
 describe("stack rerun step", () => {
   const KEEP = "Keep watching until every layer is terminal";
   const stop =
-    "No owned layer needs a session. The remaining work belongs to other authors. Recheck at the configured polling cadence; Shepherd escalates `stall-timeout` if the stack does not change.";
+    "No listed layer needs a session. The remaining work is on layers this command does not list. Recheck at the configured polling cadence; Shepherd escalates `stall-timeout` if the stack does not change.";
 
   it("reruns the stack command when an owned layer has work", () => {
     const steps = ["1. existing"];

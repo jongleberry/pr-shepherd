@@ -41,13 +41,15 @@ describe("ownershipBoundaryStep", () => {
     const result = listed(stack([row(1, 1), row(2, 2), row(3, 3)]), [1, 2]);
     const step = ownershipBoundaryStep(result)!;
     expect(result.prs).toHaveLength(3);
-    expect(step).toContain("unowned layer #3 sits in this stack and must not be rebased or pushed");
+    expect(step).toContain(
+      "#3 is not listed after `stack`, so this command must not rebase or push it",
+    );
     expect(step).toContain("check out `layer-2` (PR #2), run `gh stack rebase --downstack`");
-    expect(step).toContain("push only the owned branches (`layer-1`, `layer-2`)");
+    expect(step).toContain("push only the listed branches (`layer-1`, `layer-2`)");
     expect(step).toContain("`git push --force-with-lease <push-remote> <branch>`");
     expect(step).toContain("substitute this repository's push remote");
     expect(step).toContain(
-      "#3 (and anything above) will be stale: tell the user their owner must restack it",
+      "#3 (and anything above) will be stale: tell the user it needs a restack by whoever shepherds it",
     );
   });
 
@@ -55,23 +57,23 @@ describe("ownershipBoundaryStep", () => {
     const result = listed(stack([row(1, 1), row(2, 2, ready), row(3, 3)]), [1, 3]);
     const step = ownershipBoundaryStep(result)!;
     expect(step).toContain("check out `layer-1` (PR #1)");
-    expect(step).toContain("push only the owned branches (`layer-1`)");
-    expect(step).toContain("Owned layers above #2 cannot be restacked this way.");
+    expect(step).toContain("push only the listed branches (`layer-1`)");
+    expect(step).toContain("Listed layers above #2 cannot be restacked this way.");
   });
 
   it("names several unowned layers in the plural", () => {
     const result = listed(stack([row(1, 1), row(2, 2), row(3, 3)]), [1]);
     const step = ownershipBoundaryStep(result)!;
-    expect(step).toContain("unowned layers #2, #3 sit in this stack");
-    expect(step).toContain("tell the user their owner must restack them");
+    expect(step).toContain("#2, #3 are not listed after `stack`");
+    expect(step).toContain("tell the user they need a restack by whoever shepherds them");
   });
 
   it("refuses any update when no owned layer sits below the first unowned layer", () => {
     const result = listed(stack([row(1, 1, ready), row(2, 2)]), [2]);
     const step = ownershipBoundaryStep(result)!;
-    expect(step).toContain("No owned layer sits below the first unowned layer (#1)");
+    expect(step).toContain("No listed layer sits below the first unlisted layer (#1)");
     expect(step).toContain(
-      "Do not rebase or push; report that the owned layers wait on #1's owner.",
+      "Do not rebase or push; report that the listed layers wait on #1, which this command does not list.",
     );
     expect(step).not.toContain("--downstack");
   });

@@ -153,11 +153,11 @@ describe("planUnreportedRequired behind a BLOCKED base", () => {
       ).repairInstructions?.join("\n") ?? "";
 
     const above = await text([layer(622, true), layer(623, false)]);
-    expect(above).toContain("Then push only the owned branches (`b622`)");
+    expect(above).toContain("Then push only the listed branches (`b622`)");
     expect(above).not.toContain("Then push the rewritten stack");
 
     const below = await text([layer(621, false), layer(622, true)]);
     expect(below).toContain("Then do not push the stack");
-    expect(below).not.toContain("Then push only the owned branches");
+    expect(below).not.toContain("Then push only the listed branches");
   });
 });

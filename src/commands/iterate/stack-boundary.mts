@@ -90,17 +90,17 @@ export function boundedStackRebase(
 ): string | undefined {
   const p = plan();
   if (!p) return undefined;
-  const lead = `Unowned ${p.unowned.length === 1 ? "layer" : "layers"} ${names(p.unowned)} in native stack #${stackNumber} must not be rebased or pushed, and a whole-stack update (\`gh stack rebase\`, \`gh stack push\`) would rewrite ${p.unowned.length === 1 ? "it" : "them"}, so do not run one.`;
+  const lead = `${names(p.unowned)} in native stack #${stackNumber} ${p.unowned.length === 1 ? "was" : "were"} not listed by the \`stack\` command that started this session, so ${p.unowned.length === 1 ? "it" : "they"} must not be rebased or pushed, and a whole-stack update (\`gh stack rebase\`, \`gh stack push\`) would rewrite ${p.unowned.length === 1 ? "it" : "them"}, so do not run one.`;
   if (!p.me) {
-    return `${lead} This session cannot tell which layers are owned; do not update any branch of the stack, and report that to the caller. ${playbook}`;
+    return `${lead} This session cannot tell which layers were listed; do not update any branch of the stack, and report that to the caller. ${playbook}`;
   }
   if (p.blockedBy) {
-    return `${lead} ${names(p.blockedBy)} sits below this PR, so no branch of this PR can be restacked without rewriting ${p.blockedBy.length === 1 ? "it" : "them"}. Do not rebase or push; report that PR #${p.me.pr} waits on ${p.blockedBy.length === 1 ? "that layer's" : "those layers'"} owner. ${playbook}`;
+    return `${lead} ${names(p.blockedBy)} sits below this PR, so no branch of this PR can be restacked without rewriting ${p.blockedBy.length === 1 ? "it" : "them"}. Do not rebase or push; report that PR #${p.me.pr} waits on ${p.blockedBy.length === 1 ? "that layer" : "those layers"}, which the \`stack\` command did not list. ${playbook}`;
   }
   const above = p.unowned.filter((layer) => layer.position > p.me!.position);
   const stale =
     above.length > 0
-      ? ` ${names(above)} will be stale afterwards: tell the user its owner must restack ${above.length === 1 ? "it" : "them"}.`
+      ? ` ${names(above)} will be stale afterwards: tell the user ${above.length === 1 ? "it needs" : "they need"} a restack by whoever shepherds ${above.length === 1 ? "it" : "them"}.`
       : "";
   const update = rest
     ? `Instead, update only PR #${p.me.pr} (\`${p.me.branch}\`) and the layers below it, using the repository's stack-update procedure.`
@@ -116,8 +116,8 @@ export function boundedStackPush(): string | undefined {
   const p = plan();
   if (!p) return undefined;
   if (p.pushable.length === 0) {
-    return "do not push the stack: `gh stack push` would publish unowned layers, and this PR has no branch it can restack alone";
+    return "do not push the stack: `gh stack push` would publish unlisted layers, and this PR has no branch it can restack alone";
   }
   const branches = p.pushable.map((layer) => `\`${layer.branch}\``).join(", ");
-  return `push only the owned branches (${branches}) with \`git push --force-with-lease <push-remote> <branch>\` ${PUSH_REMOTE}; do not run \`gh stack push\`, which would also publish unowned layers (${names(p.unowned)})`;
+  return `push only the listed branches (${branches}) with \`git push --force-with-lease <push-remote> <branch>\` ${PUSH_REMOTE}; do not run \`gh stack push\`, which would also publish unlisted layers (${names(p.unowned)})`;
 }

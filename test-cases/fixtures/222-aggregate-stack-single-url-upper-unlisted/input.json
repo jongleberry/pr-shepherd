@@ -1,0 +1,29 @@
+{
+  "description": "Issue #887 from the other end: `stack <bottom URL>` lists only the bottom layer, so the upper layer's failing checks get no session. The output names the upper layer as unlisted, prints the command that lists both, and bounds branch updates below it.",
+  "mode": "aggregate",
+  "args": ["stack", "https://github.com/owner/repo/pull/651", "--debounce", "0s"],
+  "expectedExitCode": 16,
+  "expectedNextAction": "shepherd",
+  "expectedReason": "actionable",
+  "aggregateSummary": {
+    "selection": { "kind": "stack", "anchor": 651, "stackNumber": 65, "stackSize": 2 },
+    "prs": [
+      {
+        "pr": 651, "repo": "owner/repo", "title": "Add the API client", "url": "https://github.com/owner/repo/pull/651",
+        "action": "triage", "reasons": ["failing-checks"], "state": "OPEN", "mergeable": "MERGEABLE", "mergeStateStatus": "UNSTABLE",
+        "headRefName": "feat/api-client", "headRefOid": "6516516516516516516516516516516516516516", "baseRefName": "main",
+        "checks": { "passing": 2, "failing": 3 }, "authorLogin": "octo-dev",
+        "stack": { "number": 65, "size": 2, "position": 1, "baseRefName": "main" },
+        "pollCommand": "pr-shepherd https://github.com/owner/repo/pull/651 --until-terminal"
+      },
+      {
+        "pr": 652, "repo": "owner/repo", "title": "Retry API calls", "url": "https://github.com/owner/repo/pull/652",
+        "action": "triage", "reasons": ["failing-checks"], "state": "OPEN", "mergeable": "MERGEABLE", "mergeStateStatus": "UNSTABLE",
+        "headRefName": "feat/api-retries", "headRefOid": "6526526526526526526526526526526526526526", "baseRefName": "feat/api-client",
+        "checks": { "passing": 4, "failing": 1 }, "authorLogin": "octo-dev",
+        "stack": { "number": 65, "size": 2, "position": 2, "baseRefName": "main" },
+        "pollCommand": "pr-shepherd https://github.com/owner/repo/pull/652 --until-terminal"
+      }
+    ]
+  }
+}

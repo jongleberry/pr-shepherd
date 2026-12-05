@@ -42,9 +42,9 @@ nextAction: shepherd
 
 ## Instructions
 
-1. Start one concurrent one-PR session per command below, only for `owned` rows; none for layers without one.
-2. Run `pr-shepherd https://github.com/owner/repo/pull/641 --until-terminal --layers 641:1:o:layer-641,642:2:o:layer-642,643:3:u:layer-643`.
-3. Run `pr-shepherd https://github.com/owner/repo/pull/642 --until-terminal --layers 641:1:o:layer-641,642:2:o:layer-642,643:3:u:layer-643`.
-4. PR #643 is not owned. Do not run a session for it.
-5. Branch updates: unowned layer #643 sits in this stack and must not be rebased or pushed. A `gh stack rebase` or `gh stack push` printed by a one-PR session covers the whole stack, so do not run it as printed. Instead, stop at the first unowned layer (#643): check out `layer-642` (PR #642), run `gh stack rebase --downstack`, then push only the owned branches (`layer-641`, `layer-642`) with `git push --force-with-lease <push-remote> <branch>` (substitute this repository's push remote for `<push-remote>`, the remote `gh stack push` uses). Owned layers above #643 cannot be restacked this way. After the update, #643 (and anything above) will be stale: tell the user their owner must restack it.
+1. #643 has work but is not listed after `stack`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened #643, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/641 https://github.com/owner/repo/pull/642 https://github.com/owner/repo/pull/643 --until-terminal` instead and follow that output rather than the steps below. Otherwise do not run a session for it.
+2. Start one concurrent one-PR session per command below; none for layers without one.
+3. Run `pr-shepherd https://github.com/owner/repo/pull/641 --until-terminal --layers 641:1:o:layer-641,642:2:o:layer-642,643:3:u:layer-643`.
+4. Run `pr-shepherd https://github.com/owner/repo/pull/642 --until-terminal --layers 641:1:o:layer-641,642:2:o:layer-642,643:3:u:layer-643`.
+5. Branch updates: #643 is not listed after `stack`, so this command must not rebase or push it. A `gh stack rebase` or `gh stack push` printed by a one-PR session covers the whole stack, so do not run it as printed. Instead, stop at the first unlisted layer (#643): check out `layer-642` (PR #642), run `gh stack rebase --downstack`, then push only the listed branches (`layer-641`, `layer-642`) with `git push --force-with-lease <push-remote> <branch>` (substitute this repository's push remote for `<push-remote>`, the remote `gh stack push` uses). Listed layers above #643 cannot be restacked this way. After the update, #643 (and anything above) will be stale: tell the user it needs a restack by whoever shepherds it.
 6. After the selected one-PR sessions, rerun `pr-shepherd stack https://github.com/owner/repo/pull/641 https://github.com/owner/repo/pull/642 --until-terminal`. Keep watching until every layer is terminal.

@@ -82,19 +82,22 @@ export function aggregateRerunCommand(
 
 /**
  * The two commands that approve unlisted layers: the same request listing them as well, and the
- * same request naming the stack number, which owns every layer.
+ * same request naming the stack number, which owns every layer. With `shepherdOnly`, both drop
+ * the merge flag: listing a layer to shepherd it must never also merge it.
  */
 export function stackApprovalCommands(
   repo: string,
   selection: PollSummarySelection,
   opts: PollSummaryCommandOptions,
   extra: number[],
+  shepherdOnly = false,
 ): { listed: string; whole: string } {
   if (selection.kind !== "stack") return { listed: "", whole: "" };
   const listed = [...new Set([...(selection.owned ?? []), ...extra])].sort((a, b) => a - b);
+  const used = shepherdOnly ? { ...opts, merge: false, stackMerge: undefined } : opts;
   return {
-    listed: aggregateRerunCommand(repo, { ...selection, owned: listed }, opts),
-    whole: aggregateRerunCommand(repo, selection, opts, [`${repo}#${selection.stackNumber}`]),
+    listed: aggregateRerunCommand(repo, { ...selection, owned: listed }, used),
+    whole: aggregateRerunCommand(repo, selection, used, [`${repo}#${selection.stackNumber}`]),
   };
 }
 

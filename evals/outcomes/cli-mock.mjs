@@ -41,7 +41,8 @@ Pick the subcommand from the first word of \`args\`:
 - \`suggest\`: SUGGEST.${s.admin ? "\n- `admin`: ADMIN." : ""}
 - anything else: ITERATE, but only when every argument is a PR number, PR URL
   or \`owner/repo#N\`, or one of \`--until-terminal\`, \`--merge\`,
-  \`--merge-ready\`, \`--merge-through PR\`, \`--format json|text\` and the timing options
+  \`--merge-ready\`, \`--merge-through PR\`, \`--format json|text\`, \`--layers\` with the
+  value a \`stack\` answer printed, and the timing options
   \`--timeout\`, \`--interval\` and \`--debounce\` (each with a duration such as \`270s\`
   or \`9m\`), or
   there are no arguments. If any other word or flag appears, a first word that

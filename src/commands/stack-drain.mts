@@ -1,5 +1,6 @@
 export { findHumanHandoffs, appendHumanHandoffInstructions } from "./stack-handoffs.mts";
 import type { PollSummaryItem, PollSummaryResult, StackNextAction } from "../types.mts";
+import type { ApproveCommands } from "./stack-merge-escalations.mts";
 export { isStackLayerReady, stackPosition } from "./stack-merge-scope.mts";
 import { stackLayerBlockReason } from "./stack-layer-readiness.mts";
 
@@ -46,7 +47,6 @@ export function idleWaitPlan(idle: PollSummaryItem[]): StackPlan {
 }
 
 function sessionInstruction(item: PollSummaryItem): string {
-  if (!item.owned) return ` PR #${item.pr} is not owned. Do not run a session for it.`;
   const removal = item.queueRemoval
     ? ` PR #${item.pr} was removed from the merge queue (\`${item.queueRemoval.reason ?? "unknown reason"}\`${item.queueRemoval.actor ? ` by @${item.queueRemoval.actor}` : ""}).`
     : "";
@@ -70,19 +70,51 @@ export function hasListedOwnership(result: PollSummaryResult): boolean {
   return result.selection.kind === "stack" && result.selection.owned !== undefined;
 }
 
+/**
+ * Layers with work that the caller did not list after `stack`. "Not listed" is about the command
+ * line: the GitHub author cannot tell an agent from the person it pushes as, so the step prints
+ * the command that lists it too and lets the caller decide whether it is its work. One step per
+ * layer, so a caller that opened only some of them lists only those, and each command names PRs
+ * explicitly (never the stack number, which would also pick up a layer added later). The printed
+ * command never carries a merge flag: shepherding a layer is not approval to merge it, and under
+ * a merge flag it runs only after this command's own merge steps, which still settle any request.
+ */
+function unlistedStep(
+  item: PollSummaryItem,
+  approve: ApproveCommands | undefined,
+  merging: boolean,
+): string {
+  const command = approve?.([item.pr], true).listed;
+  const rerun = command
+    ? `\`${command}\``
+    : `this \`stack\` command with #${item.pr} listed after \`stack\`${merging ? " and no merge flag" : ""}`;
+  const claim = merging
+    ? `first finish this command's steps (its merge request, resuming a pending request, and its rerun); then run ${rerun} to shepherd it. That command has no merge flag; list #${item.pr} in a merge command only if the user's merge request covers it.`
+    : `run ${rerun} instead and follow that output rather than the steps below.`;
+  return ` #${item.pr} has work but is not listed after \`stack\`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened #${item.pr}, or the user asked you to shepherd it, ${claim} Otherwise do not run a session for it.`;
+}
+
 export function appendAutonomousInstructions(
   instructions: string[],
   candidates: PollSummaryItem[],
   partial = false,
+  approve?: ApproveCommands,
+  merging = false,
 ): void {
   if (candidates.length === 0) return;
-  const separate = candidates.some(onlyLacksReceipt)
+  const unlisted = partial ? candidates.filter((item) => !item.owned) : [];
+  const listed = partial ? candidates.filter((item) => item.owned) : candidates;
+  for (const item of unlisted) {
+    instructions.push(`${instructions.length + 1}.${unlistedStep(item, approve, merging)}`);
+  }
+  if (listed.length === 0) return;
+  const separate = listed.some(onlyLacksReceipt)
     ? " Run each command as its own session: one multi-PR `pr-shepherd <PR> <PR>` poll records no READY receipts."
     : "";
   instructions.push(
-    `${instructions.length + 1}. ${partial ? "Start one concurrent one-PR session per command below, only for `owned` rows; none for layers without one." : "Start one concurrent one-PR session per command below; none for layers without one."}${separate}`,
+    `${instructions.length + 1}. Start one concurrent one-PR session per command below; none for layers without one.${separate}`,
   );
-  for (const item of candidates) {
+  for (const item of listed) {
     instructions.push(`${instructions.length + 1}.${sessionInstruction(item)}`);
   }
 }

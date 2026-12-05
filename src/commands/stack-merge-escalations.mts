@@ -4,7 +4,11 @@ import { stackPosition } from "./stack-merge-scope.mts";
 import { stackRerunTarget } from "./stack-work.mts";
 
 /** Commands that approve unlisted layers: list them as well, or name the stack number. */
-export type ApproveCommands = (extra: number[]) => { listed: string; whole: string };
+/** With `shepherdOnly`, both commands drop the merge flag, so listing a layer never merges it. */
+export type ApproveCommands = (
+  extra: number[],
+  shepherdOnly?: boolean,
+) => { listed: string; whole: string };
 
 /** `#41 (@alice, "Add parser")` for each layer, so the user can recognize whose work it is. */
 function describeLayers(items: PollSummaryItem[]): string {

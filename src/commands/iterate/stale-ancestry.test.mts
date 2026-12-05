@@ -119,7 +119,7 @@ describe("verified stale-boundary guidance", () => {
       );
 
     const above = await push([layer(41, true), layer(42, true), layer(43, false)]);
-    expect(above).toContain("Push only the owned branches (`b41`, `b42`)");
+    expect(above).toContain("Push only the listed branches (`b41`, `b42`)");
     expect(above).not.toContain("Push the rewritten stack");
 
     const below = await push([layer(41, false), layer(42, true), layer(43, true)]);

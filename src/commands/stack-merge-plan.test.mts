@@ -106,15 +106,15 @@ describe("planStackMerge --merge-through", () => {
     expect(result!.instructions[0]).toContain("PR #1 alone");
   });
 
-  it("states who owns the layers left above when only some PRs are listed", () => {
+  it("states whether the layers left above are listed when only some PRs are listed", () => {
     const base = stack([row(1, 1, ready), row(2, 2), row(3, 3)]);
     expect(plan(listed(base, [1, 2, 3]), through(1))!.instructions[0]).toContain(
-      "#2, #3 stay open above it (owned)",
+      "#2, #3 stay open above it (listed)",
     );
     expect(plan(listed(base, [1, 2]), through(1))!.instructions[0]).toContain(
-      "(owned and unowned)",
+      "(listed and unlisted)",
     );
-    expect(plan(listed(base, [1]), through(1))!.instructions[0]).toContain("(not owned)");
+    expect(plan(listed(base, [1]), through(1))!.instructions[0]).toContain("(not listed)");
   });
 
   it("waits while a layer at or below the target lags", () => {

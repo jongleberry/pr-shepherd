@@ -141,13 +141,13 @@ describe("configured branch update", () => {
       withStackBoundary(1, layers, async () => buildReleasedBlockerInstruction(1, route));
 
     const above = await text([owned(1, 1), unowned(2, 2)]);
-    expect(above).toContain("Then push only the owned branches (`b1`)");
+    expect(above).toContain("Then push only the listed branches (`b1`)");
     expect(above).toContain("do not run `gh stack push`");
     expect(above).not.toContain("Then push the rewritten stack");
 
     const below = await text([unowned(0, 0), owned(1, 1)]);
     expect(below).toContain("Then do not push the stack");
-    expect(below).not.toContain("push only the owned branches");
+    expect(below).not.toContain("push only the listed branches");
 
     expect(await text([owned(1, 1), owned(2, 2)])).toContain(
       "Then push the rewritten stack with `gh stack push`.",
