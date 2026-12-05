@@ -56,9 +56,12 @@ export function parseRawEventTimes(
   const lastFeedbackAtUnix = newest([
     ...comments.filter(byOthers).map(createdAt),
     ...threadComments.filter(byOthers).map((c) => c.publishedAt || c.createdAt),
-    ...[...reviews, ...approved.filter((r) => inlineReviewIds.has(r.id))].map(
-      (r) => r.submittedAt || r.createdAt,
-    ),
+    // A review's own time counts for its text; its inline comments count through the threads.
+    // Without this, the empty review GitHub wraps around a Shepherd reply would count.
+    ...reviews
+      .filter((r) => r.body.trim() !== "" && byOthers(r))
+      .map((r) => r.submittedAt || r.createdAt),
+    ...approved.filter((r) => inlineReviewIds.has(r.id)).map((r) => r.submittedAt || r.createdAt),
   ]);
   const readyEvents = raw.readyForReviewEvents?.nodes;
   return {

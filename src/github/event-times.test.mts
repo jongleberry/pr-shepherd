@@ -53,7 +53,7 @@ describe("parseRawEventTimes", () => {
       isResolved: true,
       comments: { nodes: [{ body: "", createdAt: "2026-02-02T00:00:00Z" }] },
     } as unknown as RawThread;
-    const review = { createdAt: "2026-02-03T00:00:00Z", isMinimized: true };
+    const review = { body: "Nit.", createdAt: "2026-02-03T00:00:00Z", isMinimized: true };
     const times = (...args: Parameters<typeof parseRawEventTimes>) =>
       parseRawEventTimes(...args).lastFeedbackAtUnix;
     expect(times(pr(), [], [comment], [], [])).toBe(at("2026-02-01T00:00:00Z"));
@@ -72,7 +72,11 @@ describe("parseRawEventTimes", () => {
       pullRequestReview: { id: "R1" },
     };
     const thread = { comments: { nodes: [comment] } } as unknown as RawThread;
-    const review = { createdAt: "2026-02-01T00:00:00Z", submittedAt: "2026-02-06T00:00:00Z" };
+    const review = {
+      body: "See inline.",
+      createdAt: "2026-02-01T00:00:00Z",
+      submittedAt: "2026-02-06T00:00:00Z",
+    };
     const feedback = (...args: Parameters<typeof parseRawEventTimes>) =>
       parseRawEventTimes(...args).lastFeedbackAtUnix;
     expect(feedback(pr(), [thread], [], [], [])).toBe(at("2026-02-05T00:00:00Z"));
@@ -97,7 +101,9 @@ describe("parseRawEventTimes", () => {
     const own = { body: "<!-- pr-shepherd -->\nFixed.", createdAt: "2026-02-08T00:00:00Z" };
     const human = { body: "Looks off.", createdAt: "2026-02-01T00:00:00Z" };
     const thread = { comments: { nodes: [human, own] } } as unknown as RawThread;
-    const result = parseRawEventTimes(pr(), [thread], [own as RawComment], [], []);
+    // GitHub wraps a thread reply in an empty review, which must not count either.
+    const wrapper = { body: "", createdAt: "2026-02-08T00:00:00Z" } as never;
+    const result = parseRawEventTimes(pr(), [thread], [own as RawComment], [wrapper], []);
     expect(result.lastFeedbackAtUnix).toBe(at("2026-02-01T00:00:00Z"));
   });
 
