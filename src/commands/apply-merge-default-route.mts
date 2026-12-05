@@ -14,7 +14,7 @@ import {
 } from "../state/merge-method-cache.mts";
 import type { PullState } from "./apply-merge-pull.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
-import type { mergeResultFactory } from "./apply-merge-output.mts";
+import { withUnrecordedNote, type mergeResultFactory } from "./apply-merge-output.mts";
 
 export type DefaultMergeResolution =
   | { kind: "method"; method: MergeMethod }
@@ -124,10 +124,9 @@ export async function cachedDefaultMethod(
  * The synchronous SHA-guarded merge both routes share, under the request claim the caller holds.
  * Only a merged answer retires the claim (only while the path still holds `record`, never a
  * successor) and earns the success suffix. A 2xx that did not merge is a definite "not merged"
- * answer. On the `cached-method` route, whose claim has no UUID and no other request that could
- * still land, it records the failed response (only while the path still holds `record`), so the
- * replace-failed path lets a changed head or option proceed. The `sync-fallback` route keeps its
- * claim untouched: its UUID'd asynchronous request may still merge the PR. A definite 4xx
+ * answer: the `cached-method` route (no UUID, no other request that could land) records it as a
+ * failed response so a changed head or option can proceed; `sync-fallback` keeps its claim, since
+ * its UUID'd asynchronous request may still merge the PR. A definite 4xx
  * refusal retires it; an unknown outcome (5xx, network) keeps it. A disabled method (405) also
  * drops the repository's cached method.
  */
@@ -152,7 +151,11 @@ export async function settleSyncMerge(ctx: {
     });
     const merged = response.status === "merged";
     if (merged) await clearMergeRequestIf(key, record);
-    else if (route === "cached-method") await recordFailedResponseIf(key, record, response.details);
+    // An unrecordable failure names the stuck state the next run meets.
+    const unrecorded =
+      !merged &&
+      route === "cached-method" &&
+      !(await recordFailedResponseIf(key, record, response.details));
     return {
       ...factory.project(
         merged
@@ -160,7 +163,9 @@ export async function settleSyncMerge(ctx: {
               ...response,
               details: { ...response.details, message: `${response.details.message} ${suffix}` },
             }
-          : response,
+          : unrecorded
+            ? withUnrecordedNote(response, pr)
+            : response,
       ),
       merge_route: route,
     };

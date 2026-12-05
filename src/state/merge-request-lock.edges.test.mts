@@ -29,7 +29,7 @@ describe("merge-request lock held by a live process", () => {
   it("makes claim, retire and status update give up without touching the record", async () => {
     await claimMergeRequest(key, record);
     await holdLive();
-    const [claimed, cleared] = await Promise.all([
+    const [claimed, cleared, recorded] = await Promise.all([
       claimMergeRequestLocked(key, null, { ...record, startedAtUnix: 2 }, false),
       clearMergeRequestIf(key, record),
       recordFailedResponseIf(key, record, { message: "not merged" }),
@@ -37,6 +37,7 @@ describe("merge-request lock held by a live process", () => {
     ]);
     expect(claimed).toBe(false);
     expect(cleared).toBe(false);
+    expect(recorded).toBe(false);
     await expect(readMergeRequest(key)).resolves.toEqual(record);
   });
 });

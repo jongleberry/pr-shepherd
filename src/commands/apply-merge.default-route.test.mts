@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -290,6 +290,23 @@ describe("cached repository merge method", () => {
     };
     await expect(apply({ requireSha: nextHead })).resolves.toMatchObject({ status: "pending" });
     expect(asyncSubmissions()).toHaveLength(1);
+  });
+
+  it("tells the caller when a busy lock kept the failed response from being recorded", async () => {
+    await cache();
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = {};
+    harness.fixture.onSync = () => {
+      writeFileSync(
+        join(directory, "owner", "repo", "1", "merge-request.lock"),
+        JSON.stringify({ pid: process.pid, token: "live" }),
+      );
+    };
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed", merge_route: "cached-method" });
+    expect(result.details.message).toContain("could not be recorded");
+    expect(result.details.message).toContain("`pr-shepherd admin clean pr 1`");
+    await expect(readMergeRequest(key)).resolves.not.toHaveProperty("response");
   });
 
   it("names the admin clean recovery when an unknown outcome has no UUID", async () => {

@@ -41,20 +41,23 @@ export async function clearMergeRequestIf(
 /**
  * Record a definite failed answer on the request, only while the path still holds the generation
  * the caller owns, under the merge-request lock, so a successor is never overwritten. The failed
- * response lets the replace-failed path retire it for a changed head or option.
+ * response lets the replace-failed path retire it for a changed head or option. Returns false when
+ * nothing was recorded (a successor, a missing or unreadable record, or the lock stayed busy).
  */
 export async function recordFailedResponseIf(
   key: Key,
   expected: MergeRequestRecord,
   details: RestMergeResponse["details"],
-): Promise<void> {
-  await withMergeRequestLock(
+): Promise<boolean> {
+  return withMergeRequestLock(
     key,
     async () => {
       const current = await readMergeRequest(key).catch(() => null);
-      if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(expected)) return;
+      if (!current || mergeRequestGeneration(current) !== mergeRequestGeneration(expected))
+        return false;
       await writeMergeRequest(key, { ...current, response: { status: "failed", details } });
+      return true;
     },
-    () => undefined,
+    () => false,
   );
 }

@@ -56,7 +56,7 @@ describe("recordFailedResponseIf", () => {
   it("records a failed response on the request it was given", async () => {
     const mine = record(1);
     await claimMergeRequest(key, mine);
-    await recordFailedResponseIf(key, mine, details);
+    await expect(recordFailedResponseIf(key, mine, details)).resolves.toBe(true);
     await expect(readMergeRequest(key)).resolves.toEqual({
       ...mine,
       response: { status: "failed", details },
@@ -64,7 +64,7 @@ describe("recordFailedResponseIf", () => {
   });
 
   it("never overwrites a successor, or invents a record that is gone or unreadable", async () => {
-    await recordFailedResponseIf(key, record(1), details);
+    await expect(recordFailedResponseIf(key, record(1), details)).resolves.toBe(false);
     await expect(readMergeRequest(key)).resolves.toBeNull();
     await claimMergeRequest(key, record(2));
     await recordFailedResponseIf(key, record(1), details);

@@ -22,3 +22,12 @@ export function mergeResultFactory(pr: number, repo: RepoInfo, options: RestMerg
   });
   return { failed, project };
 }
+
+/** A failed answer the lock kept from being recorded, naming the stuck state the next run meets. */
+export const withUnrecordedNote = (response: RestMergeResponse, pr: number): RestMergeResponse => ({
+  ...response,
+  details: {
+    ...response.details,
+    message: `${response.details.message} This failure could not be recorded (the merge request lock was busy or the record changed), so a rerun reports an unknown outcome with no UUID. Its message names \`pr-shepherd admin clean pr ${pr}\`.`,
+  },
+});
