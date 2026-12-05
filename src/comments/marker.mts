@@ -1,6 +1,6 @@
 const PR_SHEPHERD_MARKER = "<!-- pr-shepherd -->";
 
-function hasPrShepherdMarker(body: string): boolean {
+export function hasPrShepherdMarker(body: string): boolean {
   return body.startsWith(PR_SHEPHERD_MARKER);
 }
 

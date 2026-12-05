@@ -43,11 +43,15 @@ describe("parseRawEventTimes", () => {
   });
 
   it("counts minimized comments, outdated threads and every review state", () => {
-    const comment = { createdAt: "2026-02-01T00:00:00Z", isMinimized: true } as RawComment;
+    const comment = {
+      body: "",
+      createdAt: "2026-02-01T00:00:00Z",
+      isMinimized: true,
+    } as RawComment;
     const thread = {
       isOutdated: true,
       isResolved: true,
-      comments: { nodes: [{ createdAt: "2026-02-02T00:00:00Z" }] },
+      comments: { nodes: [{ body: "", createdAt: "2026-02-02T00:00:00Z" }] },
     } as unknown as RawThread;
     const review = { createdAt: "2026-02-03T00:00:00Z", isMinimized: true };
     const times = (...args: Parameters<typeof parseRawEventTimes>) =>
@@ -62,6 +66,7 @@ describe("parseRawEventTimes", () => {
 
   it("dates a submitted pending review and its comments by submission, not creation", () => {
     const comment = {
+      body: "",
       createdAt: "2026-02-01T00:00:00Z",
       publishedAt: "2026-02-05T00:00:00Z",
       pullRequestReview: { id: "R1" },
@@ -78,12 +83,22 @@ describe("parseRawEventTimes", () => {
     const approval = (id: string) =>
       ({ id, createdAt: "2026-02-01T00:00:00Z", submittedAt: "2026-02-09T00:00:00Z" }) as never;
     const thread = {
-      comments: { nodes: [{ createdAt: "2026-02-02T00:00:00Z", pullRequestReview: { id: "A2" } }] },
+      comments: {
+        nodes: [{ body: "", createdAt: "2026-02-02T00:00:00Z", pullRequestReview: { id: "A2" } }],
+      },
     } as unknown as RawThread;
     const feedback = (approved: never[]) =>
       parseRawEventTimes(pr(), [thread], [], [], approved).lastFeedbackAtUnix;
     expect(feedback([approval("A1")])).toBe(at("2026-02-02T00:00:00Z"));
     expect(feedback([approval("A2")])).toBe(at("2026-02-09T00:00:00Z"));
+  });
+
+  it("ignores Shepherd's own marked replies and comments", () => {
+    const own = { body: "<!-- pr-shepherd -->\nFixed.", createdAt: "2026-02-08T00:00:00Z" };
+    const human = { body: "Looks off.", createdAt: "2026-02-01T00:00:00Z" };
+    const thread = { comments: { nodes: [human, own] } } as unknown as RawThread;
+    const result = parseRawEventTimes(pr(), [thread], [own as RawComment], [], []);
+    expect(result.lastFeedbackAtUnix).toBe(at("2026-02-01T00:00:00Z"));
   });
 
   it("distinguishes no ready-for-review event from an unread one", () => {

@@ -6,6 +6,7 @@ import type {
   RawThread,
 } from "./batch-raw-types.mts";
 import { parseCreatedAt } from "./batch-parser-helpers.mts";
+import { hasPrShepherdMarker } from "../comments/marker.mts";
 
 /**
  * The raw event times the ready delay anchors to, read before any visibility, seen-marker or
@@ -33,7 +34,7 @@ function newest(times: Iterable<string | null | undefined>): number | undefined 
 
 /**
  * `approved` reviews count only when they left inline comments: a bare approval is not activity
- * anyone needs a quiet period for. A review is dated by its submission and a thread comment by its
+ * anyone needs a quiet period for. Comments Shepherd posted itself (its marker) do not count. A review is dated by its submission and a thread comment by its
  * publication, since a pending review's items are created when it was started.
  */
 export function parseRawEventTimes(
@@ -53,8 +54,8 @@ export function parseRawEventTimes(
   const threadComments = threads.flatMap((thread) => thread.comments.nodes);
   const inlineReviewIds = new Set(threadComments.map((c) => c.pullRequestReview?.id));
   const lastFeedbackAtUnix = newest([
-    ...comments.map(createdAt),
-    ...threadComments.map((c) => c.publishedAt || c.createdAt),
+    ...comments.filter(byOthers).map(createdAt),
+    ...threadComments.filter(byOthers).map((c) => c.publishedAt || c.createdAt),
     ...[...reviews, ...approved.filter((r) => inlineReviewIds.has(r.id))].map(
       (r) => r.submittedAt || r.createdAt,
     ),
@@ -65,6 +66,11 @@ export function parseRawEventTimes(
     ...(lastFeedbackAtUnix !== undefined && { lastFeedbackAtUnix }),
     ...(readyEvents && { readyForReviewAtUnix: newest(readyEvents.map(createdAt)) ?? null }),
   };
+}
+
+/** Shepherd's own replies and comments carry its marker and are not activity it waits out. */
+function byOthers(node: { body: string }): boolean {
+  return !hasPrShepherdMarker(node.body);
 }
 
 function createdAt(node: Timed): string | null | undefined {
