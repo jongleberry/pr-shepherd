@@ -5,7 +5,7 @@ import { restQueueRequirement } from "../github/poll-summary-rest-queue.mts";
 import { readRestBranchRules } from "../github/rest-rules-read.mts";
 import { readRest, restObject, restRepoPath } from "../github/rest-reader-core.mts";
 import { requestRestSyncMerge, type RestMergeOptions } from "../github/rest-merge.mts";
-import { clearMergeRequestIf } from "../state/merge-request-clear.mts";
+import { clearMergeRequestIf, recordFailedResponseIf } from "../state/merge-request-clear.mts";
 import type { MergeRequestRecord } from "../state/merge-request.mts";
 import {
   clearRepoMergeMethod,
@@ -123,8 +123,11 @@ export async function cachedDefaultMethod(
 /**
  * The synchronous SHA-guarded merge both routes share, under the request claim the caller holds.
  * Only a merged answer retires the claim (only while the path still holds `record`, never a
- * successor) and earns the success suffix. A 2xx that did not merge
- * keeps the claim, so a repeat reports the unknown outcome instead of resubmitting. A definite 4xx
+ * successor) and earns the success suffix. A 2xx that did not merge is a definite "not merged"
+ * answer. On the `cached-method` route, whose claim has no UUID and no other request that could
+ * still land, it records the failed response (only while the path still holds `record`), so the
+ * replace-failed path lets a changed head or option proceed. The `sync-fallback` route keeps its
+ * claim untouched: its UUID'd asynchronous request may still merge the PR. A definite 4xx
  * refusal retires it; an unknown outcome (5xx, network) keeps it. A disabled method (405) also
  * drops the repository's cached method.
  */
@@ -149,6 +152,7 @@ export async function settleSyncMerge(ctx: {
     });
     const merged = response.status === "merged";
     if (merged) await clearMergeRequestIf(key, record);
+    else if (route === "cached-method") await recordFailedResponseIf(key, record, response.details);
     return {
       ...factory.project(
         merged

@@ -13,6 +13,9 @@ import { keepRefusedFallback, stackedFailure } from "./apply-merge-stack-members
 export const syncSentMessage = (pr: number) =>
   `The synchronous merge fallback was already sent for this request and its outcome is unconfirmed. The PR is not merged yet, and no duplicate was submitted. A PR that still reads open does not mean the request failed: the earlier request may still merge it. Rerun Shepherd later and report the unconfirmed outcome to the user. Run \`pr-shepherd admin clean pr ${pr}\` only after a person has confirmed on GitHub that neither the earlier merge-async request nor the synchronous merge can still land (for example, the head changed or the PR closed), never because the PR merely reads open; it removes the request record so a new one can be submitted.`;
 
+export const noUuidMessage = (pr: number) =>
+  `The previous merge submission has an unknown outcome and no UUID. The PR is not merged; no duplicate request was submitted. A PR that still reads open does not mean the request failed: the earlier request may still merge it. Rerun Shepherd later and report the unconfirmed outcome to the user. Run \`pr-shepherd admin clean pr ${pr}\` only after a person has confirmed on GitHub that the earlier request cannot still merge the PR (for example, the head changed or the PR closed), never because the PR merely reads open; it removes the request record so a new one can be submitted.`;
+
 /**
  * Sends the synchronous fallback at most once per request: under the merge-request lock the record
  * must still be the one read, without a sent marker, and the marker is written before the PUT.

@@ -19,6 +19,7 @@ import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
 import { getGithubTransport } from "../github/transport.mts";
 import { submitClaimedRequest } from "./apply-merge-submit.mts";
+import { noUuidMessage } from "./apply-merge-sync-fallback.mts";
 import { type RestMergeOptions, type RestMergeResponse } from "../github/rest-merge.mts";
 import { readMergeRequest, type MergeRequestRecord } from "../state/merge-request.mts";
 
@@ -101,11 +102,7 @@ async function submitApplyMerge(
           note: "This is the recorded request outcome; current merge-queue membership is not confirmed.",
         }),
       };
-    if (!existing.uuid)
-      return failed(
-        "The previous merge submission has an unknown outcome and no UUID. The PR is not merged; no duplicate request was submitted.",
-        true,
-      );
+    if (!existing.uuid) return failed(noUuidMessage(pr), true);
     return resumeMergeRequest({
       repo,
       pr,
