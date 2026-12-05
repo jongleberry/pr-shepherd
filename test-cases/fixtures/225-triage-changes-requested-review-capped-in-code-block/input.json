@@ -1,5 +1,5 @@
 {
-  "description": "A bot changes-requested review body that is one long code block past iterate.changes-requested-review-max-chars 1000 has no fence-safe head-and-tail cut, so the cap keeps the head, closes the open fence, and ends with the notice naming the review ID and a gh command for the full text.",
+  "description": "A bot changes-requested review body that is one long code block past iterate.changes-requested-review-max-chars 1000. Both cuts land inside the block, so the head closes the fence, the notice names the review ID and a gh command for the full text, and the tail reopens the fence before the block's last lines.",
   "batchData": {
     "changesRequestedReviews": [
       {

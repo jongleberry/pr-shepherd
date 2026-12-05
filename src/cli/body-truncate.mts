@@ -1,4 +1,4 @@
-const HEAD_FRACTION = 0.7;
+export const HEAD_FRACTION = 0.7;
 
 export const BODY_TRUNCATE_MAX_CHARS = 1200;
 export const NESTED_BODY_TRUNCATE_MAX_CHARS = 600;
@@ -113,7 +113,7 @@ export function truncateBody(body: string, maxChars: number, url?: string): stri
 }
 
 /** {@link truncateBody} with a caller-built marker for the elided middle. */
-export function truncateBodyWith(
+function truncateBodyWith(
   body: string,
   maxChars: number,
   marker: (elidedChars: number) => string,

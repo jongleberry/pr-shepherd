@@ -48,4 +48,32 @@ describe("capReviewBody", () => {
       /\n```\n\n\[…\d+ chars elided — reviewId=PRR_a is over the 1000-char cap;/,
     );
   });
+
+  it("stays within the cap when a long code block is followed by prose, keeping the prose", () => {
+    const body = [
+      "Intro.",
+      "```ts",
+      ...Array.from({ length: 2_000 }, (_, i) => `const v${i} = ${i};`),
+      "```",
+      ...Array.from({ length: 300 }, (_, i) => `Conclusion line ${i}.`),
+    ].join("\n");
+    const capped = capReviewBody({ id: "PRR_a", body }, 10_000);
+    expect(capped.body.length).toBeLessThan(10_400);
+    expect(capped.body).toContain("Conclusion line 299.");
+    expect(capped.body.match(/^```/gm)?.length ?? 0).toBe(2);
+  });
+
+  it("closes the fence at the head cut and reopens it for the tail", () => {
+    const body = [
+      "```diff",
+      ...Array.from({ length: 300 }, (_, i) => `+line ${i}`),
+      "```",
+      "Done.",
+    ].join("\n");
+    const capped = capReviewBody({ id: "PRR_a", body }, 1_000);
+    expect(capped.body).toMatch(
+      /\+line \d+\n```\n\n\[…\d+ chars elided — reviewId=PRR_a[^\n]*\]\n\n```\n\+line \d+/,
+    );
+    expect(capped.body.endsWith("```\nDone.")).toBe(true);
+  });
 });

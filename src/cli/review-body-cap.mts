@@ -1,9 +1,4 @@
-import {
-  fenceOpener,
-  isFenceCloser,
-  truncateBodyWith,
-  type FenceOpener,
-} from "./body-truncate.mts";
+import { fenceOpener, HEAD_FRACTION, isFenceCloser, type FenceOpener } from "./body-truncate.mts";
 import { displayBody } from "./display-body.mts";
 
 const REVIEW_URL_RE =
@@ -36,33 +31,61 @@ export function capReviewBody<T extends { id: string; body: string; url?: string
   if (shown.length <= maxChars) return review;
   const marker = (elided: number) =>
     `[…${elided} chars elided — reviewId=${review.id} is over the ${maxChars}-char cap; read the full review with: ${reviewViewCommand(review.id, review.url)}]`;
-  const body = truncateBodyWith(shown, maxChars, marker);
-  return { ...review, body: body === shown ? headOnly(shown, maxChars, marker) : body };
+  return { ...review, body: boundedCut(shown, maxChars, marker) };
 }
 
-/**
- * The head of `body` within `maxChars`, then `marker`: the fallback when no fence-safe head and
- * tail exist (both cuts land inside one long code block). A fence still open at the cut is
- * closed so it cannot swallow the marker or anything rendered after it.
- */
-function headOnly(body: string, maxChars: number, marker: (elidedChars: number) => string): string {
-  const lines = body.split("\n");
-  const kept: string[] = [];
-  let length = 0;
+/** The fence still open after each line, or null. */
+function openFences(lines: string[]): (FenceOpener | null)[] {
   let fence: FenceOpener | null = null;
-  for (const line of lines) {
-    if (length + line.length + 1 > maxChars) break;
-    kept.push(line);
-    length += line.length + 1;
+  return lines.map((line) => {
     const trimmed = line.trim();
     if (fence) {
       if (isFenceCloser(trimmed, fence)) fence = null;
     } else {
       fence = fenceOpener(trimmed);
     }
+    return fence;
+  });
+}
+
+const fenceLine = (fence: FenceOpener) => fence.char.repeat(fence.len);
+
+/**
+ * A head (70% of `maxChars`) and a tail (the rest) on line boundaries around `marker`, never longer
+ * than `maxChars` plus the marker and fence lines. A cut inside a code block closes the fence at
+ * the end of the head and reopens it at the start of the tail, so the block cannot swallow the
+ * marker and the review's closing text still shows.
+ */
+function boundedCut(
+  body: string,
+  maxChars: number,
+  marker: (elidedChars: number) => string,
+): string {
+  const lines = body.split("\n");
+  const open = openFences(lines);
+  const headBudget = Math.ceil(maxChars * HEAD_FRACTION);
+  const tailBudget = maxChars - headBudget;
+  let headEnd = -1;
+  let used = 0;
+  while (headEnd + 1 < lines.length && used + lines[headEnd + 1]!.length + 1 <= headBudget) {
+    headEnd++;
+    used += lines[headEnd]!.length + 1;
   }
-  if (kept.length === 0) kept.push(lines[0]!.slice(0, maxChars));
-  const head = kept.join("\n");
-  const closer = fence ? `\n${fence.char.repeat(fence.len)}` : "";
-  return `${head}${closer}\n\n${marker(body.length - head.length)}`;
+  let tailStart = lines.length;
+  used = 0;
+  while (tailStart - 1 > headEnd && used + lines[tailStart - 1]!.length + 1 <= tailBudget) {
+    tailStart--;
+    used += lines[tailStart]!.length + 1;
+  }
+  const head =
+    headEnd >= 0 ? lines.slice(0, headEnd + 1).join("\n") : lines[0]!.slice(0, headBudget);
+  const tail = lines.slice(tailStart).join("\n");
+  const headFence = headEnd >= 0 ? open[headEnd] : null;
+  const tailFence = tailStart > 0 && tailStart < lines.length ? open[tailStart - 1] : null;
+  const parts = [
+    headFence ? `${head}\n${fenceLine(headFence)}` : head,
+    marker(body.length - head.length - tail.length),
+  ];
+  if (tail !== "") parts.push(tailFence ? `${fenceLine(tailFence)}\n${tail}` : tail);
+  return parts.join("\n\n");
 }
