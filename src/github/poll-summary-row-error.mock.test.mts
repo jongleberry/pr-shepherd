@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Built-in defaults, never the developer's own `.pr-shepherdrc.yml` (a ready delay turns rows into WAIT).
+vi.mock("../config/load.mts", async (importOriginal) => {
+  const { testConfig } = await import("../../test-helpers/config/test-config.mts");
+  const config = testConfig();
+  return {
+    ...(await importOriginal<typeof import("../config/load.mts")>()),
+    loadConfig: () => config,
+  };
+});
 vi.mock("./client.mts", () => ({ graphqlWithRateLimit: vi.fn() }));
 vi.mock("./stack-size-hint.mts", () => ({
   loadStackSizeHint: vi.fn(async () => 0),
