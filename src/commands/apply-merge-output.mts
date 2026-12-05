@@ -28,6 +28,6 @@ export const withUnrecordedNote = (response: RestMergeResponse, pr: number): Res
   ...response,
   details: {
     ...response.details,
-    message: `${response.details.message} This failure could not be recorded (the merge request lock was busy or the record changed), so a rerun reports an unknown outcome with no UUID. Its message names \`pr-shepherd admin clean pr ${pr}\`.`,
+    message: `${response.details.message} This failure could not be recorded (the merge request lock was busy or the record changed). If the original request record is still there, a rerun reports an unknown outcome with no UUID, and its message names \`pr-shepherd admin clean pr ${pr}\`; if another request replaced or removed it, a rerun follows that record instead.`,
   },
 });

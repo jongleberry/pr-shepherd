@@ -305,6 +305,7 @@ describe("cached repository merge method", () => {
     const result = await apply();
     expect(result).toMatchObject({ status: "failed", merge_route: "cached-method" });
     expect(result.details.message).toContain("could not be recorded");
+    expect(result.details.message).toContain("If the original request record is still there");
     expect(result.details.message).toContain("`pr-shepherd admin clean pr 1`");
     await expect(readMergeRequest(key)).resolves.not.toHaveProperty("response");
   });
