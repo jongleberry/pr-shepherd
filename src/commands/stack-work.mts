@@ -61,7 +61,7 @@ const STACK_KEEP_WATCHING = "Keep watching until every layer is terminal.";
 
 /** Work remains, but only on other authors' layers. The stack stall timer escalates if it never moves. */
 const NO_OWNED_SESSION =
-  "No owned layer needs a session. The remaining work belongs to other authors. Recheck at the configured polling cadence; Shepherd escalates `stall-timeout` if the stack does not change.";
+  "No listed layer needs a session. The remaining work is on layers this command does not list. Recheck at the configured polling cadence; Shepherd escalates `stall-timeout` if the stack does not change.";
 
 /** The literal stack command to rerun, or the generic name when the caller's command is unknown. */
 export function stackRerunTarget(command?: string): string {

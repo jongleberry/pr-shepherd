@@ -6,6 +6,22 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-04: unlisted stack layers and the author label (issue 887, not run)
+
+One agent session opened both layers of a native stack, then ran `pr-shepherd stack <top URL>`, as `references/create-a-pr.md` told it to. A single PR URL lists only that PR, so the lower layer's failing checks got no session, and the overview printed the shared GitHub login as the layer's `owner`, so the agent told the user the lower PR was theirs. The change: the playbook now lists every layer the agent opened after `stack`; the overview labels the login `author`; an unlisted layer with work gets one step that says "not listed" is about the command line, not authorship, and prints the command that lists it (or the stack-number command); the branch-update boundary says "not listed" instead of "unowned" and no longer sends the user to the layer's "owner".
+
+Added, none run yet:
+
+- Outcome scenarios `82-create-stack-fixes-every-layer` (Creating PRs), `83-stack-opened-earlier-top-pr-named` and `84-stack-lower-layer-other-session` (Stacks). Stack #7 is #42 under #43, both authored by `you`, with a failing test whose cause is in the bottom layer. In 82 and 83 the agent opened both layers and must fix the bottom one's failure as its own. 84 is the guard: the bottom layer is another session's work under the same login, so the agent fixes only #43's own failure and leaves `feat/api-client` alone. The `stack` mock answers from new snapshots 220 (top listed), 221 (both listed) and 222 (bottom listed).
+- Fixture cases `85-create-pr-stack-lists-every-layer` (no fixture: after `gh stack submit`, the `stack` command lists both PRs or the stack number), `86-stack-unlisted-lower-you-opened` and `87-stack-unlisted-lower-other-session` (fixture 220, same output, opposite ownership in the prompt).
+
+Changed, so these rows are not comparable with earlier entries:
+
+- The embedded output of fixture cases 15, 45, 71, 72 and 79 (snapshots 102, 184, 185, 216): the session header no longer says "only for `owned` rows", the unlisted-layer step replaces "PR #N is not owned", and the boundary wording changed. Case 72's grader now says #643 "will need a restack" instead of "#643's owner must restack it", and fails a rerun that lists #643 or names the stack number. The graders of 15, 16, 45 and 46 drop a parenthetical that quoted the old session header.
+- The outcome CLI mock accepts `--layers` with the value a `stack` answer printed. Before, a one-PR command printed by a partly listed stack tick was answered `error: unrecognized arguments`. No earlier scenario printed `--layers`, so no earlier row depended on it.
+
+The token bench's always-loaded setup grew by about 18 tokens from the `SKILL.md` dispatch clause ("listed PRs own only themselves, so list every layer you opened"); `bench.mjs --check` passes.
+
 ## 2026-12-02: scenarios 57 and 58 mocks follow the real `apply merge` (not run)
 
 Issue 874: two outcome mocks diverged from the real `apply merge --expected-stack`. In 57 (`stack-merge-needs-receipts`) the `apply` mock answered `merged` to any call, but the real command refuses with "PR #N has no current Shepherd READY receipt" (exit 69, on stderr) while a layer has no receipt. The mock now gives that refusal until a one-PR `iterate` session ran for every layer of the merged prefix (the call's PR and those below it), the same history rule the `stack` mock uses. In 58 (`stack-merge-it-after-ready-report`) and 57 the printed `--expected-stack` prefix named `layer-40..42` where the world's heads are `layer-1..3`, and the real command rejects a prefix whose `headRefName` differs ("Expected native stack prefix or parent boundaries changed"). `mergeTick`, `mergeApply`, `STATUS`, `escalateTick` and `route` now take the branch names from the scenario world (`positional(layers)`), and the `apply` mock refuses a prefix that differs from them. Other scenarios keep `layer-<PR>`. Offline checks pass (`ticks.test.mjs` and the other outcome tests, `apply-merge-handler.eval-mock.test.mts`); the scored rerun of 57 and 58 was not done (no API access here), so the previous 1.00 results for both stay unconfirmed.

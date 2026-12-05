@@ -166,7 +166,7 @@ function formatLayerLines(layer: StackLayerView, index: number, overview: StackO
       : layer.mergeable
         ? `mergeable${layer.shepherded ? "" : ", no READY receipt yet"}`
         : `not mergeable (\`${layer.blocker ?? "unknown"}\`)`,
-    layer.author ? `owner \`@${layer.author}\`` : undefined,
+    layer.author ? `author \`@${layer.author}\`` : undefined,
     layer.owned ? "owned" : undefined,
   ].filter((fact): fact is string => fact !== undefined);
   const details = [

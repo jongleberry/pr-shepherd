@@ -158,7 +158,7 @@ describe("native stack rebase instructions", () => {
       buildBranchPushInstruction("rebase", false, "", true),
     );
     expect(text).toContain("If the base update or a fix changed the head");
-    expect(text).toContain("push only the owned branches (`b1`)");
+    expect(text).toContain("push only the listed branches (`b1`)");
     expect(text).toContain("If neither did, do not push.");
   });
 

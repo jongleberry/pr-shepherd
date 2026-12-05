@@ -49,7 +49,7 @@ describe("withStackBoundary", () => {
   it("bounds the rebase and push to the owned prefix", async () => {
     const layers = [layer(1, true), layer(2, true), layer(3, false)];
     const rebase = await inside(2, layers, () => boundedStackRebase(9, "P"));
-    expect(rebase).toContain("Unowned layer #3 in native stack #9");
+    expect(rebase).toContain("#3 in native stack #9 was not listed by the `stack` command");
     expect(rebase).toContain("`gh stack rebase --downstack`");
     expect(rebase).toContain("#3 will be stale afterwards");
     expect(await inside(2, layers, () => boundedStackRebase(9, "P", true))).toContain(
@@ -64,14 +64,14 @@ describe("withStackBoundary", () => {
     const layers = [layer(1, false), layer(2, false), layer(3, true)];
     const rebase = await inside(3, layers, () => boundedStackRebase(9, "P"));
     expect(rebase).toContain("#1, #2 sits below this PR");
-    expect(rebase).toContain("waits on those layers' owner");
+    expect(rebase).toContain("waits on those layers, which the `stack` command did not list");
     expect(await inside(3, layers, () => boundedStackPush())).toContain("do not push the stack");
   });
 
   it("refuses everything when the session's own PR is not a known owned layer", async () => {
     const layers = [layer(1, true), layer(2, false)];
     expect(await inside(undefined, layers, () => boundedStackRebase(9, "P"))).toContain(
-      "cannot tell which layers are owned",
+      "cannot tell which layers were listed",
     );
     expect(await inside(undefined, layers, () => boundedStackPush())).toContain(
       "do not push the stack",

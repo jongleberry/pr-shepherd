@@ -21,12 +21,12 @@ export function ownershipBoundaryStep(result: PollSummaryResult): string | undef
   const names = unowned.map((item) => `#${item.pr}`).join(", ");
   const below = open.filter((item) => item.owned && stackPosition(item) < stackPosition(boundary));
   const top = below.at(-1);
-  const head = `Branch updates: unowned ${unowned.length === 1 ? "layer" : "layers"} ${names} ${unowned.length === 1 ? "sits" : "sit"} in this stack and must not be rebased or pushed. A \`gh stack rebase\` or \`gh stack push\` printed by a one-PR session covers the whole stack, so do not run it as printed.`;
+  const head = `Branch updates: ${names} ${unowned.length === 1 ? "is" : "are"} not listed after \`stack\`, so this command must not rebase or push ${unowned.length === 1 ? "it" : "them"}. A \`gh stack rebase\` or \`gh stack push\` printed by a one-PR session covers the whole stack, so do not run it as printed.`;
   if (!top) {
-    return `${head} No owned layer sits below the first unowned layer (#${boundary.pr}), so no owned branch can be restacked without rewriting it. Do not rebase or push; report that the owned layers wait on #${boundary.pr}'s owner.`;
+    return `${head} No listed layer sits below the first unlisted layer (#${boundary.pr}), so no listed branch can be restacked without rewriting it. Do not rebase or push; report that the listed layers wait on #${boundary.pr}, which this command does not list.`;
   }
   const branches = below.map((item) => `\`${item.headRefName}\``).join(", ");
-  return `${head} Instead, stop at the first unowned layer (#${boundary.pr}): check out \`${top.headRefName}\` (PR #${top.pr}), run \`gh stack rebase --downstack\`, then push only the owned branches (${branches}) with \`git push --force-with-lease <push-remote> <branch>\` (substitute this repository's push remote for \`<push-remote>\`, the remote \`gh stack push\` uses). Owned layers above #${boundary.pr} cannot be restacked this way. After the update, ${names} (and anything above) will be stale: tell the user their owner must restack ${unowned.length === 1 ? "it" : "them"}.`;
+  return `${head} Instead, stop at the first unlisted layer (#${boundary.pr}): check out \`${top.headRefName}\` (PR #${top.pr}), run \`gh stack rebase --downstack\`, then push only the listed branches (${branches}) with \`git push --force-with-lease <push-remote> <branch>\` (substitute this repository's push remote for \`<push-remote>\`, the remote \`gh stack push\` uses). Listed layers above #${boundary.pr} cannot be restacked this way. After the update, ${names} (and anything above) will be stale: tell the user ${unowned.length === 1 ? "it needs" : "they need"} a restack by whoever shepherds ${unowned.length === 1 ? "it" : "them"}.`;
 }
 
 /** Listed PRs that are no longer layers of the stack (a teammate ran `gh stack unstack` or `modify`). */

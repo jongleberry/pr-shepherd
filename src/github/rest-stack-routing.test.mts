@@ -152,8 +152,8 @@ describe("REST native-stack routing through the public summary", () => {
     expect(overview.prs[0]).toMatchObject({ author: "author", owned: true });
     expect(overview.prs[1]).not.toHaveProperty("owned");
     const markdown = formatPollSummaryResult(result);
-    expect(markdown).toContain("owner `@author` · owned");
-    expect(markdown).toContain("owner `@other`");
+    expect(markdown).toContain("author `@author` · owned");
+    expect(markdown).toContain("author `@other`");
     expect(wire.requests.some(({ path }) => path === "/user")).toBe(true);
   });
 

@@ -197,7 +197,7 @@ function planStack(
   const handoffs = findHumanHandoffs(result);
   if (handoffs) {
     const instructions: string[] = [];
-    appendAutonomousInstructions(instructions, runnableCandidates, partial);
+    appendAutonomousInstructions(instructions, runnableCandidates, partial, approve);
     const stop = !ownedWork;
     appendHumanHandoffInstructions(instructions, handoffs, stop);
     for (const item of missingCommands) {
@@ -227,7 +227,7 @@ function planStack(
   if (!stackMergeable) {
     if (missingCommands.length > 0) {
       const instructions: string[] = [];
-      appendAutonomousInstructions(instructions, runnableCandidates, partial);
+      appendAutonomousInstructions(instructions, runnableCandidates, partial, approve);
       for (const item of missingCommands) {
         instructions.push(
           `${instructions.length + 1}. PR #${item.pr} needs a one-PR session, but Shepherd could not produce its command. ${ownedWork ? "After autonomous shepherding, ask" : "Stop and ask"} for direction.`,
@@ -256,7 +256,7 @@ function planStack(
       return idleWaitPlan([...work.idle, ...unverified]);
     }
     const instructions: string[] = [];
-    appendAutonomousInstructions(instructions, work.sessions, partial);
+    appendAutonomousInstructions(instructions, work.sessions, partial, approve);
     if (
       onlyDraftReadinessVerification(work.sessions, [...work.idle, ...unverified]) &&
       work.sessions.every((item) => item.owned)
@@ -296,7 +296,7 @@ function planStack(
   if (!mergeRequested) {
     const instructions: string[] = [];
     const sessions = open.filter((item) => item.action !== "cancel");
-    appendAutonomousInstructions(instructions, sessions, partial);
+    appendAutonomousInstructions(instructions, sessions, partial, approve);
     const action = appendStackRerunInstruction(
       instructions,
       sessions,

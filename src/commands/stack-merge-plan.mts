@@ -112,7 +112,7 @@ function mergePlan(
   const landing = lands.length === 1 ? `PR #${top.pr} alone` : `PRs ${list(lands)}`;
   const partial = result.selection.kind === "stack" && result.selection.owned !== undefined;
   const ownership = partial
-    ? ` (${above.every((item) => item.owned) ? "owned" : above.some((item) => item.owned) ? "owned and unowned" : "not owned"})`
+    ? ` (${above.every((item) => item.owned) ? "listed" : above.some((item) => item.owned) ? "listed and unlisted" : "not listed"})`
     : "";
   const left =
     above.length > 0

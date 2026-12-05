@@ -1,5 +1,6 @@
 export { findHumanHandoffs, appendHumanHandoffInstructions } from "./stack-handoffs.mts";
 import type { PollSummaryItem, PollSummaryResult, StackNextAction } from "../types.mts";
+import type { ApproveCommands } from "./stack-merge-escalations.mts";
 export { isStackLayerReady, stackPosition } from "./stack-merge-scope.mts";
 import { stackLayerBlockReason } from "./stack-layer-readiness.mts";
 
@@ -46,7 +47,6 @@ export function idleWaitPlan(idle: PollSummaryItem[]): StackPlan {
 }
 
 function sessionInstruction(item: PollSummaryItem): string {
-  if (!item.owned) return ` PR #${item.pr} is not owned. Do not run a session for it.`;
   const removal = item.queueRemoval
     ? ` PR #${item.pr} was removed from the merge queue (\`${item.queueRemoval.reason ?? "unknown reason"}\`${item.queueRemoval.actor ? ` by @${item.queueRemoval.actor}` : ""}).`
     : "";
@@ -70,19 +70,42 @@ export function hasListedOwnership(result: PollSummaryResult): boolean {
   return result.selection.kind === "stack" && result.selection.owned !== undefined;
 }
 
+/**
+ * Layers with work that the caller did not list after `stack`. "Not listed" is about the command
+ * line: the GitHub author cannot tell an agent from the person it pushes as, so the step prints
+ * the command that lists them too and lets the caller decide whether they are its work.
+ */
+function unlistedStep(unlisted: PollSummaryItem[], approve: ApproveCommands | undefined): string {
+  const one = unlisted.length === 1;
+  const it = one ? "it" : "them";
+  const names = unlisted.map((item) => `#${item.pr}`).join(", ");
+  const commands = approve?.(unlisted.map((item) => item.pr));
+  const claim = commands
+    ? `run \`${commands.listed}\` instead (or \`${commands.whole}\`; the stack number lists every layer)`
+    : `rerun this \`stack\` command with ${it} listed after \`stack\` instead`;
+  return ` ${names} ${one ? "has" : "have"} work but ${one ? "is" : "are"} not listed after \`stack\`, so this command starts no session for ${it}. "Not listed" is about this command line, not authorship. If you opened ${it}, or the user asked you to shepherd ${it}, ${claim} and follow that output rather than the steps below. Otherwise do not run a session for ${it}.`;
+}
+
 export function appendAutonomousInstructions(
   instructions: string[],
   candidates: PollSummaryItem[],
   partial = false,
+  approve?: ApproveCommands,
 ): void {
   if (candidates.length === 0) return;
-  const separate = candidates.some(onlyLacksReceipt)
+  const unlisted = partial ? candidates.filter((item) => !item.owned) : [];
+  const listed = partial ? candidates.filter((item) => item.owned) : candidates;
+  if (unlisted.length > 0) {
+    instructions.push(`${instructions.length + 1}.${unlistedStep(unlisted, approve)}`);
+  }
+  if (listed.length === 0) return;
+  const separate = listed.some(onlyLacksReceipt)
     ? " Run each command as its own session: one multi-PR `pr-shepherd <PR> <PR>` poll records no READY receipts."
     : "";
   instructions.push(
-    `${instructions.length + 1}. ${partial ? "Start one concurrent one-PR session per command below, only for `owned` rows; none for layers without one." : "Start one concurrent one-PR session per command below; none for layers without one."}${separate}`,
+    `${instructions.length + 1}. Start one concurrent one-PR session per command below; none for layers without one.${separate}`,
   );
-  for (const item of candidates) {
+  for (const item of listed) {
     instructions.push(`${instructions.length + 1}.${sessionInstruction(item)}`);
   }
 }

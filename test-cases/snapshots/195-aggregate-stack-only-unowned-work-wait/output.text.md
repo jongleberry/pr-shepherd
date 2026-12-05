@@ -12,6 +12,5 @@ nextAction: wait
 
 ## Instructions
 
-1. Start one concurrent one-PR session per command below, only for `owned` rows; none for layers without one.
-2. PR #2620 is not owned. Do not run a session for it.
-3. No owned layer needs a session. The remaining work belongs to other authors. Recheck at the configured polling cadence; Shepherd escalates `stall-timeout` if the stack does not change.
+1. #2620 has work but is not listed after `stack`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened it, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/vouchington/vouchington/pull/2620 https://github.com/vouchington/vouchington/pull/2621 --until-terminal` instead (or `pr-shepherd stack "vouchington/vouchington#2622" --until-terminal`; the stack number lists every layer) and follow that output rather than the steps below. Otherwise do not run a session for it.
+2. No listed layer needs a session. The remaining work is on layers this command does not list. Recheck at the configured polling cadence; Shepherd escalates `stall-timeout` if the stack does not change.

@@ -29,9 +29,9 @@ nextAction: shepherd
 
 ## Instructions
 
-1. Start one concurrent one-PR session per command below, only for `owned` rows; none for layers without one.
-2. PR #401 is not owned. Do not run a session for it.
+1. #401 has work but is not listed after `stack`, so this command starts no session for it. "Not listed" is about this command line, not authorship. If you opened it, or the user asked you to shepherd it, run `pr-shepherd stack https://github.com/owner/repo/pull/401 https://github.com/owner/repo/pull/402 https://github.com/owner/repo/pull/403 --until-terminal --transport rest` instead (or `pr-shepherd stack "owner/repo#40" --until-terminal --transport rest`; the stack number lists every layer) and follow that output rather than the steps below. Otherwise do not run a session for it.
+2. Start one concurrent one-PR session per command below; none for layers without one.
 3. Run `pr-shepherd https://github.com/owner/repo/pull/402 --until-terminal --layers 401:1:u:foundation,402:2:o:review-work,403:3:o:pending-ci`.
 4. Run `pr-shepherd https://github.com/owner/repo/pull/403 --until-terminal --layers 401:1:u:foundation,402:2:o:review-work,403:3:o:pending-ci`.
-5. Branch updates: unowned layer #401 sits in this stack and must not be rebased or pushed. A `gh stack rebase` or `gh stack push` printed by a one-PR session covers the whole stack, so do not run it as printed. No owned layer sits below the first unowned layer (#401), so no owned branch can be restacked without rewriting it. Do not rebase or push; report that the owned layers wait on #401's owner.
+5. Branch updates: #401 is not listed after `stack`, so this command must not rebase or push it. A `gh stack rebase` or `gh stack push` printed by a one-PR session covers the whole stack, so do not run it as printed. No listed layer sits below the first unlisted layer (#401), so no listed branch can be restacked without rewriting it. Do not rebase or push; report that the listed layers wait on #401, which this command does not list.
 6. After the selected one-PR sessions, rerun `pr-shepherd stack https://github.com/owner/repo/pull/402 https://github.com/owner/repo/pull/403 --until-terminal --transport rest`. Keep watching until every layer is terminal.
