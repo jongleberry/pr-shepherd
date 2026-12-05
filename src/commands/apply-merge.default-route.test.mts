@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -267,16 +267,58 @@ describe("cached repository merge method", () => {
     expect(formatApplyMergeResult(result)).toContain("merge_route: cached-method");
   });
 
-  it("keeps the claim and reports no merge when the cached 2xx did not merge", async () => {
+  it("records a failed response when the cached 2xx did not merge, so a new head can submit", async () => {
     await cache();
     harness.fixture.syncStatus = 200;
     harness.fixture.syncBody = {};
     const result = await apply();
     expect(result).toMatchObject({ status: "failed", merge_route: "cached-method" });
     expect(result.details.message).not.toContain("merged synchronously");
-    await expect(readMergeRequest(key)).resolves.not.toBeNull();
-    await expect(apply()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    await expect(readMergeRequest(key)).resolves.toMatchObject({
+      response: { status: "failed" },
+    });
+    // The same head replays the recorded failure and sends nothing.
+    await expect(apply()).resolves.toMatchObject({ status: "failed" });
     expect(syncRequests()).toHaveLength(1);
+    expect(asyncSubmissions()).toHaveLength(0);
+    // A new head replaces the failed record instead of refusing with "reconcile its outcome".
+    const nextHead = "c".repeat(40);
+    harness.fixture.snapshot.head.sha = nextHead;
+    harness.fixture.submitBody = {
+      status: "pending",
+      details: { ...harness.fixture.submitBody.details, expected_head_sha: nextHead },
+    };
+    await expect(apply({ requireSha: nextHead })).resolves.toMatchObject({ status: "pending" });
+    expect(asyncSubmissions()).toHaveLength(1);
+  });
+
+  it("tells the caller when a busy lock kept the failed response from being recorded", async () => {
+    await cache();
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = {};
+    harness.fixture.onSync = () => {
+      writeFileSync(
+        join(directory, "owner", "repo", "1", "merge-request.lock"),
+        JSON.stringify({ pid: process.pid, token: "live" }),
+      );
+    };
+    const result = await apply();
+    expect(result).toMatchObject({ status: "failed", merge_route: "cached-method" });
+    expect(result.details.message).toContain("could not be recorded");
+    expect(result.details.message).toContain("If the original request record is still there");
+    expect(result.details.message).toContain("`pr-shepherd admin clean pr 1`");
+    await expect(readMergeRequest(key)).resolves.not.toHaveProperty("response");
+  });
+
+  it("names the admin clean recovery when an unknown outcome has no UUID", async () => {
+    await cache();
+    harness.fixture.syncStatus = 502;
+    await expect(apply()).rejects.toMatchObject({ status: 502 });
+    const repeat = await apply();
+    expect(repeat).toMatchObject({ status: "failed", uncertain: true });
+    expect(repeat.details.message).toContain("`pr-shepherd admin clean pr 1`");
+    expect(repeat.details.message).toContain("checkout of owner/repo");
+    expect(repeat.details.message).toContain("only after a person has confirmed on GitHub");
   });
 
   it("holds the request claim during the synchronous merge and settles it afterwards", async () => {

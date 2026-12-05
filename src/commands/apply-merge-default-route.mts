@@ -5,7 +5,7 @@ import { restQueueRequirement } from "../github/poll-summary-rest-queue.mts";
 import { readRestBranchRules } from "../github/rest-rules-read.mts";
 import { readRest, restObject, restRepoPath } from "../github/rest-reader-core.mts";
 import { requestRestSyncMerge, type RestMergeOptions } from "../github/rest-merge.mts";
-import { clearMergeRequestIf } from "../state/merge-request-clear.mts";
+import { clearMergeRequestIf, recordFailedResponseIf } from "../state/merge-request-clear.mts";
 import type { MergeRequestRecord } from "../state/merge-request.mts";
 import {
   clearRepoMergeMethod,
@@ -14,7 +14,7 @@ import {
 } from "../state/merge-method-cache.mts";
 import type { PullState } from "./apply-merge-pull.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
-import type { mergeResultFactory } from "./apply-merge-output.mts";
+import { withUnrecordedNote, type mergeResultFactory } from "./apply-merge-output.mts";
 
 export type DefaultMergeResolution =
   | { kind: "method"; method: MergeMethod }
@@ -123,8 +123,10 @@ export async function cachedDefaultMethod(
 /**
  * The synchronous SHA-guarded merge both routes share, under the request claim the caller holds.
  * Only a merged answer retires the claim (only while the path still holds `record`, never a
- * successor) and earns the success suffix. A 2xx that did not merge
- * keeps the claim, so a repeat reports the unknown outcome instead of resubmitting. A definite 4xx
+ * successor) and earns the success suffix. A 2xx that did not merge is a definite "not merged"
+ * answer: the `cached-method` route (no UUID, no other request that could land) records it as a
+ * failed response so a changed head or option can proceed; `sync-fallback` keeps its claim, since
+ * its UUID'd asynchronous request may still merge the PR. A definite 4xx
  * refusal retires it; an unknown outcome (5xx, network) keeps it. A disabled method (405) also
  * drops the repository's cached method.
  */
@@ -149,6 +151,11 @@ export async function settleSyncMerge(ctx: {
     });
     const merged = response.status === "merged";
     if (merged) await clearMergeRequestIf(key, record);
+    // An unrecordable failure names the stuck state the next run meets.
+    const unrecorded =
+      !merged &&
+      route === "cached-method" &&
+      !(await recordFailedResponseIf(key, record, response.details));
     return {
       ...factory.project(
         merged
@@ -156,7 +163,9 @@ export async function settleSyncMerge(ctx: {
               ...response,
               details: { ...response.details, message: `${response.details.message} ${suffix}` },
             }
-          : response,
+          : unrecorded
+            ? withUnrecordedNote(response, pr)
+            : response,
       ),
       merge_route: route,
     };
