@@ -69,6 +69,7 @@ export async function validateRestStackMergeReadiness(
       fail(
         `PR #${member.number} READY receipt could not be verified because the GraphQL re-read failed (${receipt.error}); wait for the rate limit or outage to clear, or check API access`,
       );
+    if (receipt.status === "changed") fail(receipt.message);
     if (receipt.status === "missing")
       fail(`PR #${member.number} has no current Shepherd READY receipt`);
   });
@@ -98,23 +99,37 @@ async function readReadyReceipt(
   member: StackMemberRefs,
   stackPr: number,
   repo: RepoInfo,
-): Promise<{ status: "ready" | "missing" } | { status: "unverified"; error: string }> {
-  const read = async (): Promise<"changed" | "ready" | "no-receipt"> => {
+): Promise<
+  | { status: "ready" | "missing" }
+  | { status: "changed"; message: string }
+  | { status: "unverified"; error: string }
+> {
+  type Read = { kind: "ready" | "no-receipt" } | { kind: "changed"; message: string };
+  const read = async (): Promise<Read> => {
     const raw = await fetchRawSummaryPr(member.number, repo);
-    if (raw.headRefOid !== member.headRefOid || raw.baseRefOid !== member.baseRefOid)
-      return "changed";
+    const moved: string[] = [];
+    if (raw.headRefOid !== member.headRefOid)
+      moved.push(`head: stack read ${short(member.headRefOid)}, now ${short(raw.headRefOid)}`);
+    if (raw.baseRefOid !== member.baseRefOid)
+      moved.push(`base: stack read ${short(member.baseRefOid)}, now ${short(raw.baseRefOid)}`);
+    if (moved.length > 0)
+      return {
+        kind: "changed",
+        message: `PR #${member.number} changed head or base while validating merge readiness (${moved.join("; ")})`,
+      };
     const summary = await summarizePollSummaryPr(raw, repo, { stackPrNumber: stackPr });
-    return summary.readyReceipt === true ? "ready" : "no-receipt";
+    return { kind: summary.readyReceipt === true ? "ready" : "no-receipt" };
   };
+  const toStatus = (result: Read) =>
+    result.kind === "changed"
+      ? ({ status: "changed", message: result.message } as const)
+      : ({ status: result.kind === "ready" ? "ready" : "missing" } as const);
   const first = await read();
-  if (first !== "no-receipt") return { status: first === "ready" ? "ready" : "missing" };
-  return runWithGithubTransport("graphql", read).then(
-    (second) => ({ status: second === "ready" ? "ready" : "missing" }) as const,
-    (error: unknown) => ({
-      status: "unverified" as const,
-      error: oneLineError(error),
-    }),
-  );
+  if (first.kind !== "no-receipt") return toStatus(first);
+  return runWithGithubTransport("graphql", read).then(toStatus, (error: unknown) => ({
+    status: "unverified" as const,
+    error: oneLineError(error),
+  }));
 }
 
 /** Upstream error text goes to stderr: keep it on one line, redacted and bounded. */
@@ -124,6 +139,10 @@ function oneLineError(error: unknown): string {
   // oxlint-disable-next-line no-control-regex -- stripping control characters is the point
   const unsafe = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g;
   return sanitizeBody(message.replace(unsafe, " ").trim());
+}
+
+function short(sha: string | null | undefined): string {
+  return sha ? sha.slice(0, 8) : "unknown";
 }
 
 function guardMember(member: StackMemberRefs) {

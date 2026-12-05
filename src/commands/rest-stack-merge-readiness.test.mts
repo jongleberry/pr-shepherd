@@ -77,7 +77,11 @@ describe("REST native-stack merge readiness at the HTTP boundary", () => {
     const fixture = await stackedServer();
     await certify([101, 102]);
     fixture.changeDuringValidation = true;
-    await expect(apply()).rejects.toThrow();
+    const rejected = (await apply().catch((error: unknown) => error)) as Error;
+    expect(rejected.message).toContain("changed head or base while validating merge readiness");
+    expect(rejected.message).toContain(`head: stack read ${upperSha.slice(0, 8)}, now dddddddd`);
+    expect(rejected.message).toContain("rerun `pr-shepherd stack <PR> --merge`");
+    expect(rejected.message).not.toContain("no current Shepherd READY receipt");
     expect(mutations()).toHaveLength(0);
     expect(wire.requests.some((request) => request.path === "/graphql")).toBe(false);
   });

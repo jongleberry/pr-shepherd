@@ -5,6 +5,8 @@ import { getGithubTransport, runWithGithubTransport } from "../github/transport.
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
 const reads: string[] = [];
+let rawHead = HEAD;
+let rawBase = BASE;
 let graphqlRead: () => Promise<unknown>;
 
 vi.mock("../github/rest-stack-read.mts", () => ({
@@ -33,7 +35,7 @@ vi.mock("../github/poll-summary.mts", () => ({
   fetchRawSummaryPr: vi.fn(async () => {
     reads.push(getGithubTransport());
     if (getGithubTransport() === "graphql") await graphqlRead();
-    return { headRefOid: HEAD, baseRefOid: BASE, transport: getGithubTransport() };
+    return { headRefOid: rawHead, baseRefOid: rawBase, transport: getGithubTransport() };
   }),
 }));
 
@@ -59,6 +61,27 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
   beforeEach(() => {
     reads.length = 0;
     graphqlRead = async () => undefined;
+    rawHead = HEAD;
+    rawBase = BASE;
+  });
+
+  it("reports a moved head, not a missing receipt, when the layer changes during the read", async () => {
+    rawHead = "c".repeat(40);
+    const rejected = (await validate().catch((error: unknown) => error)) as Error;
+    expect(rejected.message).toContain(
+      "PR #1 changed head or base while validating merge readiness (head: stack read aaaaaaaa, now cccccccc)",
+    );
+    expect(rejected.message).not.toContain("no current Shepherd READY receipt");
+    expect(reads).toEqual(["rest"]);
+  });
+
+  it("names both head and base when both moved", async () => {
+    rawHead = "c".repeat(40);
+    rawBase = "d".repeat(40);
+    const rejected = (await validate().catch((error: unknown) => error)) as Error;
+    expect(rejected.message).toContain(
+      "head: stack read aaaaaaaa, now cccccccc; base: stack read bbbbbbbb, now dddddddd",
+    );
   });
 
   it("accepts a layer whose receipt matches only the GraphQL snapshot", async () => {
