@@ -299,6 +299,7 @@ describe("cached repository merge method", () => {
     const repeat = await apply();
     expect(repeat).toMatchObject({ status: "failed", uncertain: true });
     expect(repeat.details.message).toContain("`pr-shepherd admin clean pr 1`");
+    expect(repeat.details.message).toContain("checkout of owner/repo");
     expect(repeat.details.message).toContain("only after a person has confirmed on GitHub");
   });
 

@@ -8,7 +8,7 @@ import {
   writeMergeRequestStatus,
   type MergeRequestRecord,
 } from "./merge-request.mts";
-import { clearMergeRequestIf } from "./merge-request-clear.mts";
+import { clearMergeRequestIf, recordFailedResponseIf } from "./merge-request-clear.mts";
 
 const record = (startedAtUnix: number): MergeRequestRecord => ({
   version: 1,
@@ -44,6 +44,33 @@ describe("clearMergeRequestIf", () => {
     await fs.mkdir(prDirectory(), { recursive: true });
     await fs.writeFile(join(prDirectory(), "merge-async.json"), "corrupt");
     await expect(clearMergeRequestIf(key, record(1))).resolves.toBe(false);
+    await expect(fs.readFile(join(prDirectory(), "merge-async.json"), "utf8")).resolves.toBe(
+      "corrupt",
+    );
+  });
+});
+
+describe("recordFailedResponseIf", () => {
+  const details = { message: "GitHub did not merge the pull request." };
+
+  it("records a failed response on the request it was given", async () => {
+    const mine = record(1);
+    await claimMergeRequest(key, mine);
+    await recordFailedResponseIf(key, mine, details);
+    await expect(readMergeRequest(key)).resolves.toEqual({
+      ...mine,
+      response: { status: "failed", details },
+    });
+  });
+
+  it("never overwrites a successor, or invents a record that is gone or unreadable", async () => {
+    await recordFailedResponseIf(key, record(1), details);
+    await expect(readMergeRequest(key)).resolves.toBeNull();
+    await claimMergeRequest(key, record(2));
+    await recordFailedResponseIf(key, record(1), details);
+    await expect(readMergeRequest(key)).resolves.toEqual(record(2));
+    await fs.writeFile(join(prDirectory(), "merge-async.json"), "corrupt");
+    await recordFailedResponseIf(key, record(2), details);
     await expect(fs.readFile(join(prDirectory(), "merge-async.json"), "utf8")).resolves.toBe(
       "corrupt",
     );

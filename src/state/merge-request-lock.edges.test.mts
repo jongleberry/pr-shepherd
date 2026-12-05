@@ -5,7 +5,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { directory, key, input } from "../../test-helpers/github/merge-boundary-support.mts";
 import { claimMergeRequest, readMergeRequest, type MergeRequestRecord } from "./merge-request.mts";
 import { claimMergeRequestLocked, updateMergeRequestStatusLocked } from "./merge-request-claim.mts";
-import { clearMergeRequestIf } from "./merge-request-clear.mts";
+import { clearMergeRequestIf, recordFailedResponseIf } from "./merge-request-clear.mts";
 import { withMergeRequestLock } from "./merge-request-lock.mts";
 
 vi.mock("node:fs/promises", { spy: true });
@@ -32,6 +32,7 @@ describe("merge-request lock held by a live process", () => {
     const [claimed, cleared] = await Promise.all([
       claimMergeRequestLocked(key, null, { ...record, startedAtUnix: 2 }, false),
       clearMergeRequestIf(key, record),
+      recordFailedResponseIf(key, record, { message: "not merged" }),
       updateMergeRequestStatusLocked(key, record, (current) => ({ ...current, uncertain: true })),
     ]);
     expect(claimed).toBe(false);

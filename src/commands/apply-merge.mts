@@ -102,7 +102,7 @@ async function submitApplyMerge(
           note: "This is the recorded request outcome; current merge-queue membership is not confirmed.",
         }),
       };
-    if (!existing.uuid) return failed(noUuidMessage(pr), true);
+    if (!existing.uuid) return failed(noUuidMessage(pr, repo), true);
     return resumeMergeRequest({
       repo,
       pr,
