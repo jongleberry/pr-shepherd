@@ -15,9 +15,18 @@ export function buildSimpleIterateInstructions(
           ...tickWaitSteps(result.nextCheck),
         ];
       }
-      const sentence = `PR #${result.pr} is ready. Ready-delay has ${result.remainingSeconds}s left. Rerun this command when the timer elapses. Do not invent unrelated work.`;
+      const lead = `PR #${result.pr} is ready. Ready-delay has ${result.remainingSeconds}s left.`;
+      const warning = result.quotaWarning;
+      if (!warning) {
+        return [`${lead} Rerun this command when the timer elapses. Do not invent unrelated work.`];
+      }
+      // One rerun time: the later of the countdown and the quota cadence.
+      const rerunSeconds = Math.max(result.remainingSeconds, warning.pollIntervalMinutes * 60);
       return [
-        result.quotaWarning ? buildQuotaAwareContinuation(result.quotaWarning, sentence) : sentence,
+        buildQuotaAwareContinuation(
+          warning,
+          `${lead} Rerun this command in ${rerunSeconds}s, once both the ready-delay and the quota cadence below allow it. Do not invent unrelated work.`,
+        ),
       ];
     }
     case "wait":

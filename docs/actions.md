@@ -417,7 +417,7 @@ READY: PR #42 is ready — 127s of ready-delay remaining — 1 passing
 1. PR #42 is ready. Ready-delay has 127s left. Rerun this command when the timer elapses. Do not invent unrelated work.
 ```
 
-The bounded poll returns this action instead of sleeping through the countdown. `--until-terminal` keeps polling through it and returns it only with a quota warning. When the delay elapses, the next tick is `cancel` / `ready-delay-elapsed` or `merge`, and that completion writes the READY receipt a later stack read calls shepherded.
+The bounded poll returns this action instead of sleeping through the countdown. `--until-terminal` keeps polling through it and returns it only with a quota warning. With a quota warning, the step names one rerun time instead, the later of `remainingSeconds` and the warning's poll interval (`Rerun this command in <N>s, once both the ready-delay and the quota cadence below allow it.`), followed by the quota cadence text. When the delay elapses, the next tick is `cancel` / `ready-delay-elapsed` or `merge`, and that completion writes the READY receipt a later stack read calls shepherded.
 
 ## `wait`
 
