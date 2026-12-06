@@ -15,10 +15,6 @@ import { resolvePrStatePath } from "../state/base.mts";
 import { isReadOnly } from "../execution-context.mts";
 import { elapsedSince } from "./ready-delay-events.mts";
 
-// ---------------------------------------------------------------------------
-// Ready-delay state machine
-// ---------------------------------------------------------------------------
-
 interface ReadyDelayState {
   isReady: boolean;
   /**
@@ -34,8 +30,9 @@ interface ReadyDelayOptions {
   headSha: string;
   alreadyElapsed?: boolean;
   summary?: boolean;
-  /** Newest PR event time when all four classes are known; counts instead of the marker. */
+  /** Newest PR event when all four classes are known (replaces the marker); else a known floor. */
   lastEventAtUnix?: number;
+  knownEventFloorUnix?: number;
 }
 
 /**
@@ -84,7 +81,7 @@ export async function updateReadyDelay(
     await safeWriteFile(markerPath, `${now} ${options.headSha}`);
   }
 
-  const elapsed = elapsedSince(now, readySince, options.lastEventAtUnix);
+  const elapsed = elapsedSince(now, readySince, options);
   const remaining = readyDelaySeconds - elapsed;
 
   if (remaining <= 0) {
@@ -113,7 +110,7 @@ async function readOnlyReadyDelay(
   const remaining =
     options.lastEventAtUnix === undefined && (since === null || since > now)
       ? readyDelaySeconds
-      : readyDelaySeconds - elapsedSince(now, since ?? now, options.lastEventAtUnix);
+      : readyDelaySeconds - elapsedSince(now, since ?? now, options);
   return remaining <= 0
     ? { isReady: true, shouldCancel: true, remainingSeconds: 0 }
     : { isReady: true, shouldCancel: false, remainingSeconds: remaining };

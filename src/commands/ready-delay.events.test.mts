@@ -77,6 +77,22 @@ describe("updateReadyDelay with lastEventAtUnix", () => {
     expect(await remainingWith(undefined)).toBe(0);
   });
 
+  it("on the marker fallback, restarts from a known event newer than the marker", async () => {
+    // A CI rerun finished 30s ago while another event class was unknown: the expired marker
+    // alone would end the delay now.
+    await writeMarker(`${secondsAgo(DELAY + 5)} head-a`);
+    const floored = await updateReadyDelay(PR, true, DELAY, OWNER, REPO, {
+      ...HEAD,
+      knownEventFloorUnix: secondsAgo(30),
+    });
+    expect(floored.remainingSeconds).toBeGreaterThanOrEqual(DELAY - 31);
+    const older = await updateReadyDelay(PR, true, DELAY, OWNER, REPO, {
+      ...HEAD,
+      knownEventFloorUnix: secondsAgo(DELAY * 2),
+    });
+    expect(older.shouldCancel).toBe(true);
+  });
+
   it("still resets on not ready and honors alreadyElapsed", async () => {
     await writeMarker(`${secondsAgo(5)} head-a`);
     const reset = await updateReadyDelay(PR, false, DELAY, OWNER, REPO, {

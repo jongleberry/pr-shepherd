@@ -77,6 +77,8 @@ export interface ShepherdReport {
    * are known. Anchors the ready delay; never printed.
    */
   lastEventAtUnix?: number;
+  /** Internal: the newest known event time when `lastEventAtUnix` is unknown; never printed. */
+  knownEventFloorUnix?: number;
   /** PR head branch name. Used to compare a native stack against its trunk. */
   headRefName?: string;
   /** Internal. True when this report was reused from the fingerprint cache. */
