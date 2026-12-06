@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeLastEventAtUnix } from "./ready-delay-events.mts";
+import { computeKnownEventFloorUnix, computeLastEventAtUnix } from "./ready-delay-events.mts";
 import type { CheckRun } from "../types.mts";
 
 const check = (over: Partial<CheckRun>): CheckRun =>
@@ -51,5 +51,19 @@ describe("computeLastEventAtUnix", () => {
       computeLastEventAtUnix({ ...known, unreadNodes: { checks: true } }, none),
     ).toBeUndefined();
     expect(computeLastEventAtUnix(known, { ...none, passing: [check({})] })).toBeUndefined();
+  });
+});
+
+describe("computeKnownEventFloorUnix", () => {
+  it("is the newest known time, skipping unknown classes and untimed check runs", () => {
+    const checks = {
+      passing: [check({ completedAtUnix: 700 }), check({ source: "check_run" })],
+      failing: [],
+    };
+    expect(computeKnownEventFloorUnix({ lastFeedbackAtUnix: 300 }, checks)).toBe(700);
+    expect(computeKnownEventFloorUnix({ readyForReviewAtUnix: null }, none)).toBeUndefined();
+    expect(
+      computeKnownEventFloorUnix({ lastPushAtUnix: 100, readyForReviewAtUnix: 900 }, none),
+    ).toBe(900);
   });
 });

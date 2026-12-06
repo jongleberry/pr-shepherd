@@ -46,6 +46,7 @@ The 14 reads ([snapshot coverage](rest.md#snapshot-coverage)) assume one page pe
 
 Unlike GraphQL, where every returned tick pays for `BatchPr`, a REST tick that rebuilds its report charges only changed reads.
 
+- **Configured ready delay:** the snapshot also reads the issue timeline and one page of the head branch's `activity` (`GET /repos/{owner}/{repo}/activity?ref=refs/heads/{branch}`), so a cold tick sends 2 more requests and charges 2 more; an unchanged tick answers both with 304. Neither is read without a delay, and the counts above exclude them.
 - **Real base push (live run #566, READY, ready delay counting):** `GET /branches/{base}`, the repository (`pushed_at`), and the first pull read (`base.sha`) answered 200. Mergeability was still recomputing, so the closing pull re-read returned another revision and the snapshot retried once. Two 15-read cloud snapshots plus the mergeability read sent 31 requests, 5 metered and 2 unmetered.
 - **Proxy token rotation:** the proxy swaps the placeholder `GH_TOKEN` for a real token, and GitHub's ETags vary with it (`Vary: Authorization`). On rotation every stored ETag misses, so the next tick charges the full snapshot (13 in the test, 14 in run #566). The tick after is free. Shepherd cannot see the rotation, because its credential fingerprint uses the placeholder.
 

@@ -120,8 +120,9 @@ describe("REST cloud proxy tick cost", () => {
     expect(await tick()).toMatchObject({ status: "READY" });
     // The full snapshot: only the closing pull re-read and the READY mergeability read are 304s,
     // because the first pull read just stored the token-B ETag. The 600s ready delay adds the
-    // issue-timeline read to the 13 snapshot reads.
-    expect(metered()).toHaveLength(14);
+    // issue-timeline read and the head branch activity read (Activity API) to the 13 snapshot
+    // reads.
+    expect(metered()).toHaveLength(15);
     expect(log.filter((entry) => entry.status === 304)).toHaveLength(2);
     expect(unmetered()).toHaveLength(1);
 
@@ -169,7 +170,7 @@ describe("REST cloud proxy tick cost", () => {
       `${prefix}/pulls/101`,
     ]);
     expect(unmetered()).toHaveLength(2);
-    // Two snapshot reads (the pull moved mid-read), each with its issue-timeline read.
-    expect(log).toHaveLength(33);
+    // Two snapshot reads (the pull moved mid-read), each with its issue-timeline and activity reads.
+    expect(log).toHaveLength(35);
   });
 });

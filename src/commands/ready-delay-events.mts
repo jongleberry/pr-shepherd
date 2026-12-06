@@ -38,13 +38,34 @@ export function computeLastEventAtUnix(
 }
 
 /**
- * Seconds since the delay's anchor: the newest PR event when known (even before a sweep writes
- * the marker), else the marker.
+ * The newest event time this read does know, for when `computeLastEventAtUnix` cannot vouch for
+ * all four classes. It is only a floor: a known event newer than the marker (a CI rerun that
+ * finished after the first clean sweep) must still restart the quiet period on the fallback.
+ */
+export function computeKnownEventFloorUnix(
+  batch: Pick<BatchPrData, "lastPushAtUnix" | "lastFeedbackAtUnix" | "readyForReviewAtUnix">,
+  checks: { passing: readonly CheckRun[]; failing: readonly CheckRun[] },
+): number | undefined {
+  const times = [batch.lastPushAtUnix, batch.lastFeedbackAtUnix, batch.readyForReviewAtUnix];
+  for (const check of [...checks.passing, ...checks.failing]) {
+    times.push(
+      check.completedAtUnix ??
+        (check.source === "status_context" ? check.createdAtUnix : undefined),
+    );
+  }
+  const known = times.filter((at): at is number => typeof at === "number" && at > 0);
+  return known.length > 0 ? Math.max(...known) : undefined;
+}
+
+/**
+ * Seconds since the delay's anchor: the newest PR event when all are known (even before a sweep
+ * writes the marker), else the later of the marker and the newest known event.
  */
 export function elapsedSince(
   now: number,
   readySince: number,
-  lastEventAtUnix: number | undefined,
+  events: { lastEventAtUnix?: number; knownEventFloorUnix?: number },
 ): number {
-  return now - (lastEventAtUnix === undefined ? readySince : Math.min(lastEventAtUnix, now));
+  const anchor = events.lastEventAtUnix ?? Math.max(readySince, events.knownEventFloorUnix ?? 0);
+  return now - Math.min(anchor, now);
 }

@@ -25,6 +25,7 @@ import { fingerprintFromRaw, type PrFingerprint } from "./fingerprint.mts";
 import { stackEvidenceFromRaw, type BatchStackEvidence } from "./batch-stack-evidence.mts";
 import { takeStackHandoff } from "./stack-handoff.mts";
 import { mergeUnread } from "./null-nodes.mts";
+import { applyActivityPushTime } from "./activity-push-time.mts";
 
 export interface BatchResult {
   data: BatchPrData;
@@ -57,7 +58,7 @@ interface FetchPrBatchOptions {
   paginateApprovedReviews?: boolean;
   includeReceiptSummary?: boolean;
   terminalShortCircuit?: boolean; // REST: a merged PR stops at its first pull read
-  /** REST: read the timeline for the ready delay's event times; one extra request per tick. */
+  /** Ready delay event times: REST reads the timeline; both transports read the head branch's activity. */
   readEventTimes?: boolean;
 }
 
@@ -183,9 +184,17 @@ export function fetchPrBatch<T>(
   opts: FetchPrBatchOptions = {},
   reuse?: (fingerprint: PrFingerprint) => Promise<T | null>,
 ): Promise<BatchResult | ReusedBatch<T>> {
-  return githubOperation(
+  const result = githubOperation(
     "BatchPr",
     () => runWithGithubTransport("graphql", () => fetchGraphqlPrBatch(pr, repo, opts, reuse)),
     () => fetchRestPrBatch(pr, repo, opts),
   );
+  if (!opts.readEventTimes) return result;
+  // A REST call site in GraphQL mode: the Activity API dates the head's push for the ready delay.
+  // It runs after the fallback boundary, so its failures never read as a GraphQL outage; REST
+  // snapshots apply it themselves.
+  return result.then(async (batch) => {
+    if ("data" in batch && batch.data.transport !== "rest") await applyActivityPushTime(batch.data);
+    return batch;
+  });
 }

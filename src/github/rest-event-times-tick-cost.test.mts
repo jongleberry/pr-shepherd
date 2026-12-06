@@ -44,6 +44,7 @@ const tick = (readyDelaySeconds: number) =>
 
 const charged = () => log.filter((entry) => entry.status !== 304);
 const timeline = (entries: typeof log) => entries.filter((e) => e.path.includes("/timeline"));
+const activity = (entries: typeof log) => entries.filter((e) => e.path.includes("/activity"));
 
 describe("REST ready-delay event times tick cost", () => {
   it("reads no timeline without a ready delay", async () => {
@@ -51,19 +52,23 @@ describe("REST ready-delay event times tick cost", () => {
     await serveOnePr();
     await tick(0);
     expect(timeline(log)).toEqual([]);
+    expect(activity(log)).toEqual([]);
     expect(charged()).toHaveLength(13);
   });
 
-  it("charges one timeline read on the cold tick and none while it is unchanged", async () => {
+  it("charges one timeline and one activity read on the cold tick, none while unchanged", async () => {
     await freshLoadConfig();
     await serveOnePr();
     await tick(600);
-    // The 13 snapshot reads plus the issue timeline.
-    expect(charged()).toHaveLength(14);
+    // The 13 snapshot reads plus the issue timeline and the head branch's activity page.
+    expect(charged()).toHaveLength(15);
     expect(timeline(charged())).toHaveLength(1);
+    expect(activity(charged())).toHaveLength(1);
+    expect(activity(charged())[0]!.path).toContain("ref=refs%2Fheads%2F");
     log.length = 0;
     await tick(600);
     expect(charged()).toEqual([]);
     expect(timeline(log)).toEqual([expect.objectContaining({ status: 304 })]);
+    expect(activity(log)).toEqual([expect.objectContaining({ status: 304 })]);
   });
 });

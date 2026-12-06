@@ -247,6 +247,9 @@ async function runIterateCore(
       headSha,
       alreadyElapsed: receiptCurrent,
       ...(report.lastEventAtUnix !== undefined && { lastEventAtUnix: report.lastEventAtUnix }),
+      ...(report.knownEventFloorUnix !== undefined && {
+        knownEventFloorUnix: report.knownEventFloorUnix,
+      }),
     },
   );
 
