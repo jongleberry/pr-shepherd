@@ -1,7 +1,6 @@
 import { newest } from "./event-times.mts";
 import { GitHubRequestError } from "./errors.mts";
 import { readRestPages, restRepoPath } from "./rest-reader-core.mts";
-import { EXIT } from "../exit-codes.mts";
 
 /** The head a push time is asked about. `repo` is the head repository's `owner/name`; null when deleted. */
 interface ActivityHead {
@@ -36,8 +35,9 @@ function activityPushAt(entries: readonly unknown[], headOid: string): number | 
 
 /**
  * Reads one page of the head repository's activity for the head branch, through the conditional
- * REST reader. Null (unknown) when the head repository is gone or the read is refused: a private
- * fork the token cannot read answers 404 or a permission 403. Other failures propagate.
+ * REST reader. Null (unknown) when the head repository is gone or the request fails: a private
+ * fork the token cannot read answers 404 or 403, and a transient 5xx must not fail an otherwise
+ * complete snapshot. Unknown falls back to the marker, so it can only lengthen the delay.
  */
 async function readHeadPushAt(head: ActivityHead): Promise<number | null> {
   const [owner, name] = head.repo?.split("/") ?? [];
@@ -51,11 +51,7 @@ async function readHeadPushAt(head: ActivityHead): Promise<number | null> {
     );
     return activityPushAt(page.nodes, head.oid);
   } catch (error) {
-    if (
-      error instanceof GitHubRequestError &&
-      (error.status === 404 || (error.status === 403 && error.exitCode === EXIT.NOPERM))
-    )
-      return null;
+    if (error instanceof GitHubRequestError) return null;
     throw error;
   }
 }

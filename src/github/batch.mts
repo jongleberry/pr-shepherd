@@ -146,8 +146,6 @@ async function fetchGraphqlPrBatch<T>(
   if (viewerLogin) data.viewerLogin = viewerLogin;
   if (unreadNodes) data.unreadNodes = unreadNodes;
   data.checks = mergeStartupFailureChecks(data.checks, parseSuiteStartupFailures(raw));
-  // A REST call site in GraphQL mode: the Activity API dates the head's push for the ready delay.
-  if (opts.readEventTimes) await applyActivityPushTime(data);
   return {
     data,
     ...(!unreadNodes && { fingerprint }),
@@ -186,9 +184,17 @@ export function fetchPrBatch<T>(
   opts: FetchPrBatchOptions = {},
   reuse?: (fingerprint: PrFingerprint) => Promise<T | null>,
 ): Promise<BatchResult | ReusedBatch<T>> {
-  return githubOperation(
+  const result = githubOperation(
     "BatchPr",
     () => runWithGithubTransport("graphql", () => fetchGraphqlPrBatch(pr, repo, opts, reuse)),
     () => fetchRestPrBatch(pr, repo, opts),
   );
+  if (!opts.readEventTimes) return result;
+  // A REST call site in GraphQL mode: the Activity API dates the head's push for the ready delay.
+  // It runs after the fallback boundary, so its failures never read as a GraphQL outage; REST
+  // snapshots apply it themselves.
+  return result.then(async (batch) => {
+    if ("data" in batch && batch.data.transport !== "rest") await applyActivityPushTime(batch.data);
+    return batch;
+  });
 }

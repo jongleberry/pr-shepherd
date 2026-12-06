@@ -124,10 +124,11 @@ describe("applyActivityPushTime", () => {
     expect(data).not.toHaveProperty("lastPushAtUnix");
   });
 
-  it.each([404, 403])("is unknown when the read is refused with %i", async (status) => {
+  // A failed optional read must not fail the tick or, in GraphQL mode, look like a GraphQL outage.
+  it.each([404, 403, 422, 503])("is unknown when the read fails with %i", async (status) => {
     await serve((_request, response) => {
       response.statusCode = status;
-      response.end('{"message":"Not Found"}');
+      response.end('{"message":"Failed"}');
     });
     const data = {
       headRepoWithOwner: "octocat/fork",
@@ -137,20 +138,5 @@ describe("applyActivityPushTime", () => {
     };
     await applyActivityPushTime(data);
     expect(data).not.toHaveProperty("lastPushAtUnix");
-  });
-
-  it("propagates other failures", async () => {
-    await serve((_request, response) => {
-      response.statusCode = 422;
-      response.end('{"message":"Validation Failed"}');
-    });
-    await expect(
-      applyActivityPushTime({
-        headRepoWithOwner: "octocat/fork",
-        headRefName: REF,
-        headRefOid: HEAD,
-        lastPushAtUnix: SUITE_AT,
-      }),
-    ).rejects.toMatchObject({ status: 422 });
   });
 });
