@@ -1,4 +1,4 @@
-# cross-spawn 7.1.2 fixes GHSA-ghv9-86vm-4v8m (Dependabot alert #37) and is younger
-# than the 7-day minimumReleaseAge. Remove after 2026-12-06T03:57Z: #875.
+# cross-spawn 7.1.0 fixes GHSA-ghv9-86vm-4v8m (Dependabot alert #37) and is younger
+# than the 7-day minimumReleaseAge. Remove after 2026-12-05T18:48Z: #875.
 minimumReleaseAgeExclude:
-  - cross-spawn@7.1.2
+  - cross-spawn@7.1.0
