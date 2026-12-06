@@ -53,6 +53,8 @@ export function restIterateRoutes(
             : [],
         ),
       );
+    } else if (path === `${prefix}/issues/101/timeline`) {
+      response.end("[]");
     } else if (path === `${prefix}/pulls/101/ccr/ready_for_review` && request.method === "POST") {
       response.end('{"draft":false}');
     } else if (path.includes("/check-runs")) {

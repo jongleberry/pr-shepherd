@@ -182,6 +182,10 @@ async function runScopedCheck(
   const batchOptions = {
     paginateApprovedReviews,
     terminalShortCircuit: true,
+    // The REST ready-delay event times cost a timeline read, so only a configured delay pays it.
+    ...((context?.readyDelaySeconds ?? config.iterate["ready-delay-minutes"] * 60) > 0 && {
+      readEventTimes: true,
+    }),
     ...(includeReceiptSummary && { includeReceiptSummary: true }),
   };
   const fetched = reuse

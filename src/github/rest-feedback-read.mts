@@ -153,7 +153,7 @@ export async function readRestFeedback(
     url: comment.html_url,
     createdAtUnix: parseCreatedAt(comment.created_at),
   }));
-  return { threads, comments, reviews, unavailable, viewerLogin };
+  return { threads, comments, reviews, inline, issue, unavailable, viewerLogin };
 }
 async function readRestThreadStatuses(path: string): Promise<RestThread[] | undefined> {
   if (!isCcrTransport()) return undefined;

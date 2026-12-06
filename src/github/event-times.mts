@@ -23,7 +23,7 @@ export interface RawEventTimes {
 
 type Timed = { createdAt?: string | null };
 
-function newest(times: Iterable<string | null | undefined>): number | undefined {
+export function newest(times: Iterable<string | null | undefined>): number | undefined {
   let latest: number | undefined;
   for (const raw of times) {
     const at = raw ? parseCreatedAt(raw) : 0;
@@ -77,7 +77,7 @@ export function parseRawEventTimes(
 }
 
 /** Shepherd's own replies and comments carry its marker and are not activity it waits out. */
-function byOthers(node: { body: string }): boolean {
+export function byOthers(node: { body: string }): boolean {
   return !hasPrShepherdMarker(node.body);
 }
 

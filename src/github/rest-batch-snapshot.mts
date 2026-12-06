@@ -14,6 +14,7 @@ import { findSupersededApprovalIds } from "../comments/superseded-approvals.mts"
 import { readRest as rest, restRepoPath, restObject, restString } from "./rest-reader-core.mts";
 import { restLatestReviews, restPendingReviews } from "./rest-review-read.mts";
 import type { RestSnapshotContext } from "./rest-snapshot-context.mts";
+import { readRestTimeline, restEventTimes } from "./rest-event-times.mts";
 import { headFreshAtUnix } from "./head-freshness.mts";
 import { REST_BATCH_UNAVAILABLE } from "./rest-batch-unavailable.mts";
 
@@ -22,12 +23,14 @@ export async function readRestSnapshot(
   repo: RepoInfo,
   context?: RestSnapshotContext,
   knownViewerLogin?: string | null,
+  readEventTimes = false,
 ) {
-  const [feedback, checks, rules, stack] = await Promise.all([
+  const [feedback, checks, rules, stack, timeline] = await Promise.all([
     readRestFeedback(pull.number, repo, context ? context.viewerLogin : knownViewerLogin),
     readRestCommitChecks(pull.head.sha, repo, pull.number),
     context ? context.readBranchRules(pull.base.ref) : readRestBranchRules(repo, pull.base.ref),
     context ? Promise.resolve(context.stack) : readRestStackMembership(pull.number, repo),
+    readEventTimes ? readRestTimeline(pull.number, repo) : undefined,
   ]);
   const repository = restObject(
     context?.repository ?? (await rest<unknown>("GET", restRepoPath(repo))),
@@ -62,6 +65,14 @@ export async function readRestSnapshot(
   const data: BatchPrData = {
     nodeId: pull.node_id,
     ...(freshAtUnix !== undefined && { headFreshAtUnix: freshAtUnix }),
+    ...(readEventTimes &&
+      restEventTimes({
+        suites: checks.suites,
+        timeline,
+        issueComments: feedback.issue,
+        inlineComments: feedback.inline,
+        reviews: feedback.reviews,
+      })),
     ...(feedback.viewerLogin && { viewerLogin: feedback.viewerLogin }),
     ...restPullRefs(pull),
     state: restPullRefs(pull).state as BatchPrData["state"],

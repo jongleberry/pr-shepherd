@@ -4,8 +4,8 @@ import type { BatchPrData, CheckRun } from "../types.mts";
  * The newest of the four PR events the ready delay counts from: a push of the current head, a
  * review or comment, a CI completion, and a draft being marked ready. Returns undefined unless
  * all four classes are known on this read, because a wrongly early start silently defeats the
- * delay while a wrongly late one only behaves like the first-clean-sweep marker. REST reads carry
- * no event times and so always return undefined.
+ * delay while a wrongly late one only behaves like the first-clean-sweep marker. A REST read
+ * carries them only when the ready delay is configured and the timeline was read in full.
  */
 export function computeLastEventAtUnix(
   batch: Pick<
