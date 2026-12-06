@@ -25,7 +25,11 @@ export function computeLastEventAtUnix(
   if (batch.readyForReviewAtUnix !== null) times.push(batch.readyForReviewAtUnix);
   if (batch.lastFeedbackAtUnix !== undefined) times.push(batch.lastFeedbackAtUnix);
   for (const check of [...checks.passing, ...checks.failing]) {
-    const at = check.completedAtUnix ?? check.createdAtUnix;
+    // A status context has only a creation time; a check run without a completion time is
+    // unknown, since its suite's creation can predate the completion by more than the delay.
+    const at =
+      check.completedAtUnix ??
+      (check.source === "status_context" ? check.createdAtUnix : undefined);
     // A counted check with no time could be the newest event.
     if (at === undefined || at <= 0) return undefined;
     times.push(at);

@@ -21,10 +21,11 @@ describe("computeLastEventAtUnix", () => {
     expect(computeLastEventAtUnix(known, checks)).toBe(200);
   });
 
-  it("uses a status context's creation time", () => {
-    expect(
-      computeLastEventAtUnix(known, { ...none, passing: [check({ createdAtUnix: 400 })] }),
-    ).toBe(400);
+  it("uses a status context's creation time, but never a check run's suite creation", () => {
+    const status = check({ source: "status_context", createdAtUnix: 400 });
+    expect(computeLastEventAtUnix(known, { ...none, passing: [status] })).toBe(400);
+    const run = check({ source: "check_run", createdAtUnix: 400 });
+    expect(computeLastEventAtUnix(known, { ...none, passing: [run] })).toBeUndefined();
   });
 
   it("is unknown when any class is unknown", () => {

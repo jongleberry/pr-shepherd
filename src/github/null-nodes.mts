@@ -37,8 +37,10 @@ function tidyConnection(
   if (key === "reviewThreads") kept = kept.filter((thread) => !hasNullComment(thread));
   if (kept.length === connection.nodes.length) return;
   connection.nodes = kept;
-  // Consumers already treat an unread suite page as unverified.
-  if (key === "checkSuites") connection.pageInfo = { ...connection.pageInfo, hasNextPage: true };
+  // Consumers already treat an unread suite page as unverified. The ready delay reads a dropped
+  // force-push the same way: the missing one may be the push that dates the head.
+  if (key === "checkSuites" || key === "headRefForcePushes")
+    connection.pageInfo = { ...connection.pageInfo, hasNextPage: true };
   if (!INFORMATIONAL.has(key)) found[inChecks ? "checks" : "feedback"] = true;
 }
 

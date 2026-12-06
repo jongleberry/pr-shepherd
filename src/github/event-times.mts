@@ -49,8 +49,13 @@ export function parseRawEventTimes(
   // the latest force-push may have produced an earlier head.
   const suiteAt =
     suites && !suites.pageInfo.hasNextPage ? newest(suites.nodes.map(createdAt)) : undefined;
-  const forcePushAt = newest(raw.headRefForcePushes?.nodes.map(createdAt) ?? []);
-  const lastPushAtUnix = suiteAt === undefined ? undefined : Math.max(suiteAt, forcePushAt ?? 0);
+  const forcePushes = raw.headRefForcePushes;
+  const forcePushAt = newest(forcePushes?.nodes.map(createdAt) ?? []);
+  // An unreadable force-push may be the one that put an older head (and its old suite) back.
+  const lastPushAtUnix =
+    suiteAt === undefined || forcePushes?.pageInfo?.hasNextPage
+      ? undefined
+      : Math.max(suiteAt, forcePushAt ?? 0);
   const threadComments = threads.flatMap((thread) => thread.comments.nodes);
   const inlineReviewIds = new Set(threadComments.map((c) => c.pullRequestReview?.id));
   const lastFeedbackAtUnix = newest([

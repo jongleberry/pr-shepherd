@@ -101,7 +101,11 @@ export interface RawPrMergeFields {
   /** Timestamps of the last 10 queue removals; counts repeat ejections of one head. */
   mergeQueueRemovalTimes?: { nodes: Array<{ createdAt: string }> } | null;
   /** The latest force-push, which dates a head whose commit time predates its push. */
-  headRefForcePushes?: { nodes: Array<{ createdAt: string }> } | null;
+  headRefForcePushes?: {
+    nodes: Array<{ createdAt: string }>;
+    /** Set by `dropNullNodes` when it dropped an unreadable event. */
+    pageInfo?: { hasNextPage: boolean };
+  } | null;
   /**
    * The latest draft-to-ready event. Only `BatchPr` selects it: absent means unknown, empty nodes
    * mean the PR was never marked ready from draft.

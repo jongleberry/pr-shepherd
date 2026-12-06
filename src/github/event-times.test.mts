@@ -40,6 +40,9 @@ describe("parseRawEventTimes", () => {
     expect(parseRawEventTimes(forcedOnly, [], [], [], [])).not.toHaveProperty("lastPushAtUnix");
     const paged = pr(suitePage(true, [{ createdAt: "2026-01-02T00:00:00Z" }]));
     expect(parseRawEventTimes(paged, [], [], [], [])).not.toHaveProperty("lastPushAtUnix");
+    // dropNullNodes marks a dropped force-push this way; the unread one may date the head.
+    const unreadForce = pr({ headRefForcePushes: { nodes: [], pageInfo: { hasNextPage: true } } });
+    expect(parseRawEventTimes(unreadForce, [], [], [], [])).not.toHaveProperty("lastPushAtUnix");
   });
 
   it("counts minimized comments, outdated threads and every review state", () => {
