@@ -35,12 +35,14 @@ export async function readRestTimeline(
 }
 
 /**
- * REST counterpart of `parseRawEventTimes`, with the same rules. A review is dated by its
+ * REST counterpart of `parseRawEventTimes`, with the same rules, including the PR's opening as a
+ * lower bound on the push time. A review is dated by its
  * submission and an inline comment in a submitted review by that submission. A fully read suite
  * list is required for the push time and a fully read timeline for the force-push and
  * ready-for-review times; without them those stay omitted (unknown).
  */
 export function restEventTimes(input: {
+  prCreatedAt: string | undefined;
   suites: readonly RestSuite[];
   timeline: readonly RestTimelineEvent[] | undefined;
   issueComments: readonly RestComment[];
@@ -54,7 +56,12 @@ export function restEventTimes(input: {
   const lastPushAtUnix =
     suiteAt === undefined || timeline === undefined
       ? undefined
-      : Math.max(suiteAt, eventAt("head_ref_force_pushed") ?? 0);
+      : Math.max(
+          suiteAt,
+          eventAt("head_ref_force_pushed") ?? 0,
+          // A suite is per commit: a PR opened on a tested tip reuses one older than the PR.
+          newest([input.prCreatedAt]) ?? 0,
+        );
   const submittedAt = new Map(input.reviews.map((review) => [review.id, review.submitted_at]));
   const inlineReviewIds = new Set(input.inlineComments.map((c) => c.pull_request_review_id));
   const lastFeedbackAtUnix = newest([

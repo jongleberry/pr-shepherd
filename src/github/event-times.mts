@@ -13,7 +13,10 @@ import { hasPrShepherdMarker } from "../comments/marker.mts";
  * rule filtering: a minimized, outdated, resolved or bot item is still activity on the PR.
  */
 export interface RawEventTimes {
-  /** Newest head check-suite creation, raised by a later force-push. Omitted with no suite. */
+  /**
+   * Newest head check-suite creation, raised by a later force-push or by the PR's opening (a suite
+   * is per commit, so a PR opened on a tested tip reuses an older one). Omitted with no suite.
+   */
   lastPushAtUnix?: number;
   /** Newest comment, thread comment or review. Omitted when there are none. */
   lastFeedbackAtUnix?: number;
@@ -55,7 +58,7 @@ export function parseRawEventTimes(
   const lastPushAtUnix =
     suiteAt === undefined || forcePushes?.pageInfo?.hasNextPage
       ? undefined
-      : Math.max(suiteAt, forcePushAt ?? 0);
+      : Math.max(suiteAt, forcePushAt ?? 0, newest([raw.createdAt]) ?? 0);
   const threadComments = threads.flatMap((thread) => thread.comments.nodes);
   const inlineReviewIds = new Set(threadComments.map((c) => c.pullRequestReview?.id));
   const lastFeedbackAtUnix = newest([

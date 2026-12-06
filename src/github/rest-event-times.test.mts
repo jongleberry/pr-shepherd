@@ -19,6 +19,7 @@ const review = (over: Partial<RestReview>) =>
   }) as RestReview;
 const times = (over: Partial<Parameters<typeof restEventTimes>[0]> = {}) =>
   restEventTimes({
+    prCreatedAt: undefined,
     suites: [suite("2026-01-01T00:00:00Z"), suite("2026-01-02T00:00:00Z")],
     timeline: [],
     issueComments: [],
@@ -35,6 +36,15 @@ describe("restEventTimes", () => {
       timeline: [{ event: "head_ref_force_pushed", created_at: "2026-01-03T00:00:00Z" }],
     });
     expect(forced.lastPushAtUnix).toBe(at("2026-01-03T00:00:00Z"));
+  });
+
+  it("raises the push to the PR's opening when its head was tested before the PR", () => {
+    expect(times({ prCreatedAt: "2026-01-04T00:00:00Z" }).lastPushAtUnix).toBe(
+      at("2026-01-04T00:00:00Z"),
+    );
+    expect(times({ prCreatedAt: "2025-12-01T00:00:00Z" }).lastPushAtUnix).toBe(
+      at("2026-01-02T00:00:00Z"),
+    );
   });
 
   it("leaves the push unknown without a suite or without the full timeline", () => {
@@ -127,5 +137,13 @@ describe("readRestTimeline", () => {
       response.end('{"message":"Not Found"}');
     });
     expect(await readRestTimeline(101, repo)).toBeUndefined();
+  });
+
+  it("propagates any other error", async () => {
+    await serve((_request, response) => {
+      response.statusCode = 422;
+      response.end('{"message":"Unprocessable"}');
+    });
+    await expect(readRestTimeline(101, repo)).rejects.toThrow();
   });
 });

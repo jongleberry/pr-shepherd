@@ -67,6 +67,7 @@ export async function readRestSnapshot(
     ...(freshAtUnix !== undefined && { headFreshAtUnix: freshAtUnix }),
     ...(readEventTimes &&
       restEventTimes({
+        prCreatedAt: pull.created_at,
         suites: checks.suites,
         timeline,
         issueComments: feedback.issue,
