@@ -25,6 +25,7 @@ import { fingerprintFromRaw, type PrFingerprint } from "./fingerprint.mts";
 import { stackEvidenceFromRaw, type BatchStackEvidence } from "./batch-stack-evidence.mts";
 import { takeStackHandoff } from "./stack-handoff.mts";
 import { mergeUnread } from "./null-nodes.mts";
+import { applyActivityPushTime } from "./activity-push-time.mts";
 
 export interface BatchResult {
   data: BatchPrData;
@@ -57,7 +58,7 @@ interface FetchPrBatchOptions {
   paginateApprovedReviews?: boolean;
   includeReceiptSummary?: boolean;
   terminalShortCircuit?: boolean; // REST: a merged PR stops at its first pull read
-  /** REST: read the timeline for the ready delay's event times; one extra request per tick. */
+  /** Ready delay event times: REST reads the timeline; both transports read the head branch's activity. */
   readEventTimes?: boolean;
 }
 
@@ -145,6 +146,8 @@ async function fetchGraphqlPrBatch<T>(
   if (viewerLogin) data.viewerLogin = viewerLogin;
   if (unreadNodes) data.unreadNodes = unreadNodes;
   data.checks = mergeStartupFailureChecks(data.checks, parseSuiteStartupFailures(raw));
+  // A REST call site in GraphQL mode: the Activity API dates the head's push for the ready delay.
+  if (opts.readEventTimes) await applyActivityPushTime(data);
   return {
     data,
     ...(!unreadNodes && { fingerprint }),

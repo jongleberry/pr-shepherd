@@ -4,6 +4,7 @@ import type { BatchResult } from "./batch.mts";
 import type { RawSummaryPr } from "./poll-summary-raw.mts";
 import { readRestPull, restPullRevision } from "./rest-pr-core.mts";
 import { readRestSnapshot } from "./rest-batch-snapshot.mts";
+import { applyActivityPushTime } from "./activity-push-time.mts";
 import { isRestPullMerged, restMergedBatchData } from "./rest-terminal-batch.mts";
 import { restSummary } from "./rest-summary-read.mts";
 import { markReadyAnnotationProbeComplete } from "./poll-summary-annotation-probe.mts";
@@ -36,6 +37,7 @@ export async function fetchRestPrBatch(
       opts.viewerLogin,
       opts.readEventTimes,
     );
+    if (opts.readEventTimes) await applyActivityPushTime(snapshot.data);
     const latest = await readRestPull(pr, repo);
     if (restPullRevision(pull) !== restPullRevision(latest)) continue;
     opts.snapshotContext?.recordPullRevision(pr, restPullRevision(latest));

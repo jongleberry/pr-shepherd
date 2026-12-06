@@ -226,6 +226,7 @@ These REST `core` requests count against the REST pool, not GraphQL points, and 
 | `GET /rate_limit`                                                                   | `auto` mode, a recognized GraphQL quota refusal without a usable quota sample; only a measured empty bucket authorizes the switch ([transport selection](github-api.md#transport-selection)) |
 | `--until-terminal` closure probes                                                   | One pull read per tracked open PR between sleeps while waiting out GraphQL exhaustion ([rate-limit backoff](github-api.md#rate-limit-backoff))                                               |
 | Actions jobs list and [failed job log excerpts](#failed-job-log-excerpts)           | Failing Actions checks                                                                                                                                                                       |
+| [Head branch activity](#head-branch-activity)                                       | One conditional page per tick, only with a configured `iterate.ready-delay-minutes`                                                                                                          |
 
 ### `getMergeableState`
 
@@ -238,6 +239,10 @@ These REST `core` requests count against the REST pool, not GraphQL points, and 
 ### Idle wait detector reads
 
 Eight conditional reads per eligible tick ([Idle wait change detectors](#idle-wait-change-detectors)); the seeding tick pays eight core requests beside its `BatchPr` (`src/github/graphql-wait-detectors.test.mts`). Errors fall through to `BatchPr`; a secondary rate limit exits 75.
+
+### Head branch activity
+
+With a ready delay configured, `GET /repos/{owner}/{repo}/activity?ref=refs/heads/{branch}&per_page=100` runs against the PR's head repository after the batch is parsed (`src/github/activity-push-time.mts`). It dates a push the check suites do not: an ordinary push of a commit that already has suites and starts no new CI. The read is conditional, so an unchanged answer is a free 304. Only the first page is read. The newest `push`, `force_push` or `branch_creation` entry raises the head's push time to its timestamp when its `after` is the head; otherwise, or when the head repository is deleted or the read is refused with 403 or 404 (a private fork the token cannot read), the push time is unknown and the delay counts from the `ready-since.txt` marker. Not read without a ready delay. The REST transport makes the same read (see [rest-usage.md](rest-usage.md)).
 
 ### Startup-failure CheckSuites (GraphQL) + Actions REST fallback
 

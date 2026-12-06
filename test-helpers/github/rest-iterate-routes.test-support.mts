@@ -55,6 +55,9 @@ export function restIterateRoutes(
       );
     } else if (path === `${prefix}/issues/101/timeline`) {
       response.end("[]");
+    } else if (path === `${prefix}/activity`) {
+      // The ready delay's head push time; no entries leave it unknown.
+      response.end("[]");
     } else if (path === `${prefix}/pulls/101/ccr/ready_for_review` && request.method === "POST") {
       response.end('{"draft":false}');
     } else if (path.includes("/check-runs")) {
