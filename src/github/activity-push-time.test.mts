@@ -139,4 +139,17 @@ describe("applyActivityPushTime", () => {
     await applyActivityPushTime(data);
     expect(data).not.toHaveProperty("lastPushAtUnix");
   });
+
+  it("rethrows a failure that is not a GitHub request error", async () => {
+    // A lone surrogate cannot be URI-encoded: a local bug must surface, not read as unknown.
+    await serve((_request, response) => response.end("[]"));
+    await expect(
+      applyActivityPushTime({
+        headRepoWithOwner: "octocat/fork",
+        headRefName: "\uD800",
+        headRefOid: HEAD,
+        lastPushAtUnix: SUITE_AT,
+      }),
+    ).rejects.toBeInstanceOf(URIError);
+  });
 });

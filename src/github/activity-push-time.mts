@@ -42,8 +42,8 @@ function activityPushAt(entries: readonly unknown[], headOid: string): number | 
 async function readHeadPushAt(head: ActivityHead): Promise<number | null> {
   const [owner, name] = head.repo?.split("/") ?? [];
   if (!owner || !name) return null;
-  const ref = encodeURIComponent(`refs/heads/${head.ref}`);
   try {
+    const ref = encodeURIComponent(`refs/heads/${head.ref}`);
     const page = await readRestPages<unknown>(
       `${restRepoPath({ owner, name })}/activity?ref=${ref}`,
       undefined,
