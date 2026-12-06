@@ -87,6 +87,7 @@ import {
 } from "../classify/apply.mts";
 import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getEffectiveCwd } from "../execution-context.mts";
+import { computeLastEventAtUnix } from "./ready-delay-events.mts";
 import type {
   GlobalOptions,
   ShepherdReport,
@@ -753,6 +754,7 @@ async function runScopedCheck(
     batchData.autoMergeRequest ||
     batchData.latestMergeQueueRemoval,
   );
+  const lastEventAtUnix = computeLastEventAtUnix(batchData, merged);
   const report = {
     pr: prNumber,
     nodeId: batchData.nodeId,
@@ -762,6 +764,7 @@ async function runScopedCheck(
       transportUnavailable: batchData.transportUnavailable,
     }),
     headSha: batchData.headRefOid,
+    ...(lastEventAtUnix !== undefined && { lastEventAtUnix }),
     headRefName: unreported.headRefName,
     repo: `${repo.owner}/${repo.name}`,
     ...(batchData.viewerAuthorization && {

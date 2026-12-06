@@ -243,7 +243,11 @@ async function runIterateCore(
     readyDelaySeconds,
     repoOwner,
     repoName,
-    { headSha, alreadyElapsed: receiptCurrent },
+    {
+      headSha,
+      alreadyElapsed: receiptCurrent,
+      ...(report.lastEventAtUnix !== undefined && { lastEventAtUnix: report.lastEventAtUnix }),
+    },
   );
 
   const base = buildIterateBase(reportForWork, readyState);

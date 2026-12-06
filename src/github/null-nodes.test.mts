@@ -44,7 +44,8 @@ describe("dropNullNodes", () => {
       commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [run] } } } }] },
     };
     expect(dropNullNodes(root)).toBeUndefined();
-    expect(root.headRefForcePushes.nodes).toEqual([]);
+    // Still no unread report, but the force-push page is marked unfinished for the ready delay.
+    expect(root.headRefForcePushes).toEqual({ nodes: [], pageInfo: { hasNextPage: true } });
     expect(run.annotations.nodes).toEqual([null]);
   });
 });

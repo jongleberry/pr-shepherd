@@ -30,6 +30,7 @@ query ReviewThreadComments($threadId: ID!, $commentsCursor: String) {
           line
           startLine
           createdAt
+          publishedAt
         }
       }
     }

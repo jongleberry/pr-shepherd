@@ -62,6 +62,10 @@ test fails if a declared divergence no longer diverges. Other fixture fields:
 - `transports: ["rest"]` runs only the REST variant (fixtures `133`–`135`, `140`, `141` and `143`,
   whose scenario exists only on REST); such a fixture has only `output.rest.*` snapshots. Use it
   instead of `args: ["--transport", "rest"]`, which would skip the REST batch projection.
+- `readyDelay: "real"` runs the real `updateReadyDelay` instead of returning `readyDelayState`
+  (fixtures `227`–`233`). Set the delay with `config` and the event times in `batchData`
+  (`lastPushAtUnix`, `lastFeedbackAtUnix`, `readyForReviewAtUnix`, each check's `completedAtUnix`);
+  REST drops them, so its variant counts from the first clean sweep.
 - `restErrorResponses` (path → `{ status, body }`) makes a REST route answer with an error, e.g. a
   refused CCR mutation; `claudeCodeRemote` sets `CLAUDE_CODE_REMOTE=true` on a GraphQL run (the REST
   variant always sets it).

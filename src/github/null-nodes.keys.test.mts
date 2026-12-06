@@ -16,6 +16,7 @@ describe("dropNullNodes — response keys of the query shapes", () => {
     "changesRequestedReviews",
     "reviewSummaries",
     "timelineItems",
+    "readyForReviewEvents",
     "mergeQueueAdditions",
     "mergeQueueRemovals",
     "trunkEntry",

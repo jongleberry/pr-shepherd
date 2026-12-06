@@ -184,6 +184,7 @@ export function batchResponseFromSummary(
     mergeQueueRemovals: { nodes: [] },
     mergeQueueRemovalTimes: { nodes: [] },
     headRefForcePushes: layer.headRefForcePushes ?? { nodes: [] },
+    // `readyForReviewEvents` is not in the summary, so a handed-off page leaves that event time unknown.
     stack: {
       id: stack.id,
       number: layer.stack!.number,

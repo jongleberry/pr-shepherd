@@ -23,6 +23,7 @@ import {
 } from "./batch-parser-helpers.mts";
 import { parseCheckNodes } from "./batch-parse-checks.mts";
 import { headFreshAtUnix } from "./head-freshness.mts";
+import { parseRawEventTimes } from "./event-times.mts";
 import { headPushUnixFromCheckNodes } from "./queue-removal-freshness.mts";
 import { contextNodes } from "./batch-response.mts";
 import { buildPrActivitySummary } from "./activity.mts";
@@ -239,6 +240,13 @@ export function parseRawPr(
         Date.parse(raw.headRefForcePushes.nodes[0].createdAt) / 1000,
       ),
     }),
+    ...parseRawEventTimes(
+      raw,
+      rawThreadPages,
+      rawCommentNodes,
+      [...rawReviewNodes, ...rawReviewSummaryNodes],
+      rawApprovedReviewNodes,
+    ),
     ...(raw.mergeQueueRemovalTimes && {
       mergeQueueRemovalTimesUnix: raw.mergeQueueRemovalTimes.nodes.map((node) =>
         Math.floor(Date.parse(node.createdAt) / 1000),

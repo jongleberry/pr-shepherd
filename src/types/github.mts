@@ -277,6 +277,15 @@ export interface BatchPrData extends BatchPrMergeFields {
   mergeQueueRemovalTimesUnix?: number[];
   /** Unix time of the latest head-ref force-push, when GitHub reports one. */
   headForcePushedAtUnix?: number;
+  /**
+   * Internal, for the ready delay. Newest head check-suite creation or head-ref force-push;
+   * omitted when the push time is unknown (no suite and no force-push, or an incomplete suite page).
+   */
+  lastPushAtUnix?: number;
+  /** Internal. Newest PR comment, review-thread comment or review, before any filtering. Omitted when there are none. */
+  lastFeedbackAtUnix?: number;
+  /** Internal. When the PR was last marked ready for review; null when never; omitted when unread. GraphQL only. */
+  readyForReviewAtUnix?: number | null;
   headRefName: string;
   /** `"owner/name"` of the head repository; null when the fork has been deleted. */
   headRepoWithOwner: string | null;

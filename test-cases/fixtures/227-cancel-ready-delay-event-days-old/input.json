@@ -1,0 +1,31 @@
+{
+  "description": "The last push, comment and CI completion are five days old, so the 2-minute ready delay has already elapsed on the first clean sweep.",
+  "restDivergence": {
+    "action": "ready",
+    "exitCode": 10,
+    "why": "REST reads no event times, so the delay falls back to the first clean sweep on the head and the full delay remains."
+  },
+  "readyDelay": "real",
+  "config": {
+    "iterate": {
+      "ready-delay-minutes": 2
+    }
+  },
+  "batchData": {
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://example.test/owner/repo/actions/runs/100",
+        "runId": "100",
+        "completedAtUnix": 1715368000
+      }
+    ],
+    "lastPushAtUnix": 1715368000,
+    "readyForReviewAtUnix": null,
+    "lastFeedbackAtUnix": 1715368000
+  },
+  "expectedExitCode": 0
+}

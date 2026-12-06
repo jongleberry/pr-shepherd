@@ -1,0 +1,25 @@
+{
+  "description": "The head was pushed 30s ago with a 2-minute ready delay, so 90s remain.",
+  "readyDelay": "real",
+  "config": {
+    "iterate": {
+      "ready-delay-minutes": 2
+    }
+  },
+  "batchData": {
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://example.test/owner/repo/actions/runs/100",
+        "runId": "100",
+        "completedAtUnix": 1715799965
+      }
+    ],
+    "lastPushAtUnix": 1715799970,
+    "readyForReviewAtUnix": null
+  },
+  "expectedExitCode": 10
+}
