@@ -66,6 +66,10 @@ describe("guardMessage", () => {
     expect(text).toContain("(a loop)");
     expect(text).toContain("pr-shepherd <all PRs>");
     // A foreground agent gets the bounded form: `--until-terminal` ignores `--timeout`.
-    expect(text).toContain("otherwise run it in the foreground without that flag");
+    expect(text).toContain("Otherwise run it in the foreground without that flag");
+    // A foreground call left at the tool's default timeout moves to the background mid-poll.
+    expect(text).toContain(
+      "Leave at least 30s between Shepherd's `--timeout` and the tool timeout",
+    );
   });
 });
