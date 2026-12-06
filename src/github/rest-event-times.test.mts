@@ -75,6 +75,12 @@ describe("restEventTimes", () => {
     expect(times()).not.toHaveProperty("lastFeedbackAtUnix");
   });
 
+  it("counts a comment REST returns with a null body", () => {
+    const empty = comment({ body: null as unknown as string, created_at: "2026-02-03T00:00:00Z" });
+    expect(times({ issueComments: [empty] }).lastFeedbackAtUnix).toBe(at("2026-02-03T00:00:00Z"));
+    expect(times({ inlineComments: [empty] }).lastFeedbackAtUnix).toBe(at("2026-02-03T00:00:00Z"));
+  });
+
   it("dates a review and its inline comments by submission, not creation", () => {
     const inline = comment({
       id: 2,

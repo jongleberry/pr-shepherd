@@ -47,8 +47,11 @@ const REST_PAGE_SIZE = 100;
 export async function readRestPages<T>(
   path: string,
   select: (body: unknown) => T[] = (body) => restArray(body, path) as T[],
-  /** Stop after this many pages; `truncated` is then true when GitHub linked a further page. */
-  maxPages = 1_000,
+  /**
+   * Opt-in bound: stop after this many pages and return `truncated` when GitHub linked a further
+   * page. Without it, an unfinished connection still fails at the cycle/limit guard.
+   */
+  maxPages?: number,
 ): Promise<{ nodes: T[]; rateLimit?: RateLimitInfo; truncated?: true }> {
   let next: string | undefined =
     `${path}${path.includes("?") ? "&" : "?"}per_page=${REST_PAGE_SIZE}`;
@@ -90,7 +93,8 @@ export async function readRestPages<T>(
     }
     next = nextRestPage(result.link, path);
     if (next && page.length === 0) malformedRest(`${path}: empty page with next link`);
-    if (next && visited.size >= maxPages) return { nodes, rateLimit, truncated: true };
+    if (next && maxPages !== undefined && visited.size >= maxPages)
+      return { nodes, rateLimit, truncated: true };
   }
   if (total !== undefined && nodes.length !== total)
     malformedRest(`${path}: ${nodes.length} of ${total} items`);

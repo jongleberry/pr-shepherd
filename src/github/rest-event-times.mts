@@ -65,9 +65,9 @@ export function restEventTimes(input: {
   const submittedAt = new Map(input.reviews.map((review) => [review.id, review.submitted_at]));
   const inlineReviewIds = new Set(input.inlineComments.map((c) => c.pull_request_review_id));
   const lastFeedbackAtUnix = newest([
-    ...input.issueComments.filter(byOthers).map((c) => c.created_at),
+    ...input.issueComments.filter(othersComment).map((c) => c.created_at),
     ...input.inlineComments
-      .filter(byOthers)
+      .filter(othersComment)
       .map((c) => submittedAt.get(c.pull_request_review_id ?? -1) || c.created_at),
     // A bare approval is no activity; an empty review wrapping a thread reply is not either.
     ...input.reviews
@@ -83,4 +83,9 @@ export function restEventTimes(input: {
     ...(lastFeedbackAtUnix !== undefined && { lastFeedbackAtUnix }),
     ...(timeline !== undefined && { readyForReviewAtUnix: eventAt("ready_for_review") ?? null }),
   };
+}
+
+/** REST returns `body: null` for an empty comment; it carries no marker. */
+function othersComment(comment: RestComment): boolean {
+  return byOthers({ body: comment.body ?? "" });
 }
