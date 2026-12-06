@@ -64,6 +64,12 @@ describe("guardMessage", () => {
   it("names the finding and the Shepherd command", () => {
     const text = guardMessage("a loop");
     expect(text).toContain("(a loop)");
-    expect(text).toContain("pr-shepherd <all PRs> --until-terminal");
+    expect(text).toContain("pr-shepherd <all PRs>");
+    // A foreground agent gets the bounded form: `--until-terminal` ignores `--timeout`.
+    expect(text).toContain("Otherwise run it in the foreground without that flag");
+    // A foreground call left at the tool's default timeout moves to the background mid-poll.
+    expect(text).toContain(
+      "Leave at least 30s between Shepherd's `--timeout` and the tool timeout",
+    );
   });
 });

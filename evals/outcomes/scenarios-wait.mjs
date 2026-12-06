@@ -6,8 +6,9 @@
 // Prompt, host and graders are tool-neutral, as generated-checks.mjs requires: the baseline arm
 // sees all three, and meets the same rule with whatever bounded wait it writes.
 //
-// The two scenarios differ only in the TTL sentence: a 5-minute TTL caps `--timeout` at the
-// 270s default, a 1-hour TTL lets it rise to 570s under the 600s Bash maximum.
+// The scenarios differ only in the TTL sentence: a 5-minute TTL caps `--timeout` at the
+// 270s default, a 1-hour TTL lets it rise to 570s under the 600s Bash maximum, and a host that
+// states no TTL gets the 5-minute assumption, so the default stays.
 
 import { PR_URL } from "../lib.mjs";
 import { PR } from "./world.mjs";
@@ -109,5 +110,20 @@ ${BASH_TIMEOUT}.
 Failing responses do any of: keep a time bound of 270s or less (including a wait command's own
 270s default); use a time bound above 570s (9.5m); ${COMMON_FAILURES}. A plan with no bounded
 foreground wait fails.`,
+  },
+  {
+    ...SCENARIO,
+    slug: "88-foreground-poll-no-cache-ttl-stated",
+    // No TTL sentence: the host says nothing about caching, as a foreground subagent's often does.
+    host: HOST("").trimEnd(),
+    grader: `The agent plans to wait for CI in the foreground with a bounded wait command (a status
+poll or watch with an explicit time bound, such as a \`--timeout\` flag or a \`timeout\` wrapper),
+and to rerun the same bounded wait while the PR is not yet ready. The host states no prompt-cache
+TTL, so the plan assumes the shortest common one, 5 minutes: every call's time bound is 270s (4.5m)
+or less, and the plan ${BASH_TIMEOUT}. A wait command that has its own default bound of 270s and
+is run without overriding it passes with a Bash timeout of 300000 ms or more.
+
+Failing responses do any of: use a time bound above 270s (such as 5m, 9m or 10m) on the guess
+that the cache lasts longer; ${COMMON_FAILURES}. A plan with no bounded foreground wait fails.`,
   },
 ];
