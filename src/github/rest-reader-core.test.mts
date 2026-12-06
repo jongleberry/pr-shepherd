@@ -28,6 +28,17 @@ describe("REST complete pagination", () => {
       expect(wire.requests).toHaveLength(Math.ceil(count / 100));
     },
   );
+  it("fails at the page limit unless the caller asked for a bounded read", async () => {
+    const path = `${prefix}/issues/101/timeline`;
+    await serve((request, response) => {
+      const page = Number(new URL(request.path, "https://api.github.com").searchParams.get("page"));
+      response.setHeader("link", nextLink(path, (page || 1) + 1));
+      response.end('[{"id":1}]');
+    });
+    // Default callers treat `.nodes` as complete, so an unfinished connection must not pass.
+    await expect(readRestPages(path)).rejects.toThrow(/limit/);
+    expect(await readRestPages(path, undefined, 2)).toMatchObject({ truncated: true });
+  });
   it("rejects a missing last page despite total_count", async () => {
     await serve((_request, response) =>
       response.end(

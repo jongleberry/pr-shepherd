@@ -284,7 +284,7 @@ export interface BatchPrData extends BatchPrMergeFields {
   lastPushAtUnix?: number;
   /** Internal. Newest PR comment, review-thread comment or review, before any filtering. Omitted when there are none. */
   lastFeedbackAtUnix?: number;
-  /** Internal. When the PR was last marked ready for review; null when never; omitted when unread. GraphQL only. */
+  /** Internal. When the PR was last marked ready for review; null when never; omitted when unread. REST reads it only with a configured ready delay. */
   readyForReviewAtUnix?: number | null;
   headRefName: string;
   /** `"owner/name"` of the head repository; null when the fork has been deleted. */

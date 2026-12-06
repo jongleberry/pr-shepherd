@@ -21,6 +21,19 @@ describe("computeLastEventAtUnix", () => {
     expect(computeLastEventAtUnix(known, checks)).toBe(200);
   });
 
+  it("counts every run of a check that ran for several events on the same commit", () => {
+    // `push` and `pull_request` runs of one workflow share a name; the later completion wins
+    // whichever order they arrive in.
+    const push = check({ event: "push", completedAtUnix: 500 });
+    const pull = check({ event: "pull_request", completedAtUnix: 200 });
+    expect(computeLastEventAtUnix(known, { ...none, passing: [push, pull] })).toBe(500);
+    expect(computeLastEventAtUnix(known, { ...none, passing: [pull, push] })).toBe(500);
+    const failingPull = { ...pull, conclusion: "FAILURE", completedAtUnix: 700 } as CheckRun;
+    expect(
+      computeLastEventAtUnix(known, { ...none, passing: [push], failing: [failingPull] }),
+    ).toBe(700);
+  });
+
   it("uses a status context's creation time, but never a check run's suite creation", () => {
     const status = check({ source: "status_context", createdAtUnix: 400 });
     expect(computeLastEventAtUnix(known, { ...none, passing: [status] })).toBe(400);

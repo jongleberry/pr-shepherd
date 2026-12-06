@@ -21,6 +21,7 @@ export async function fetchRestPrBatch(
     terminalShortCircuit?: boolean;
     snapshotContext?: RestSnapshotContext;
     viewerLogin?: string | null;
+    readEventTimes?: boolean;
   } = {},
 ): Promise<BatchResult> {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -28,7 +29,13 @@ export async function fetchRestPrBatch(
     if (opts.terminalShortCircuit && isRestPullMerged(pull)) {
       return { data: restMergedBatchData(pull), checkSuitesComplete: true };
     }
-    const snapshot = await readRestSnapshot(pull, repo, opts.snapshotContext, opts.viewerLogin);
+    const snapshot = await readRestSnapshot(
+      pull,
+      repo,
+      opts.snapshotContext,
+      opts.viewerLogin,
+      opts.readEventTimes,
+    );
     const latest = await readRestPull(pr, repo);
     if (restPullRevision(pull) !== restPullRevision(latest)) continue;
     opts.snapshotContext?.recordPullRevision(pr, restPullRevision(latest));

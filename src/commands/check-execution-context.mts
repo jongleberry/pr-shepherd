@@ -14,6 +14,8 @@ export function createCheckExecutionContext(readyDelaySeconds?: number) {
   let receiptSummary: RawSummaryPr | null = null;
   let receiptSummaryInvalidated = false;
   return {
+    /** The ready delay this tick runs with, when the caller set one. */
+    readyDelaySeconds,
     readStackTopology(pr: number, repo: RepoInfo): ReturnType<typeof readStackTopology> {
       const key = keyOf(pr, repo);
       let pending = topologies.get(key);

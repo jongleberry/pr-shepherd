@@ -29,6 +29,14 @@ describe("parseRawEventTimes", () => {
     );
   });
 
+  it("raises the push to the PR's opening when its head was tested before the PR", () => {
+    // Suites are per commit: a PR opened today on yesterday's tip reuses yesterday's suite.
+    const opened = pr({ createdAt: "2026-01-05T00:00:00Z" });
+    expect(parseRawEventTimes(opened, [], [], [], []).lastPushAtUnix).toBe(
+      at("2026-01-05T00:00:00Z"),
+    );
+  });
+
   it("leaves the push unknown without a head suite, or on an incomplete suite page", () => {
     const empty = pr(suitePage(false, []));
     expect(parseRawEventTimes(empty, [], [], [], [])).not.toHaveProperty("lastPushAtUnix");
