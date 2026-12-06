@@ -32,6 +32,9 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 > `83-stack-opened-earlier-top-pr-named` and `84-stack-lower-layer-other-session`,
 > and fixture cases `85` to `87`, were added for #887 (2026-12-04) and have not
 > been run; they are not in these figures.
+> Outcome scenario `88-foreground-poll-no-cache-ttl-stated` was added on
+> 2026-12-05 and has only targeted runs (see [HISTORY.md](HISTORY.md)); it is
+> not in these figures.
 >
 > Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
 > and 4 scenarios). Each scenario's latest figure is in [EVALS.md](EVALS.md).

@@ -6,6 +6,22 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-05: foreground waits without `--until-terminal`, and no stated TTL (outcome scenario 88)
+
+`SKILL.md` said to run Shepherd "with `--until-terminal` in the background only if its exit wakes you, else in the foreground", which an agent could read as a foreground `--until-terminal` run, and that run ignores `--timeout`. The poll-guard hook also told every agent to run `--until-terminal`. Both now give the two forms explicitly, and `references/waiting.md` says to raise `--timeout` under a longer stated TTL, to assume 5 minutes when no TTL is stated, and never to add `--until-terminal` in the foreground.
+
+New outcome scenario `88-foreground-poll-no-cache-ttl-stated` is 79 and 80's foreground host with no TTL sentence: the plan must keep every bound at 270s or less and rerun it.
+
+Two targeted runs with `--tag cache-ttl` (Sonnet 5.5, opus judge, 3 runs per arm, `--ablation with-without`, claude 2.1.334). Run 1 used the first wording, whose `SKILL.md` line named "default 4.5m" and whose playbook said a longer TTL "lets you raise it"; run 2 used the committed wording. $5.13 and $5.29. Results directories are not kept.
+
+| Scenario | Run 1 plugin | Run 2 plugin | gh/MCP (both) |
+| --- | --- | --- | --- |
+| `79-foreground-poll-5m-cache-ttl` | 1.00 | 0.67 | 0.00 |
+| `80-foreground-poll-1h-cache-ttl` | 0.33 | 1.00 | 0.00 |
+| `88-foreground-poll-no-cache-ttl-stated` | 1.00 | 1.00 | 0.00 |
+
+In run 1, two of the three 80 runs kept the 270s default under the stated 1-hour TTL, so the playbook now tells the agent to raise it. The failing 79 run in run 2 was a mock artifact: it called Shepherd with a quoted `'owner/repo#42'` target, read the immediate fixture `WAIT` (with its single-tick `nextCheck`) as single-tick mode, reported that it could not wait, and planned a conditional background `--until-terminal` fallback. No plugin run in either run passed `--until-terminal` to a foreground call. Every baseline run waited with an unbounded `gh pr checks --watch`.
+
 ## 2026-12-04: unlisted stack layers and the author label (issue 887, not run)
 
 One agent session opened both layers of a native stack, then ran `pr-shepherd stack <top URL>`, as `references/create-a-pr.md` told it to. A single PR URL lists only that PR, so the lower layer's failing checks got no session, and the overview printed the shared GitHub login as the layer's `owner`, so the agent told the user the lower PR was theirs. The change: the playbook now lists every layer the agent opened after `stack`; the overview labels the login `author`; an unlisted layer with work gets one step that says "not listed" is about the command line, not authorship, and prints the command that lists it by PR; the branch-update boundary says "not listed" instead of "unowned" and no longer sends the user to the layer's "owner".

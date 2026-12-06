@@ -176,7 +176,7 @@ export function guardMessage(found) {
   return [
     `pr-shepherd: this command looks like a custom PR poller (${found}).`,
     "Each pass spends GitHub GraphQL quota, and it misses what Shepherd reports, such as why a PR left the merge queue or which check failed.",
-    "Run one `pr-shepherd <all PRs> --until-terminal` (add `--merge` when merging was requested) instead.",
+    "Run one `pr-shepherd <all PRs>` instead (add `--merge` when merging was requested): if a background command's exit wakes you, add `--until-terminal` and run it in the background; otherwise run it in the foreground without that flag and rerun it when it returns (its `--timeout` defaults to 4.5m).",
     "If Shepherd cannot do what you need, tell the user what is missing instead of building a substitute.",
   ].join(" ");
 }
