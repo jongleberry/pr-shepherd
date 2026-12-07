@@ -1,13 +1,10 @@
 import { loadConfig } from "../config/load.mts";
-import { resolveEventsSource } from "../events/config.mts";
-import { createRelayTransport, RELAY_REQUEST_TIMEOUT_MS } from "../events/relay.mts";
-import { createServeTransport } from "../events/serve.mts";
+import { createHookHarnessTransport } from "../events/hook-harness.mts";
 import { createGhTransport } from "../events/gh.mts";
 import { spawnGh } from "../events/gh-spawn.mts";
 import type { IterateResult, PollSummaryResult } from "../types.mts";
 import type { EventTransport, WatchTarget } from "../events/types.mts";
 import { createEventWaiter, type EventWaiter, type Wake } from "../events/waiter.mts";
-import { githubFetch } from "../github/github-fetch.mts";
 import { appendEntry } from "../log/log-file.mts";
 import { sleep } from "../util/sleep.mts";
 
@@ -42,24 +39,13 @@ function describe(wake: Wake, degraded: boolean): string {
   return `${action ? `${event}.${action}` : event} ${repo ?? ""}`.trim();
 }
 
-function createTransport(
+async function createTransport(
   source: "gh" | "hook-harness",
   startMs: number,
   note: (message: string) => void,
-): EventTransport {
+): Promise<EventTransport> {
   if (source === "gh") return createGhTransport({ spawn: spawnGh, note });
   return createHookHarnessTransport(startMs);
-}
-
-function createHookHarnessTransport(startMs: number): EventTransport {
-  const source = resolveEventsSource();
-  return source.kind === "serve"
-    ? createServeTransport(source, startMs, {
-        fetch: (input, init) => globalThis.fetch(input, init),
-      })
-    : createRelayTransport(source, startMs, {
-        fetch: (input, init) => githubFetch(input, init, RELAY_REQUEST_TIMEOUT_MS),
-      });
 }
 
 /**
@@ -68,15 +54,16 @@ function createHookHarnessTransport(startMs: number): EventTransport {
  * Throws a config error when hook-harness is selected but no source resolves. The `gh` source
  * never throws here: a `gh` that cannot subscribe leaves the poll on plain intervals.
  */
-function createPollEvents(verbose: boolean): PollEvents | undefined {
+async function createPollEvents(verbose: boolean): Promise<PollEvents | undefined> {
   const config = loadConfig().events;
   if (config.source === "none") return undefined;
   const note = (message: string): void => {
     if (verbose) process.stderr.write(`${message}\n`);
     appendEntry(`- ${message}\n`);
   };
+  const startMs = Date.now();
   const waiter: EventWaiter = createEventWaiter({
-    transport: createTransport(config.source, Date.now(), note),
+    transport: await createTransport(config.source, startMs, note),
     fallbackMs:
       (config.source === "gh"
         ? config["gh-fallback-interval-seconds"]
@@ -121,7 +108,7 @@ export async function withPollEvents<T>(
   verbose: boolean,
   run: (events: PollEvents | undefined) => Promise<T>,
 ): Promise<T> {
-  const events = createPollEvents(verbose);
+  const events = await createPollEvents(verbose);
   try {
     return await run(events);
   } finally {

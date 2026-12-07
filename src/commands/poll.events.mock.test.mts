@@ -9,17 +9,11 @@ vi.mock("../config/load.mts", () => ({
     events: { source: "hook-harness", "fallback-interval-seconds": 300 },
   }),
 }));
-vi.mock("../events/config.mts", () => ({
-  resolveEventsSource: vi.fn(() => ({ kind: "relay", url: "https://r", token: "t" })),
-}));
-vi.mock("../events/relay.mts", () => ({
-  createRelayTransport: vi.fn(),
-  RELAY_REQUEST_TIMEOUT_MS: 10_000,
-}));
+vi.mock("../events/hook-harness.mts", () => ({ createHookHarnessTransport: vi.fn() }));
 vi.mock("../state/iterate-stall.mts", () => ({ readStallState: vi.fn() }));
 vi.mock("../log/log-file.mts", () => ({ appendEntry: vi.fn() }));
 
-import { createRelayTransport } from "../events/relay.mts";
+import { createHookHarnessTransport } from "../events/hook-harness.mts";
 import { readStallState } from "../state/iterate-stall.mts";
 import { runIterate } from "./iterate/index.mts";
 import { runPoll } from "./poll.mts";
@@ -52,7 +46,7 @@ beforeEach(() => {
     poll: vi.fn(async () => (polls.length > 1 ? polls.shift()! : polls[0]!)),
     close: vi.fn(),
   };
-  vi.mocked(createRelayTransport).mockReturnValue(transport);
+  vi.mocked(createHookHarnessTransport).mockResolvedValue(transport);
   stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 });
 afterEach(() => {
@@ -97,7 +91,7 @@ describe("runPoll with hook-harness events", () => {
     expect((await done).action).toBe("cancel");
     expect(mockRunIterate).toHaveBeenCalledTimes(2);
     expect(mockRunIterate.mock.calls[0]![0].eventTargetSink).toBeDefined();
-    expect(vi.mocked(createRelayTransport).mock.calls[0]![1]).toBeTypeOf("number");
+    expect(vi.mocked(createHookHarnessTransport).mock.calls[0]![0]).toBeTypeOf("number");
     expect(stderr).toHaveBeenCalledWith(expect.stringContaining("— waiting for an event\n"));
     expect(stderr).toHaveBeenCalledWith(
       expect.stringContaining("woke on check_suite acme/widgets"),

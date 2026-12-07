@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseEnvelope, parseEnvelopes } from "./envelope.mts";
 import { matchesAny } from "./matcher.mts";
 import type { EventEnvelope, WatchTarget } from "./types.mts";
 
@@ -78,46 +77,5 @@ describe("matchesTarget", () => {
     expect(matchesAny(event({ prs: [9] }), [target, other])).toBe(true);
     expect(matchesAny(event({ prs: [10] }), [target, other])).toBe(false);
     expect(matchesAny(event({ prs: [9] }), [])).toBe(false);
-  });
-});
-
-describe("parseEnvelope", () => {
-  it("keeps the fields pr-shepherd reads and ignores additive ones", () => {
-    expect(
-      parseEnvelope({
-        id: "d",
-        event: "push",
-        action: 5,
-        repo: "a/b",
-        prs: [1, "x", 2],
-        headSha: "s",
-        headRef: "h",
-        baseRef: null,
-        payload: { secret: true },
-        future: 1,
-      }),
-    ).toEqual({
-      id: "d",
-      event: "push",
-      action: null,
-      repo: "a/b",
-      prs: [1, 2],
-      headSha: "s",
-      headRef: "h",
-      baseRef: null,
-    });
-  });
-
-  it("defaults a missing prs list and rejects malformed envelopes", () => {
-    expect(parseEnvelope({ id: "d", event: "push" })?.prs).toEqual([]);
-    expect(parseEnvelope({ id: 1, event: "push" })).toBeNull();
-    expect(parseEnvelope({ id: "d" })).toBeNull();
-    expect(parseEnvelope(null)).toBeNull();
-    expect(parseEnvelope("x")).toBeNull();
-  });
-
-  it("parseEnvelopes skips bad entries and non-arrays", () => {
-    expect(parseEnvelopes([{ id: "a", event: "e" }, null])).toHaveLength(1);
-    expect(parseEnvelopes("nope")).toEqual([]);
   });
 });

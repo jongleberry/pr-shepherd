@@ -67,6 +67,7 @@ describe("one-PR until-terminal rate-limit budget", () => {
     mockRunIterate.mockRejectedValue(secondary);
     const pending = runPoll(opts);
     const assertion = expect(pending).rejects.toMatchObject({ exitCode: 75 });
+    await vi.advanceTimersByTimeAsync(0);
     for (const [index, delayMs] of [60_000, 120_000, 240_000, 480_000, 960_000].entries()) {
       expect(mockRunIterate).toHaveBeenCalledTimes(index + 1);
       await vi.advanceTimersByTimeAsync(delayMs);
