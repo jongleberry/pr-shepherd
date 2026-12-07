@@ -7,7 +7,8 @@ import type { GhChild } from "./gh-output.mts";
  * no test may start a real `gh`.
  */
 export function spawnGh(args: readonly string[], options: { detached?: boolean } = {}): GhChild {
+  const env = { ...process.env, GH_HOST: "github.com" };
   return options.detached
-    ? spawn("gh", args, { stdio: "ignore", detached: true })
-    : spawn("gh", args, { stdio: ["ignore", "pipe", "pipe"] });
+    ? spawn("gh", args, { env, stdio: "ignore", detached: true })
+    : spawn("gh", args, { env, stdio: ["ignore", "pipe", "pipe"] });
 }
