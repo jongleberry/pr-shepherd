@@ -67,7 +67,7 @@ describe("createGhTransport", () => {
     ]);
   });
 
-  it("stops a PR no longer watched, and every PR on close, deleting the subscriptions it made", async () => {
+  it("stops a PR no longer watched, and every PR on close, keeping the subscriptions for open PRs", async () => {
     const { transport, children, deleted, ready } = setup();
     ready([scope(widgets, gadgets)]);
     await settled();
@@ -77,7 +77,7 @@ describe("createGhTransport", () => {
     transport.close();
     expect(children[1]!.killed).toEqual(["SIGTERM"]);
     await settled();
-    expect(deleted).toEqual(["sub_7", "sub_8"]);
+    expect(deleted).toEqual([]);
   });
 
   it("creates no subscription for a PR dropped while it was still listing", async () => {

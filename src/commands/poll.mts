@@ -17,6 +17,7 @@ import {
 } from "./poll-progress.mts";
 import { onePrDeadline } from "./stall-deadline.mts";
 import {
+  finishEnded,
   onePrTargets,
   pauseBeforeNextTick,
   withPollEvents,
@@ -98,6 +99,7 @@ async function runPollCore(
     });
     const previous = lastResult;
     lastResult = await runTick(allowCache);
+    finishEnded(events, [lastResult]);
     prNumber ??= lastResult.pr;
     pendingQuotaWarning = carryQuotaWarning(pendingQuotaWarning, lastResult.quotaWarning);
     const refreshIfReturning = async (): Promise<void> => {

@@ -38,7 +38,7 @@ describe("createGhTransport failures", () => {
     expect(children).toHaveLength(1);
     expect(notes).toHaveLength(1);
     await settled();
-    expect(deleted).toEqual(["sub_9"]);
+    expect(deleted).toEqual([]);
   });
 
   it("ends a wait in progress when the source turns off", async () => {
@@ -109,7 +109,7 @@ describe("createGhTransport failures", () => {
     expect(ready([scope(widgets)])).toBe(false);
     await settled();
     expect(children).toHaveLength(2);
-    expect(deleted).toEqual(["sub_7"]);
+    expect(deleted).toEqual([]);
     expect(notes).toEqual([]);
   });
 });

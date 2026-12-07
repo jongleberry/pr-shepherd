@@ -1,6 +1,6 @@
 import { GH_EVENT_TYPES, onLines, reasonOf, type GhSpawn } from "./gh-output.mts";
 
-/** Enough to see every subscription an account can hold; a full page means some may be unseen. */
+/** Enough to see every subscription an account can hold. */
 const LIST_LIMIT = 1000;
 
 interface GhRun {
@@ -46,9 +46,15 @@ function runGh(spawn: GhSpawn, args: readonly string[]): Promise<GhRun> {
   });
 }
 
-export type Subscription = { id: string; owned: boolean } | { failure: string; account?: true };
+export type Subscription = { id: string } | { failure: string; account?: true };
 
-function failureOf(run: GhRun): Subscription {
+export interface SubscriptionRow {
+  id: string;
+  resourceUrl: string;
+  eventTypes: string[];
+}
+
+function failureOf(run: GhRun): { failure: string; account?: true } {
   if (run.startError !== undefined) return { failure: run.startError, account: true };
   return { failure: reasonOf(run.stderr, run.code) };
 }
@@ -61,24 +67,13 @@ function parseJson(text: string): unknown {
   }
 }
 
-const sameTypes = (types: unknown): boolean =>
-  Array.isArray(types) &&
-  types.length === GH_EVENT_TYPES.length &&
-  GH_EVENT_TYPES.every((type) => types.includes(type));
+const sameTypes = (types: readonly string[]): boolean =>
+  types.length === GH_EVENT_TYPES.length && GH_EVENT_TYPES.every((type) => types.includes(type));
 
-/**
- * The subscription to listen on for this PR. One that already exists for the same PR and event
- * types is reused and never deleted here: another listener may be on it. Otherwise this creates
- * one and owns it, so `unsubscribe` frees its place under the account's limit when the watch
- * ends. When the account holds too many subscriptions to list them all, a created one may be an
- * unseen existing one (creation is idempotent), so it is not owned either. `cancelled` is checked
- * before creating, so a watch that ended while listing creates nothing.
- */
-export async function subscribe(
+/** Every subscription the account holds, or why they could not be listed. */
+export async function listSubscriptions(
   spawn: GhSpawn,
-  resource: string,
-  cancelled: () => boolean,
-): Promise<Subscription> {
+): Promise<{ rows: SubscriptionRow[] } | { failure: string; account?: true }> {
   const listed = await runGh(spawn, [
     "event",
     "subscription",
@@ -89,14 +84,41 @@ export async function subscribe(
     "id,resourceUrl,eventTypes",
   ]);
   if (listed.code !== 0) return failureOf(listed);
-  const rows = parseJson(listed.stdout);
-  if (!Array.isArray(rows)) return { failure: "gh event subscription list printed no JSON list" };
-  const existing = rows.find(
-    (row: { id?: unknown; resourceUrl?: unknown; eventTypes?: unknown }) =>
-      typeof row?.id === "string" && row.resourceUrl === resource && sameTypes(row.eventTypes),
-  ) as { id: string } | undefined;
-  if (existing) return { id: existing.id, owned: false };
-  // The watch ended while listing: creating one now would only be deleted again.
+  const parsed = parseJson(listed.stdout);
+  if (!Array.isArray(parsed)) return { failure: "gh event subscription list printed no JSON list" };
+  const rows = parsed.flatMap((row: Partial<Record<keyof SubscriptionRow, unknown>> | null) =>
+    typeof row?.id === "string" && typeof row.resourceUrl === "string"
+      ? [
+          {
+            id: row.id,
+            resourceUrl: row.resourceUrl,
+            eventTypes: Array.isArray(row.eventTypes)
+              ? row.eventTypes.filter((type): type is string => typeof type === "string")
+              : [],
+          },
+        ]
+      : [],
+  );
+  return { rows };
+}
+
+/**
+ * The subscription to listen on for this PR. One that already exists for the same PR and event
+ * types is reused; otherwise this creates one. Neither is deleted when the watch ends: another
+ * listener may be on it, and it is deleted only once the PR is merged or closed. `cancelled` is
+ * checked before creating, so a watch that ended while listing creates nothing.
+ */
+export async function subscribe(
+  spawn: GhSpawn,
+  resource: string,
+  cancelled: () => boolean,
+): Promise<Subscription> {
+  const listed = await listSubscriptions(spawn);
+  if ("failure" in listed) return listed;
+  const existing = listed.rows.find(
+    (row) => row.resourceUrl === resource && sameTypes(row.eventTypes),
+  );
+  if (existing) return { id: existing.id };
   if (cancelled()) return { failure: "cancelled" };
   const created = await runGh(spawn, [
     "event",
@@ -112,12 +134,10 @@ export async function subscribe(
   if (created.code !== 0) return failureOf(created);
   const id = (parseJson(created.stdout) as { id?: unknown } | undefined)?.id;
   if (typeof id !== "string") return { failure: "gh event subscription create printed no id" };
-  const complete = rows.length < LIST_LIMIT;
-  const seen = rows.some((row: { id?: unknown }) => row?.id === id);
-  return { id, owned: complete && !seen };
+  return { id };
 }
 
-/** Delete a subscription this run created. Fire and forget: it also runs as the process exits. */
+/** Delete a subscription without waiting for it. */
 export function unsubscribe(spawn: GhSpawn, id: string): void {
   try {
     const child = spawn(["event", "subscription", "delete", id], { detached: true });
@@ -126,4 +146,10 @@ export function unsubscribe(spawn: GhSpawn, id: string): void {
   } catch {
     // The subscription expires on its own within 24 hours.
   }
+}
+
+/** Delete a subscription and wait for gh; false when gh could not delete it. */
+export async function deleteSubscription(spawn: GhSpawn, id: string): Promise<boolean> {
+  const run = await runGh(spawn, ["event", "subscription", "delete", id]);
+  return run.code === 0;
 }

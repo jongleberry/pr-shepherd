@@ -31,6 +31,7 @@ import { aggregateDeadline } from "./stall-deadline.mts";
 import { debounceDeadline } from "./poll-seen-options.mts";
 import {
   aggregateTargets,
+  finishEnded,
   pauseBeforeNextTick,
   withPollEvents,
   type PollEvents,
@@ -173,6 +174,7 @@ async function runAggregatePollCore(
       lastTick = await readPollSummaryTick(opts);
       last = lastTick.result;
       opts.watch?.sync(last.prs);
+      finishEnded(events, last.prs);
       writeAggregateRuleAutoResolve(last);
       rateLimitRetry.reset();
     } catch (error) {

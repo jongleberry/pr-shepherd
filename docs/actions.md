@@ -357,6 +357,15 @@ Details (routing and escalation rules: [Native-stack merge routing](escalations.
 - After each merge, GitHub retargets the next layer. Rerun the same stack command until every layer in scope is merged and the result is `CANCEL`; layers outside the scope stay open. A queued layer keeps the summary `WAIT`; recheck at the polling cadence and do not rewrite it, except when its one-PR session reports merge conflicts and the caller chooses to restack (see queued merge conflicts under [`wait`](#wait)). A queued layer does not block layers that are not queued.
 - An ejected layer leaves the merge prefix until a receipt acknowledges the removal. The instruction names the reason and actor and sends the caller to that layer's one-PR session, which fixes failing queue CI, records a validated acknowledgment for a transient or grouped-entry failure that does not reproduce after updating from the latest base (with no remaining blocker), or escalates when no autonomous path remains.
 
+## Event subscriptions left in place
+
+A bounded or looping poll on the default `events.source: gh` ([gh-events.md](gh-events.md#subscription-lifecycle)) never deletes a `gh event` subscription while its PR is open, since other listeners reuse it. When the run ends with such a subscription, the final result names it:
+
+- **JSON:** `eventSubscriptions`, an array of `{ repo, pr, id }`, on any `iterate`-shaped result (one PR), aggregate poll summary, and stack overview.
+- **Markdown:** one `**events** gh subscription \`<id>\` for #<pr> kept (PR open)`line per subscription, after the`**nextCheck**` line (or at the end of an aggregate or stack overview), and in verbose output too.
+
+The field and lines are omitted when nothing was left in place: a PR that is merged or closed has its subscriptions deleted when the tick shows it, a source that is off or `none` leaves none, and single ticks (`iterate`, MCP, `stack --once`) never start a listener.
+
 ## Single ticks
 
 `pr-shepherd iterate`, `stack --once`, the MCP and library `iterate` and `stack`, and the looping commands inside a Claude Code cloud session (`CLAUDE_CODE_REMOTE=true`) run one tick and never sleep. The action, exit code, and every section below are unchanged. One field is added; see [cloud.md](cloud.md) for the full contract.

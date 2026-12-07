@@ -198,6 +198,30 @@ On POSIX, the final body-file path entry must be a readable regular file in a tr
 symlinks, FIFOs, devices, and unreadable paths exit 66. Unsupported platforms fail closed with exit 66.
 --help, -h                      Print this help and exit before any I/O.`,
 
+  "subscriptions prune": `pr-shepherd subscriptions prune
+
+Delete the account's gh event subscriptions on merged or closed pull requests, whoever created them
+and whatever their event types. Subscriptions on open pull requests, on pull requests this account
+cannot read, and on anything that is not a pull request are kept. Reads pull request state with the
+configured GitHub transport and deletes with 'gh event subscription delete'.
+
+Usage:
+  pr-shepherd subscriptions prune [owner|owner/repo] [--format text|json] [--transport auto|graphql|rest]
+
+Scope:
+  (none)       Every subscription on the account.
+  owner        Every repository under that user or organization.
+  owner/repo   One repository.
+  Owner and repository names match case-insensitively. A URL or any other form exits 64.
+
+Flags:
+  --format text|json   Output format. Default: text.
+  --transport <mode>   GitHub transport for the pull request state read.
+
+Output: each deleted subscription (id, repository, PR) and the number kept. A subscription that
+could not be deleted is listed as failed; gh unavailable or failing to list exits 69.
+--help, -h                      Print this help and exit before any I/O.`,
+
   playbook: `pr-shepherd playbook
 
 Print a playbook named by a playbook pointer in the output's ## Instructions. Playbooks ship with the

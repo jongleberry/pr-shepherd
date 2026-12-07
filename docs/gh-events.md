@@ -20,7 +20,36 @@ Set `events.source: none` to opt out, or `hook-harness` to use a [hook-harness r
 
 While the listeners are healthy, a quiet wait lasts `events.gh-fallback-interval-seconds` (default 120, at most 86400), never less than `poll.interval-seconds`. The `gh` source has its own fallback because it misses more than hook-harness does (see [Limits](#limits)). A longer fallback means fewer ticks; a shorter one bounds how late an unannounced change is seen.
 
-`gh` uses its own login (`gh auth login` or `GH_TOKEN`), not Shepherd's GitHub App token. Each watched PR holds one event subscription on that account, and accounts can hold a limited number. Shepherd lists the account's subscriptions first and reuses one for the same PR and the same five event types; otherwise it creates one (`gh event subscription create`) and listens on it with `gh event listen --subscription <id> --follow`. When a PR leaves the poll or the poll ends, Shepherd stops its listener and deletes the subscription if it created it. It never deletes one it reused, since another listener may be on it. Anything left behind expires after 24 hours.
+`gh` uses its own login (`gh auth login` or `GH_TOKEN`), not Shepherd's GitHub App token. Each watched PR needs one event subscription on that account, and accounts can hold a limited number. Shepherd lists the account's subscriptions first and reuses one for the same PR and the same five event types; otherwise it creates one (`gh event subscription create`) and listens on it with `gh event listen --subscription <id> --follow`.
+
+## Subscription lifecycle
+
+Other agents' `gh event listen` reuse the subscription for the same PR and event types, so Shepherd never deletes one while its PR is open.
+
+- **Open PR:** when a PR leaves the poll, the poll ends, or Shepherd exits, it stops the listener and leaves the subscription in place. The final result then names it, so you can see what was left behind. Text prints one line per subscription, and JSON carries an `eventSubscriptions` array of `{ repo, pr, id }`. Both are omitted when nothing was left. See [actions.md](actions.md#event-subscriptions-left-in-place).
+
+  ```
+  **events** gh subscription `sub_abc` for #915 kept (PR open)
+  ```
+
+- **Merged or closed PR:** when a tick shows the PR `MERGED` or `CLOSED`, Shepherd deletes its subscriptions, once per PR, without waiting for `gh` to finish. If a listener used a subscription in this run, that one is deleted. If none did (the usual case for a final `--merge` run that sees `MERGED` on its first tick), Shepherd lists the account's subscriptions and deletes every one on that PR, whoever created it and whatever its event types. Before the run exits it waits up to 5 seconds for that list. A PR that is reopened and watched again is never deleted while it is open. Cleanup failures are silent, and nothing is deleted once the source is off for the run. A kill or signal skips cleanup.
+- **Unwatched:** a PR merged or closed while no Shepherd runs keeps its subscription until it expires after 24 hours, or until you run `pr-shepherd subscriptions prune`.
+
+### `subscriptions prune`
+
+```bash
+pr-shepherd subscriptions prune [owner|owner/repo] [--format text|json]
+```
+
+Lists the account's subscriptions (`gh event subscription list --limit 1000`), reads the state of each distinct pull request they name with the configured GitHub transport, and deletes every subscription whose PR is merged or closed, whatever its event types. Subscriptions on open PRs, on PRs the account cannot read, and on anything that is not a pull request stay.
+
+| Scope        | Covers                                           |
+| ------------ | ------------------------------------------------ |
+| none         | Every subscription on the account                |
+| `owner`      | Every repository under that user or organization |
+| `owner/repo` | One repository                                   |
+
+Owner and repository names match case-insensitively. A URL, or a value with more than one slash, exits 64. Output lists each deleted subscription (`id`, repository, PR) and the number kept; JSON is `{ "deleted": [{ "repo", "pr", "id" }], "kept": N }`, plus `failed` (same shape) when `gh` could not delete one. It exits 69 when `gh` cannot list. It is shell-only, with no MCP tool.
 
 ## Fallback
 

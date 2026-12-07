@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { stackLayerBlockReason } from "../commands/stack-layer-readiness.mts";
 import type {
   PollSummaryItem,
@@ -5,6 +6,8 @@ import type {
   PollSummaryStackAncestry,
   StackNextAction,
 } from "../types.mts";
+import type { EventSubscription } from "../types/event-subscription.mts";
+import { formatEventSubscriptionLines } from "./event-subscriptions-format.mts";
 import type { ApiUsage, GraphqlQuotaWarning } from "../types/api-usage.mts";
 import { formatApiUsage, formatQuotaWarning } from "./api-usage-formatter.mts";
 import { formatTransportEvidence, projectTransportEvidence } from "./transport-formatter.mts";
@@ -30,6 +33,7 @@ export interface StackOverview {
   addedLayers?: number[];
   instructions?: string[];
   apiUsage?: ApiUsage;
+  eventSubscriptions?: EventSubscription[];
   quotaWarning?: GraphqlQuotaWarning;
   nextCheck?: NextCheck;
 }
@@ -54,6 +58,7 @@ export function projectStackOverview(result: PollSummaryResult): StackOverview {
     ...(result.addedLayers?.length && { addedLayers: result.addedLayers }),
     ...(result.instructions?.length && { instructions: result.instructions }),
     ...(result.apiUsage && { apiUsage: result.apiUsage }),
+    ...(result.eventSubscriptions?.length && { eventSubscriptions: result.eventSubscriptions }),
     ...(result.quotaWarning && { quotaWarning: result.quotaWarning }),
     ...(result.nextCheck && { nextCheck: result.nextCheck }),
   };
@@ -149,6 +154,7 @@ export function formatStackOverview(overview: StackOverview): string {
   if (overview.instructions?.length) {
     lines.push("", "## Instructions", "", ...overview.instructions);
   }
+  lines.push(...formatEventSubscriptionLines(overview.eventSubscriptions));
   const quota = formatQuotaWarning(overview.quotaWarning);
   const usage = formatApiUsage(overview.apiUsage);
   if (quota) lines.push("", quota);

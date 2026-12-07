@@ -15,6 +15,7 @@ import {
   formatDeferredWorkLine,
   formatMergeAction,
 } from "./iterate-merge-formatter.mts";
+import { formatEventSubscriptionLines } from "./event-subscriptions-format.mts";
 import { formatApiUsage, formatQuotaWarning } from "./api-usage-formatter.mts";
 import { formatActivityLine, formatPendingDeploymentLines } from "./iterate-activity-formatter.mts";
 import { formatSuppressedNameLines } from "./iterate-check-names.mts";
@@ -147,6 +148,7 @@ export function formatIterateResult(
   if (activityLine) headerLines.push(activityLine);
   headerLines.push(...formatPendingDeploymentLines(result));
   headerLines.push(...formatNextCheckLines(result.nextCheck));
+  headerLines.push(...formatEventSubscriptionLines(result.eventSubscriptions));
   const header = headerLines.join("\n");
   const quotaWarning = formatQuotaWarning(result.quotaWarning);
   const apiUsage = verbose ? formatApiUsage(result.apiUsage) : null;
@@ -208,6 +210,7 @@ export function formatIterateResult(
       appendUnreportedLines(cancelHeaderLines, result);
       appendMergeQueueHeader(cancelHeaderLines, result);
       if (activityLine) cancelHeaderLines.push(activityLine);
+      cancelHeaderLines.push(...formatEventSubscriptionLines(result.eventSubscriptions));
       return finish(
         joinSections([
           cancelHeaderLines.join("\n"),

@@ -16,7 +16,7 @@ export interface Listener {
   target: WatchTarget;
   /** Unset while the subscription is still being found or created. */
   child?: GhChild;
-  subscription?: { id: string; owned: boolean };
+  subscription?: { id: string };
   attached: boolean;
   /** Recent stderr lines other than the attach status, for the failure reason. */
   stderr: string[];

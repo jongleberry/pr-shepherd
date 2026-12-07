@@ -11,6 +11,7 @@ import type {
   EditedComment,
   RuleAutoResolveReport,
 } from "./report.mts";
+import type { EventSubscription } from "./event-subscription.mts";
 import type { ActiveCheck, PrActivitySummary } from "./activity.mts";
 import type {
   BranchProtection,
@@ -101,6 +102,8 @@ export interface IterateResultBase {
   activity?: PrActivitySummary;
   mergeQueue?: import("./merge-queue.mts").MergeQueueReport;
   apiUsage?: ApiUsage;
+  /** Event subscriptions this poll used and left in place for a PR that is still open. */
+  eventSubscriptions?: EventSubscription[];
   quotaWarning?: GraphqlQuotaWarning;
   fingerprintReused?: true;
   /** Single ticks only: when to come back if no GitHub event arrives first. Omitted for `triage` and terminal actions. */

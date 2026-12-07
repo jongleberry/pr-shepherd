@@ -49,6 +49,7 @@ beforeEach(() => {
   transport = {
     intervalMs: 15_000,
     poll: vi.fn(async () => (polls.length > 1 ? polls.shift()! : polls[0]!)),
+    finish: vi.fn(),
     close: vi.fn(),
   };
   vi.mocked(createHookHarnessTransport).mockResolvedValue(transport);
@@ -60,6 +61,23 @@ afterEach(() => {
 });
 
 describe("runAggregatePoll with hook-harness events", () => {
+  it("tells the source which PRs of each tick are merged or closed", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ...summary("wait"),
+        prs: [row(1, 1, { action: "cancel", state: "MERGED" }), row(2, 2, { action: "wait" })],
+      } as never)
+      .mockResolvedValue(summary("cancel") as never);
+    const done = runAggregatePoll({ ...opts, intervalSeconds: 120, timeoutSeconds: 600 });
+    await vi.advanceTimersByTimeAsync(600_000);
+    await done;
+    expect(transport.finish).toHaveBeenNthCalledWith(1, [{ repo: "acme/widgets", pr: 1 }]);
+    expect(transport.finish).toHaveBeenLastCalledWith([
+      { repo: "acme/widgets", pr: 1 },
+      { repo: "acme/widgets", pr: 2 },
+    ]);
+  });
+
   it("wakes on an event for any watched PR and ticks again", async () => {
     mockFetch
       .mockResolvedValueOnce(summary("wait") as never)

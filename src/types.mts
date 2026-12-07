@@ -15,6 +15,7 @@ export * from "./types/escalate.mts";
 export * from "./types/merge-queue.mts";
 export * from "./types/in-progress-run.mts";
 export * from "./types/api-usage.mts";
+export * from "./types/event-subscription.mts";
 export * from "./types/poll-summary.mts";
 export * from "./types/next-check.mts";
 export * from "./types/workflow-elsewhere.mts";
