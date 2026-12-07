@@ -4,17 +4,10 @@ import type { EventTransport } from "../events/types.mts";
 vi.mock("../config/load.mts", () => ({
   loadConfig: () => ({ events: { source: "hook-harness", "fallback-interval-seconds": 300 } }),
 }));
-vi.mock("../events/config.mts", () => ({ resolveEventsSource: vi.fn() }));
-vi.mock("../events/relay.mts", () => ({
-  createRelayTransport: vi.fn(),
-  RELAY_REQUEST_TIMEOUT_MS: 10_000,
-}));
-vi.mock("../events/serve.mts", () => ({ createServeTransport: vi.fn() }));
-vi.mock("../github/github-fetch.mts", () => ({ githubFetch: vi.fn() }));
+vi.mock("../events/hook-harness.mts", () => ({ createHookHarnessTransport: vi.fn() }));
 vi.mock("../log/log-file.mts", () => ({ appendEntry: vi.fn() }));
 
-import { resolveEventsSource } from "../events/config.mts";
-import { createRelayTransport } from "../events/relay.mts";
+import { createHookHarnessTransport } from "../events/hook-harness.mts";
 import { finishEnded, withPollEvents, type PollEvents } from "./poll-events.mts";
 
 function useTransport(extra: Partial<EventTransport>): EventTransport {
@@ -25,8 +18,7 @@ function useTransport(extra: Partial<EventTransport>): EventTransport {
     close: vi.fn(() => void order.push("close")),
     ...extra,
   };
-  vi.mocked(resolveEventsSource).mockReturnValue({ kind: "relay", url: "https://r", token: "t" });
-  vi.mocked(createRelayTransport).mockReturnValue(transport);
+  vi.mocked(createHookHarnessTransport).mockResolvedValue(transport);
   return transport;
 }
 
