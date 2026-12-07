@@ -71,6 +71,7 @@ export function projectIterateLean(
     ...(result.transportUnavailable?.length && {
       transportUnavailable: result.transportUnavailable,
     }),
+    ...(result.eventSubscriptions?.length && { eventSubscriptions: result.eventSubscriptions }),
     status: result.status,
     // OPEN and CLEAN are the trivial defaults; the text header omits them the same way.
     ...(result.state !== "OPEN" && { state: result.state }),

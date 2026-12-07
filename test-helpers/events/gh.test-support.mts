@@ -82,9 +82,11 @@ export function setup(fake: FakeGh = {}) {
   const pending: FakeChild[] = [];
   const created: string[] = [];
   const deleted: string[] = [];
+  /** Ids deleted with a detached `gh`, which the run does not wait for. */
+  const detached: string[] = [];
   const notes: string[] = [];
   const transport = createGhTransport({
-    spawn: (args) => {
+    spawn: (args, options) => {
       if (fake.throwOn === args[1]) throw new Error("spawn EAGAIN");
       const child = new FakeChild(args);
       const error = Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" });
@@ -95,6 +97,7 @@ export function setup(fake: FakeGh = {}) {
         child.succeed(fake.listOutput ?? JSON.stringify(fake.existing ?? []));
       } else if (args[2] === "delete") {
         deleted.push(args[3]!);
+        if (options?.detached) detached.push(args[3]!);
         child.succeed("");
       } else if (args[2] === "create") {
         const resource = args[args.indexOf("--resource") + 1]!;
@@ -117,6 +120,7 @@ export function setup(fake: FakeGh = {}) {
     pending,
     created,
     deleted,
+    detached,
     notes,
     ready: (scopes: OwnerScope[]) => transport.ready!(scopes),
   };

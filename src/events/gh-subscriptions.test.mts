@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GH_EVENT_TYPES } from "./gh-output.mts";
+import { listSubscriptions } from "./gh-subscriptions.mts";
 import {
+  FakeChild,
   closeAll,
   gadgets,
   scope,
@@ -44,16 +46,44 @@ describe("gh event subscriptions", () => {
     expect(created).toEqual(["sub_7"]);
   });
 
-  it("does not own what it created when the list may be missing subscriptions", async () => {
-    const existing = Array.from({ length: 1000 }, (_, index) =>
-      subscriptionFor({ repo: "acme/x", pr: index + 100 }, `sub_x${index}`),
-    );
-    const { transport, created, deleted, ready } = setup({ existing });
+  it("skips list rows it cannot read and treats missing event types as none", async () => {
+    const { children, created, ready } = setup({
+      listOutput: JSON.stringify([
+        null,
+        { id: 7, resourceUrl: "https://github.com/acme/widgets/pull/7" },
+        { id: "sub_no_types", resourceUrl: "https://github.com/acme/widgets/pull/7" },
+        {
+          id: "sub_bad_types",
+          resourceUrl: "https://github.com/acme/widgets/pull/7",
+          eventTypes: "x",
+        },
+      ]),
+    });
     ready([scope(widgets)]);
     await settled();
     expect(created).toEqual(["sub_7"]);
-    transport.close();
-    await settled();
-    expect(deleted).toEqual([]);
+    expect(children[0]!.args[3]).toBe("sub_7");
+  });
+
+  it("kills a gh that has not finished by the deadline and reports it as failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const children: FakeChild[] = [];
+      const pending = listSubscriptions((args) => {
+        const child = new FakeChild(args);
+        children.push(child);
+        return child;
+      });
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(children[0]!.killed).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(children[0]!.killed).toEqual(["SIGTERM"]);
+      expect(await pending).toEqual({
+        failure: "gh did not finish within 60 seconds",
+        transient: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

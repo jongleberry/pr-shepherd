@@ -31,6 +31,7 @@ import { aggregateDeadline } from "./stall-deadline.mts";
 import { debounceDeadline } from "./poll-seen-options.mts";
 import {
   aggregateTargets,
+  finishEnded,
   pauseBeforeNextTick,
   withPollEvents,
   type PollEvents,
@@ -173,6 +174,7 @@ async function runAggregatePollCore(
       lastTick = await readPollSummaryTick(opts);
       last = lastTick.result;
       opts.watch?.sync(last.prs);
+      finishEnded(events, last.prs);
       writeAggregateRuleAutoResolve(last);
       rateLimitRetry.reset();
     } catch (error) {
@@ -183,6 +185,7 @@ async function runAggregatePollCore(
           stackPrNumber: undefined,
           prNumbers: last.prs.map((item) => item.pr),
         });
+        finishEnded(events, explicit.prs);
         if (explicit.prs.every((item) => item.state === "MERGED")) {
           const warning = await aggregateQuotaWarning(explicit, quotaBands, opts.intervalSeconds);
           pendingQuotaWarning = carryQuotaWarning(pendingQuotaWarning, warning);
@@ -223,6 +226,7 @@ async function runAggregatePollCore(
         onAllTerminal: (pulls) => aggregateCancelFromPulls(last, opts.targetRepository, pulls),
       });
       if (early) {
+        finishEnded(events, early.prs);
         return presentProbedCancel(
           pendingQuotaWarning ? { ...early, quotaWarning: pendingQuotaWarning } : early,
           opts,

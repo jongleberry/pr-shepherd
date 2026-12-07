@@ -1,4 +1,5 @@
 import type { ApiUsage, GraphqlQuotaWarning } from "./api-usage.mts";
+import type { EventSubscription } from "./event-subscription.mts";
 import type { MergeableState, MergeStateStatus, ReviewDecision } from "./github.mts";
 import type { MergeQueueRemovalStatus } from "./merge-requirements.mts";
 import type { ShepherdAction } from "./iterate.mts";
@@ -154,6 +155,8 @@ export interface PollSummaryResult {
   allowedMergeMethods?: import("../config/merge-method.mts").MergeMethod[];
   instructions?: string[];
   apiUsage?: ApiUsage;
+  /** Event subscriptions this poll used and left in place for a PR that is still open. */
+  eventSubscriptions?: EventSubscription[];
   quotaWarning?: GraphqlQuotaWarning;
   /** Single ticks only: when to come back if no GitHub event arrives first. */
   nextCheck?: NextCheck;

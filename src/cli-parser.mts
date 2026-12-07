@@ -13,6 +13,7 @@ import { loadConfig } from "./config/load.mts";
 import { runResolveMutate } from "./commands/resolve.mts";
 import { runLogFile } from "./commands/log-file.mts";
 import { handleClean } from "./cli/clean-handler.mts";
+import { handleSubscriptions } from "./cli/subscriptions-handler.mts";
 import { parseCommonArgs, getFlag, hasFlag, parseList } from "./cli/args.mts";
 import { rejectUnknownFlags } from "./cli/unknown-flags.mts";
 import { isDefaultPollInvocation, validateDefaultPollArgs } from "./cli/default-poll.mts";
@@ -167,6 +168,9 @@ async function dispatchLogged(argv: string[]): Promise<void> {
       break;
     case "admin":
       await handleAdmin(args.slice(1));
+      break;
+    case "subscriptions":
+      await handleSubscriptions(args.slice(1));
       break;
     case "iterate":
       await handleIterate(args.slice(1));

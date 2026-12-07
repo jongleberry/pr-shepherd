@@ -52,6 +52,7 @@ const SUBCOMMANDS = [
   "iterate",
   "admin clean",
   "admin log-file",
+  "subscriptions prune",
 ] as const;
 
 const HELP_EXPECTATIONS: Record<(typeof SUBCOMMANDS)[number], string[]> = {
@@ -61,6 +62,7 @@ const HELP_EXPECTATIONS: Record<(typeof SUBCOMMANDS)[number], string[]> = {
   suggest: ["Each --thread-id", "--message", "git apply --check"],
   iterate: ["Actions:", "TRIAGE", "--stall-timeout", "Exit codes:"],
   "admin clean": ["pr [number]", "branch [name]", "--dry-run"],
+  "subscriptions prune": ["owner/repo", "merged or closed", "--format"],
   "admin log-file": ["Environment:", "PR_SHEPHERD_LOG_DISABLED", "PR_SHEPHERD_STATE_DIR"],
 };
 

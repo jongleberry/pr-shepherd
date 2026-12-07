@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatPollSummaryResult } from "../cli/poll-summary-formatter.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 
+vi.mock("./poll-events.mts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./poll-events.mts")>();
+  return { ...actual, finishEnded: vi.fn(actual.finishEnded) };
+});
 vi.mock("../github/poll-summary.mts", () => ({ fetchPollSummary: vi.fn() }));
 vi.mock("../github/client.mts", () => ({ getRepoInfo: vi.fn() }));
 vi.mock("../github/rest-http.mts", () => ({ rest: vi.fn(), restWithRateLimit: vi.fn() }));
@@ -20,6 +24,7 @@ vi.mock("../state/stack-merge-approval.mts", () => ({
 import { fetchPollSummary } from "../github/poll-summary.mts";
 import { rest } from "../github/rest-http.mts";
 import { exhaustedPrimaryLimitDelayMs } from "./poll-rate-limit-delay.mts";
+import { finishEnded } from "./poll-events.mts";
 import { runAggregatePoll } from "./poll-summary.mts";
 
 function exhausted(resetAt: number, resource = "graphql"): GitHubRequestError {
@@ -91,6 +96,8 @@ describe("aggregate rate-limit sleep probe", () => {
       repo: "acme/widgets",
       instructions: ["1. Stop — every selected PR is terminal."],
     });
+    // The probe's merged PR also ends its event subscriptions.
+    expect(vi.mocked(finishEnded).mock.calls.at(-1)![1]).toEqual(result.prs);
     expect(result.prs[0]).toMatchObject({
       pr: 7,
       action: "cancel",

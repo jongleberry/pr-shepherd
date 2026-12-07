@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IterateResult } from "../types.mts";
 import type { EventTransport, TransportResult } from "../events/types.mts";
@@ -44,6 +45,7 @@ beforeEach(() => {
   transport = {
     intervalMs: 15_000,
     poll: vi.fn(async () => (polls.length > 1 ? polls.shift()! : polls[0]!)),
+    finish: vi.fn(),
     close: vi.fn(),
   };
   vi.mocked(createHookHarnessTransport).mockResolvedValue(transport);
@@ -64,6 +66,26 @@ const stallAt = (offsetSeconds: number): void => {
 const base = { prNumber: 42, format: "json", intervalSeconds: 60, timeoutSeconds: 300 } as const;
 
 describe("runPoll with hook-harness events", () => {
+  it("tells the source when the final uncached refresh finds the PR merged", async () => {
+    mockRunIterate.mockResolvedValueOnce(result("wait", { fingerprintReused: true }));
+    mockRunIterate.mockResolvedValue(result("cancel", { state: "MERGED" }));
+    const done = runPoll({ ...base, timeoutSeconds: 0 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(transport.finish).toHaveBeenCalledOnce();
+    expect(transport.finish).toHaveBeenCalledWith([{ repo: "acme/widgets", pr: 42 }]);
+  });
+
+  it("tells the source when a tick finds the PR merged or closed, and not while it is open", async () => {
+    mockRunIterate.mockResolvedValueOnce(result("wait"));
+    mockRunIterate.mockResolvedValue(result("cancel", { state: "MERGED" }));
+    const done = runPoll({ ...base, timeoutSeconds: 1000 });
+    await vi.advanceTimersByTimeAsync(300_000);
+    await done;
+    expect(transport.finish).toHaveBeenCalledOnce();
+    expect(transport.finish).toHaveBeenCalledWith([{ repo: "acme/widgets", pr: 42 }]);
+  });
+
   it("wakes on an event matched by the head SHA the tick read, then ticks again", async () => {
     mockRunIterate.mockImplementationOnce(async (opts) => {
       opts.eventTargetSink!.headSha = "abc123";

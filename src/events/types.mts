@@ -44,6 +44,13 @@ export interface TransportResult {
   uncovered?: Array<{ owner: string; reason: string }>;
 }
 
+/** A subscription a run used for a PR and left in place. */
+export interface KeptSubscription {
+  repo: string;
+  pr: number;
+  id: string;
+}
+
 export interface EventTransport {
   /** Pause the waiter leaves between polls; 0 when `poll` blocks on its own. */
   intervalMs: number;
@@ -54,6 +61,12 @@ export interface EventTransport {
   ready?(scopes: OwnerScope[]): boolean;
   /** Fetch new events; a blocking transport waits up to `waitMs` for one. */
   poll(scopes: OwnerScope[], waitMs: number): Promise<TransportResult>;
+  /** These PRs are merged or closed: delete the event subscriptions that exist for them. */
+  finish?(targets: readonly WatchTarget[]): void;
+  /** Subscriptions this run used and left in place; the PRs they belong to are still open. */
+  kept?(): KeptSubscription[];
+  /** Resolve once `finish` cleanups that need a running `gh` are done, bounded. Call before `close`. */
+  drain?(): Promise<void>;
   close(): void;
 }
 

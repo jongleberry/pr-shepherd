@@ -18,7 +18,13 @@ const base = {
 };
 
 function events(engaged: boolean): PollEvents {
-  return { engaged: () => engaged, waitTick: vi.fn(async () => false), close: vi.fn() };
+  return {
+    engaged: () => engaged,
+    waitTick: vi.fn(async () => false),
+    finish: vi.fn(),
+    kept: () => [],
+    close: vi.fn(async () => {}),
+  };
 }
 
 describe("pauseBeforeNextTick deadline read", () => {

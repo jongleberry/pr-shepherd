@@ -24,6 +24,7 @@ pr-shepherd apply queue-removal [PR] --require-sha SHA --queue-commit SHA --remo
 pr-shepherd journal extract --body-file <path>
 pr-shepherd playbook [name] [--format text|json]
 pr-shepherd suggest [PR] --thread-id ID --message MSG [groups...]
+pr-shepherd subscriptions prune [owner|owner/repo] [--format text|json]
 pr-shepherd admin clean <pr|stack|branch|current|repo|all> [value] [--dry-run] [--format text|json]
 pr-shepherd admin log-file [--format text|json]
 pr-shepherd admin watch-status <PR> [--format text|json]
@@ -31,23 +32,24 @@ pr-shepherd admin watch-status <PR> [--format text|json]
 
 `PR` may be a number, `owner/repo#N`, or a GitHub pull request URL. Multiple explicit PRs must resolve to one repository. `pr-shepherd stack PR` selects the complete native GitHub stack containing that PR, ordered bottom to top, but a single PR owns only itself; a stack number (`stack owner/repo#N`) owns every layer, and `stack PR PR ...` owns only the listed PRs of one stack (ownership is declared, not derived from the author). A caller that opened every layer lists them all, or names the stack number. Refs spanning several stacks fail with one exact command per stack. When `PR` is omitted, Shepherd infers the current branch's open PR. A qualified PR selects the GitHub target; the working directory stays the local git, config, rules, and log context.
 
-| Command                | What it does                                                                                                                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pr-shepherd [PR ...]` | Bounded poll dispatcher (one PR or an explicit set). See [Polling](#polling).                                                                                                                                      |
-| `stack`                | Bounded poll of one PR's native GitHub stack; `--once` runs one tick. See [Aggregate commands](#aggregate-commands).                                                                                               |
-| `iterate`              | One tick for one PR, or one aggregate tick for several, with `nextCheck`. Use it when the caller owns recurrence ([cloud.md](cloud.md)).                                                                           |
-| `apply merge`          | Submit or resume one SHA-guarded asynchronous REST merge or enqueue request. Requires `--transport rest`.                                                                                                          |
-| `apply review`         | Reply to, resolve, minimize, and dismiss review items after fixes.                                                                                                                                                 |
-| `apply files`          | Mark selected changed files as viewed (`markFileAsViewed`).                                                                                                                                                        |
-| `apply journal`        | Optionally append an agent-authored item to the PR body's Shepherd Journal.                                                                                                                                        |
-| `apply check-blocker`  | Record (or `--clear`) that a failing check is blocked on an external PR or issue.                                                                                                                                  |
-| `apply queue-removal`  | Acknowledge one current CI-driven native-stack queue removal.                                                                                                                                                      |
-| `journal extract`      | Parse a local PR-body file into typed journal JSON.                                                                                                                                                                |
-| `playbook [name]`      | Print a bundled skill playbook so agents without the skill can read it. The name is the playbook name or its file slug (`create-a-pr`). No name lists them; an unknown name exits 64 and lists the available ones. |
-| `suggest`              | Build ordered, `git apply --check`-validated patches from review suggestions. Never edits files or git history.                                                                                                    |
-| `admin clean`          | Remove local Shepherd state (`pr`, `stack`, `branch`, `current`, `repo`, or `all`; `stack <number>` removes the stack merge approval record).                                                                      |
-| `admin log-file`       | Print the append-only per-worktree debug log path.                                                                                                                                                                 |
-| `admin watch-status`   | Read-only: report whether a live pr-shepherd watches one PR (exit `17` if so, `0` if not, `65` if the lock is unreadable). See [Watcher lock](actions.md#watcher-lock).                                            |
+| Command                | What it does                                                                                                                                                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pr-shepherd [PR ...]` | Bounded poll dispatcher (one PR or an explicit set). See [Polling](#polling).                                                                                                                                                          |
+| `stack`                | Bounded poll of one PR's native GitHub stack; `--once` runs one tick. See [Aggregate commands](#aggregate-commands).                                                                                                                   |
+| `iterate`              | One tick for one PR, or one aggregate tick for several, with `nextCheck`. Use it when the caller owns recurrence ([cloud.md](cloud.md)).                                                                                               |
+| `apply merge`          | Submit or resume one SHA-guarded asynchronous REST merge or enqueue request. Requires `--transport rest`.                                                                                                                              |
+| `apply review`         | Reply to, resolve, minimize, and dismiss review items after fixes.                                                                                                                                                                     |
+| `apply files`          | Mark selected changed files as viewed (`markFileAsViewed`).                                                                                                                                                                            |
+| `apply journal`        | Optionally append an agent-authored item to the PR body's Shepherd Journal.                                                                                                                                                            |
+| `apply check-blocker`  | Record (or `--clear`) that a failing check is blocked on an external PR or issue.                                                                                                                                                      |
+| `apply queue-removal`  | Acknowledge one current CI-driven native-stack queue removal.                                                                                                                                                                          |
+| `journal extract`      | Parse a local PR-body file into typed journal JSON.                                                                                                                                                                                    |
+| `playbook [name]`      | Print a bundled skill playbook so agents without the skill can read it. The name is the playbook name or its file slug (`create-a-pr`). No name lists them; an unknown name exits 64 and lists the available ones.                     |
+| `suggest`              | Build ordered, `git apply --check`-validated patches from review suggestions. Never edits files or git history.                                                                                                                        |
+| `subscriptions prune`  | Delete `gh event subscription`s on merged or closed pull requests for the whole account, one owner, or one `owner/repo`; one at a time per machine (exit 75 while another runs); see [gh-events.md](gh-events.md#subscriptions-prune). |
+| `admin clean`          | Remove local Shepherd state (`pr`, `stack`, `branch`, `current`, `repo`, or `all`; `stack <number>` removes the stack merge approval record).                                                                                          |
+| `admin log-file`       | Print the append-only per-worktree debug log path.                                                                                                                                                                                     |
+| `admin watch-status`   | Read-only: report whether a live pr-shepherd watches one PR (exit `17` if so, `0` if not, `65` if the lock is unreadable). See [Watcher lock](actions.md#watcher-lock).                                                                |
 
 ### Apply subcommand details
 
@@ -102,7 +104,7 @@ Host behavior, as of 2026-11 (it changes; check the source):
 
 ### Event-driven waits
 
-With the default `events.source: gh` ([gh-events.md](gh-events.md)) or `hook-harness` ([hook-harness.md](hook-harness.md)), the sleep between `WAIT` ticks becomes a wait for a matching GitHub event. A wake-up still runs a normal tick, so output, JSON, and exit codes do not change; `--verbose` prints the wake reason to stderr. If the source is unreachable, or `gh` cannot subscribe, waits fall back to `poll.interval-seconds`.
+With the default `events.source: gh` ([gh-events.md](gh-events.md)) or `hook-harness` ([hook-harness.md](hook-harness.md)), the sleep between `WAIT` ticks becomes a wait for a matching GitHub event. A wake-up still runs a normal tick, so output, JSON, and exit codes do not change; `--verbose` prints the wake reason to stderr. If the source is unreachable, or `gh` cannot subscribe, waits fall back to `poll.interval-seconds`. A `gh` subscription stays while its PR is open and is deleted when a tick sees the PR merged or closed; `pr-shepherd subscriptions prune` clears the rest ([gh-events.md](gh-events.md#subscription-lifecycle)).
 
 ### Flags
 
@@ -141,7 +143,7 @@ Full aggregate semantics: [actions.md](actions.md).
 
 ## MCP server
 
-[mcp.md](mcp.md) covers installing the stdio server (the plugin does not start it) and the contract for each tool. Seven tools mirror the CLI: `iterate`, `stack` (`stack --once`), `apply` (`apply merge|review|files|journal|check-blocker|queue-removal`), `playbook`, `suggest`, `extract_journal` (`journal extract`, from a `body` string), and `get_journal` (no CLI counterpart; fetches the PR body, then extracts). See [mcp.md](mcp.md#tools). `admin clean` and `admin log-file` are shell-only. MCP has no polling tool: call `iterate` or `stack` again after the returned work is done or when the client's scheduler rechecks.
+[mcp.md](mcp.md) covers installing the stdio server (the plugin does not start it) and the contract for each tool. Seven tools mirror the CLI: `iterate`, `stack` (`stack --once`), `apply` (`apply merge|review|files|journal|check-blocker|queue-removal`), `playbook`, `suggest`, `extract_journal` (`journal extract`, from a `body` string), and `get_journal` (no CLI counterpart; fetches the PR body, then extracts). See [mcp.md](mcp.md#tools). `admin clean`, `admin log-file`, and `subscriptions prune` are shell-only. MCP has no polling tool: call `iterate` or `stack` again after the returned work is done or when the client's scheduler rechecks.
 
 ## Exit codes
 

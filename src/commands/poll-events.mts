@@ -1,9 +1,7 @@
 import { loadConfig } from "../config/load.mts";
-import { createHookHarnessTransport } from "../events/hook-harness.mts";
-import { createGhTransport } from "../events/gh.mts";
-import { spawnGh } from "../events/gh-spawn.mts";
+import { createTransport } from "./poll-events-transport.mts";
 import type { IterateResult, PollSummaryResult } from "../types.mts";
-import type { EventTransport, WatchTarget } from "../events/types.mts";
+import type { KeptSubscription, WatchTarget } from "../events/types.mts";
 import { createEventWaiter, type EventWaiter, type Wake } from "../events/waiter.mts";
 import { appendEntry } from "../log/log-file.mts";
 import { sleep } from "../util/sleep.mts";
@@ -30,22 +28,18 @@ export interface PollEvents {
   engaged(targets: readonly WatchTarget[]): boolean;
   /** Wait for the next tick. Returns true when the poll window elapsed, with or without an event. */
   waitTick(input: WaitTickInput): Promise<boolean>;
-  close(): void;
+  /** These PRs are merged or closed: the source may delete their event subscriptions. */
+  finish(targets: readonly WatchTarget[]): void;
+  /** Subscriptions used and left in place for PRs that are still open. */
+  kept(): KeptSubscription[];
+  /** Finish pending cleanups, then stop the source. */
+  close(): Promise<void>;
 }
 
 function describe(wake: Wake, degraded: boolean): string {
   if (wake.kind === "timer") return degraded ? "timer (events unavailable)" : "fallback timer";
   const { event, action, repo } = wake.event;
   return `${action ? `${event}.${action}` : event} ${repo ?? ""}`.trim();
-}
-
-async function createTransport(
-  source: "gh" | "hook-harness",
-  startMs: number,
-  note: (message: string) => void,
-): Promise<EventTransport> {
-  if (source === "gh") return createGhTransport({ spawn: spawnGh, note });
-  return createHookHarnessTransport(startMs);
 }
 
 /**
@@ -73,7 +67,12 @@ async function createPollEvents(verbose: boolean): Promise<PollEvents | undefine
   });
   return {
     engaged: (targets) => waiter.engaged(targets),
-    close: () => waiter.close(),
+    finish: (targets) => waiter.finish(targets),
+    kept: () => waiter.kept(),
+    async close() {
+      await waiter.drain();
+      waiter.close();
+    },
     async waitTick(input) {
       const waitStart = Date.now();
       const { wake, degraded } = await waiter.wait({
@@ -103,17 +102,33 @@ async function createPollEvents(verbose: boolean): Promise<PollEvents | undefine
   };
 }
 
-/** Run a poll with its event wait (if configured), always closing the source afterwards. */
+/**
+ * Run a poll with its event wait (if configured), always closing the source afterwards. The
+ * result names any event subscription left in place for a PR that is still open.
+ */
 export async function withPollEvents<T>(
   verbose: boolean,
   run: (events: PollEvents | undefined) => Promise<T>,
 ): Promise<T> {
   const events = await createPollEvents(verbose);
   try {
-    return await run(events);
+    const result = await run(events);
+    const eventSubscriptions = events?.kept() ?? [];
+    return eventSubscriptions.length > 0 ? ({ ...result, eventSubscriptions } as T) : result;
   } finally {
-    events?.close();
+    await events?.close();
   }
+}
+
+/** Tell the source which PRs of a tick are merged or closed; ticks with none say nothing. */
+export function finishEnded(
+  events: PollEvents | undefined,
+  items: ReadonlyArray<{ repo: string; pr: number; state: string }>,
+): void {
+  const ended = items
+    .filter((item) => item.state === "MERGED" || item.state === "CLOSED")
+    .map(({ repo, pr }) => ({ repo, pr }));
+  if (ended.length > 0) events?.finish(ended);
 }
 
 export interface PauseInput extends WaitTickInput {

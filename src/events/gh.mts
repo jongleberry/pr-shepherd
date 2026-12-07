@@ -1,7 +1,8 @@
 import { ownerOf } from "./health.mts";
 import { classify, onProcessEnd, type Failure, type GhChild, type GhSpawn } from "./gh-output.mts";
 import { keyOf, listenOn, type Listener } from "./gh-listen.mts";
-import { subscribe, unsubscribe } from "./gh-subscriptions.mts";
+import { createSubscriptionLedger } from "./gh-ledger.mts";
+import { subscribe } from "./gh-subscriptions.mts";
 import type { EventEnvelope, EventTransport, TransportResult, WatchTarget } from "./types.mts";
 
 /** One event is enough to wake a wait; the cap only bounds a buffer no wait is draining. */
@@ -9,9 +10,9 @@ const MAX_BUFFERED = 100;
 
 /**
  * Waits on `gh event listen --subscription <id> --follow`, one child per watched PR, kept across
- * waits. Each child is bound to its PR, so every line it prints is a wake for that PR. A
- * subscription this run created is deleted when its listener stops, so finished watches do not
- * hold places under the account's subscription limit for the rest of their 24 hours.
+ * waits. Each child is bound to its PR, so every line it prints is a wake for that PR. Stopping a
+ * listener never deletes its subscription: other agents' listeners reuse it while the PR is open.
+ * `finish` deletes the subscriptions of a PR that is merged or closed.
  *
  * `ready` starts the listeners and holds the event wait off until each has attached, so the poll
  * sleeps plain intervals meanwhile; the next tick then reads anything from before the attach. A
@@ -46,26 +47,27 @@ export function createGhTransport(deps: {
     running.clear();
   };
   const unhook = onProcessEnd(stopAll);
+  const ledger = createSubscriptionLedger(spawn);
 
   const notify = (): void => {
     wake?.();
     wake = undefined;
   };
 
-  /** Forget a listener, stop its child, and free a subscription this run created. */
+  /** Forget a listener and stop its child; its subscription stays for the PR's other listeners. */
   function release(listener: Listener): void {
     if (listeners.get(listener.key) === listener) listeners.delete(listener.key);
     if (listener.child) {
       listener.child.kill("SIGTERM");
       running.delete(listener.child);
     }
-    if (listener.subscription?.owned) unsubscribe(spawn, listener.subscription.id);
     listener.subscription = undefined;
   }
 
   function start(target: WatchTarget): void {
     const listener: Listener = { key: keyOf(target), target, attached: false, stderr: [] };
     listeners.set(listener.key, listener);
+    ledger.watch(listener.key);
     const hooks = {
       current: () => listeners.get(listener.key) === listener,
       emit(event: EventEnvelope) {
@@ -86,11 +88,14 @@ export function createGhTransport(deps: {
         hooks.fail(
           subscription.account
             ? { kind: "account", reason }
-            : classify(ownerOf(target.repo), reason),
+            : subscription.transient
+              ? { kind: "unhealthy", reason }
+              : classify(ownerOf(target.repo), reason),
         );
         return;
       }
       listener.subscription = subscription;
+      ledger.use(listener.key, { repo: target.repo, pr: target.pr, id: subscription.id });
       if (hooks.current()) listenOn(spawn, listener, hooks);
       else release(listener);
     });
@@ -157,6 +162,12 @@ export function createGhTransport(deps: {
       const unhealthy = settle();
       return { events, ...(unhealthy !== undefined && { unhealthy }) };
     },
+    finish(targets) {
+      if (disabled || closed) return;
+      for (const { repo, pr } of targets) ledger.finish(keyOf({ repo, pr }), repo, pr);
+    },
+    kept: ledger.kept,
+    drain: ledger.drain,
     close() {
       closed = true;
       unhook();

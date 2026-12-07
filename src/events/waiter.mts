@@ -5,6 +5,7 @@ import type {
   EventDeps,
   EventEnvelope,
   EventTransport,
+  KeptSubscription,
   OwnerScope,
   WatchTarget,
 } from "./types.mts";
@@ -46,6 +47,11 @@ export interface EventWaiter {
    */
   engaged(targets: readonly WatchTarget[]): boolean;
   wait(request: WaitRequest): Promise<WaitOutcome>;
+  /** Report merged or closed PRs so the source can clean up their subscriptions. */
+  finish(targets: readonly WatchTarget[]): void;
+  kept(): KeptSubscription[];
+  /** Let pending `finish` cleanups complete before `close`. */
+  drain(): Promise<void>;
   close(): void;
 }
 
@@ -125,6 +131,9 @@ export function createEventWaiter(options: {
         if (transport.intervalMs > 0) await deps.sleep(Math.min(transport.intervalMs, left));
       }
     },
+    finish: (targets) => transport.finish?.(targets),
+    kept: () => transport.kept?.() ?? [],
+    drain: async () => transport.drain?.(),
     close: () => transport.close(),
   };
 }
