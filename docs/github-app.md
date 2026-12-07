@@ -8,7 +8,7 @@ How to poll pull requests with a GitHub App installation instead of your persona
 
 GitHub meters each credential separately ([authentication.md](authentication.md#quota-sharing)). A user token (PAT or `gh auth token`) draws on the user's budget, shared with every other tool that user runs; a GitHub App installation token has its own budget per installation. Shepherd mints that token for repositories the app covers, so identity-independent reads spend the installation's quota and leave yours alone.
 
-The app changes what each tick costs your token; [hook-harness events](hook-harness.md) change how many ticks run. The two combine.
+The app changes what each tick costs your token; event waits ([`gh event listen`](gh-events.md) by default, or [hook-harness](hook-harness.md)) change how many ticks run. The two combine.
 
 ## What the app answers
 

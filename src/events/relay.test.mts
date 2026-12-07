@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createRelayTransport } from "./relay.mts";
 
 const config = { url: "https://relay.example/prod", token: "hh_secret" };
-const scope = { owner: "acme", repos: ["acme/widgets"], filters: [] as never[] };
+const scope = { owner: "acme", repos: ["acme/widgets"], filters: [] as never[], targets: [] };
 
 const envelope = (id: string) => ({ id, event: "check_suite", repo: "acme/widgets", prs: [1] });
 const page = (body: object, status = 200) =>
@@ -40,7 +40,7 @@ describe("createRelayTransport", () => {
     const transport = createRelayTransport({ ...config, url: "https://relay.example/" }, 1, {
       fetch,
     });
-    await transport.poll([{ owner: "acme", repos: [], filters: [] }], 0);
+    await transport.poll([{ owner: "acme", repos: [], filters: [], targets: [] }], 0);
     const url = new URL(String(fetch.mock.calls[0]?.[0]));
     expect(url.pathname).toBe("/events");
     expect(url.searchParams.has("repos")).toBe(false);
@@ -71,7 +71,7 @@ describe("createRelayTransport", () => {
         : page({ events: [envelope("a")], cursor: "c" });
     });
     const result = await createRelayTransport(config, 1, { fetch }).poll(
-      [scope, { owner: "other", repos: ["other/r"], filters: [] }],
+      [scope, { owner: "other", repos: ["other/r"], filters: [], targets: [] }],
       0,
     );
     expect(fetch).toHaveBeenCalledTimes(2);

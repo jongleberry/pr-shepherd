@@ -302,11 +302,11 @@ async function runAggregatePollCore(
           getGithubTransport(),
         );
     const useEvents = debounceUntil ? undefined : events;
-    const deadline = useEvents && (await aggregateDeadline(last, opts.stallTimeoutSeconds));
+    const waiting = last;
     const stop = await pauseBeforeNextTick({
       // The settle window after a first TRIAGE is a plain timer, never an event wait.
       events: useEvents,
-      ...deadline,
+      readDeadline: () => aggregateDeadline(waiting, opts.stallTimeoutSeconds),
       targets: aggregateTargets(last),
       recheck: last.prs.some((item) => item.mergeStateStatus === "UNKNOWN"),
       sleepMs,

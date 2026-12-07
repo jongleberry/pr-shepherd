@@ -64,7 +64,7 @@ export function writeWaitProgress(opts: {
   tick: number;
   elapsedMs: number;
   sleepMs: number;
-  /** The pause waits for a hook-harness event, so `sleepMs` is not its length. */
+  /** The pause waits for an event-source event, so `sleepMs` is not its length. */
   viaEvents?: boolean;
   result: HeldResult;
   quietStatus: boolean;

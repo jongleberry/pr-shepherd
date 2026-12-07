@@ -40,7 +40,10 @@ interface WaitOutcome {
 }
 
 export interface EventWaiter {
-  /** False once an owner is known uncovered: the caller keeps today's plain polling. */
+  /**
+   * False once an owner is known uncovered, or while the transport is not ready for these
+   * targets: the caller keeps today's plain polling.
+   */
   engaged(targets: readonly WatchTarget[]): boolean;
   wait(request: WaitRequest): Promise<WaitOutcome>;
   close(): void;
@@ -56,6 +59,7 @@ function scopesOf(targets: readonly WatchTarget[]): OwnerScope[] {
     owner,
     repos: [...new Set(owned.map((target) => target.repo.toLowerCase()))],
     filters: filtersFor(owned),
+    targets: owned,
   }));
 }
 
@@ -83,7 +87,7 @@ export function createEventWaiter(options: {
     });
 
   return {
-    engaged: (targets) => health.covers(targets),
+    engaged: (targets) => health.covers(targets) && (transport.ready?.(scopesOf(targets)) ?? true),
     async wait(request) {
       const scopes = scopesOf(request.targets);
       const start = deps.now();

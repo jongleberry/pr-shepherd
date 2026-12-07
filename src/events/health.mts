@@ -24,7 +24,7 @@ export function createHealth(note: (message: string) => void): EventHealth {
       const key = owner.toLowerCase();
       if (uncovered.has(key)) return;
       uncovered.add(key);
-      note(`events: ${owner} is not covered by this token (${reason}); polling it normally`);
+      note(`events: ${owner} is not covered by the event source (${reason}); polling it normally`);
     },
     markUnhealthy(reason) {
       if (unhealthy) return;

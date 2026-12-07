@@ -30,6 +30,8 @@ export interface OwnerScope {
   owner: string;
   repos: string[];
   filters: EventFilter[];
+  /** The owner's watched PRs, for a source that subscribes per PR. */
+  targets: WatchTarget[];
 }
 
 export interface TransportResult {
@@ -45,6 +47,11 @@ export interface TransportResult {
 export interface EventTransport {
   /** Pause the waiter leaves between polls; 0 when `poll` blocks on its own. */
   intervalMs: number;
+  /**
+   * Prepare a wait for these scopes, starting whatever it needs. False while the transport cannot
+   * see their events yet, so the caller sleeps the plain interval instead. Omitted means ready.
+   */
+  ready?(scopes: OwnerScope[]): boolean;
   /** Fetch new events; a blocking transport waits up to `waitMs` for one. */
   poll(scopes: OwnerScope[], waitMs: number): Promise<TransportResult>;
   close(): void;
