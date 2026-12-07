@@ -90,6 +90,8 @@ describe("createGhTransport failures", () => {
 
   it.each([
     ["a 5xx before it attaches", (child: FakeChild) => child.fail("HTTP 502: Bad Gateway")],
+    ["a rate limit before it attaches", (child: FakeChild) => child.fail("HTTP 429: Too Many")],
+    ["a timeout before it attaches", (child: FakeChild) => child.fail("HTTP 408: Timeout")],
     [
       "an exit after it attached",
       (child: FakeChild) => {
@@ -103,7 +105,7 @@ describe("createGhTransport failures", () => {
     await settled();
     const polled = transport.poll([scope(widgets)], 5_000);
     act(children[0]!);
-    expect((await polled).unhealthy).toMatch(/HTTP 502|stream closed/);
+    expect((await polled).unhealthy).toMatch(/HTTP (502|429|408)|stream closed/);
     expect(ready([scope(widgets)])).toBe(false);
     await settled();
     expect(children).toHaveLength(2);

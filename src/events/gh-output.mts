@@ -54,13 +54,14 @@ export function reasonOf(lines: readonly string[], code: number | null): string 
 }
 
 /**
- * How a listener that exited before it attached failed. A 5xx is transient; a PR the account
+ * How a listener that exited before it attached failed. A 5xx, a timeout (408) or a rate limit
+ * (429) is transient; a PR the account
  * cannot read (404) leaves only that owner uncovered. Anything else (event subscriptions not
  * enabled for the account (403), the subscription limit (422), no `gh` login, a `gh` without the
  * `event` command) would fail the same way for every PR, so the source is off for the run.
  */
 export function classify(owner: string, reason: string): Failure {
-  if (/HTTP 5\d\d/.test(reason)) return { kind: "unhealthy", reason };
+  if (/HTTP (5\d\d|408|429)\b/.test(reason)) return { kind: "unhealthy", reason };
   if (/HTTP 404/.test(reason)) return { kind: "owner", owner, reason };
   return { kind: "account", reason };
 }
