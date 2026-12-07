@@ -5,6 +5,7 @@ import {
   flush,
   gadgets,
   scope,
+  settled,
   setup,
   widgets,
 } from "../../test-helpers/events/gh.test-support.mts";
@@ -12,20 +13,15 @@ import {
 afterEach(closeAll);
 
 describe("createGhTransport", () => {
-  it("starts one listener per watched PR and is ready once every one has attached", async () => {
-    const { children, ready } = setup();
+  it("subscribes and listens per watched PR, and is ready once every listener has attached", async () => {
+    const { children, created, ready } = setup();
     expect(ready([scope(widgets, gadgets)])).toBe(false);
-    expect(children.map((child) => child.args)).toEqual(
-      [widgets, gadgets].map(({ repo, pr }) => [
-        "event",
-        "listen",
-        "--resource",
-        `https://github.com/${repo}/pull/${pr}`,
-        "--event",
-        GH_EVENT_TYPES.join(","),
-        "--follow",
-      ]),
-    );
+    await settled();
+    expect(created).toEqual(["sub_7", "sub_8"]);
+    expect(children.map((child) => child.args)).toEqual([
+      ["event", "listen", "--subscription", "sub_7", "--follow"],
+      ["event", "listen", "--subscription", "sub_8", "--follow"],
+    ]);
     children[0]!.attach();
     await flush();
     expect(ready([scope(widgets, gadgets)])).toBe(false);
@@ -38,6 +34,7 @@ describe("createGhTransport", () => {
   it("turns each stdout line into a wake for its PR, keyed by the CloudEvent id", async () => {
     const { transport, children, ready } = setup();
     ready([scope(widgets, gadgets)]);
+    await settled();
     const polled = transport.poll([scope(widgets, gadgets)], 5_000);
     children[1]!.stdout.write(
       `${JSON.stringify({ id: "e1", type: GH_EVENT_TYPES[4], data: { conclusion: "success" } })}\n`,
@@ -59,6 +56,7 @@ describe("createGhTransport", () => {
   it("does not wake on the first attach, but wakes on each reconnect", async () => {
     const { transport, children, ready } = setup();
     ready([scope(widgets)]);
+    await settled();
     children[0]!.attach();
     await flush();
     expect(await transport.poll([scope(widgets)], 10)).toEqual({ events: [] });
@@ -69,19 +67,32 @@ describe("createGhTransport", () => {
     ]);
   });
 
-  it("stops listening on a PR no longer watched, and on close", () => {
-    const { transport, children, ready } = setup();
+  it("stops a PR no longer watched, and every PR on close, deleting the subscriptions it made", async () => {
+    const { transport, children, deleted, ready } = setup();
     ready([scope(widgets, gadgets)]);
+    await settled();
     ready([scope(gadgets)]);
     expect(children[0]!.killed).toEqual(["SIGTERM"]);
     expect(children[1]!.killed).toEqual([]);
     transport.close();
     expect(children[1]!.killed).toEqual(["SIGTERM"]);
+    await settled();
+    expect(deleted).toEqual(["sub_7", "sub_8"]);
+  });
+
+  it("deletes the subscription of a PR dropped while it was still subscribing", async () => {
+    const { children, deleted, ready } = setup();
+    ready([scope(widgets)]);
+    ready([scope(gadgets)]);
+    await settled();
+    expect(children.map((child) => child.args[3])).toEqual(["sub_8"]);
+    expect(deleted).toEqual(["sub_7"]);
   });
 
   it("ignores output from a listener it already stopped", async () => {
     const { transport, children, ready } = setup();
     ready([scope(widgets)]);
+    await settled();
     ready([scope(gadgets)]);
     children[0]!.stdout.write(`${JSON.stringify({ id: "late" })}\n`);
     children[0]!.emit("exit", 1);

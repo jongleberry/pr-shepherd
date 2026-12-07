@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import type { GhChild } from "../../src/events/gh-output.mts";
+import { GH_EVENT_TYPES, type GhChild } from "../../src/events/gh-output.mts";
 import { createGhTransport } from "../../src/events/gh.mts";
 import type { EventTransport, OwnerScope, WatchTarget } from "../../src/events/types.mts";
 
@@ -17,11 +17,16 @@ export class FakeChild extends EventEmitter implements GhChild {
     this.killed.push(signal ?? "SIGTERM");
     return true;
   }
+  unref(): void {}
   attach(): void {
     this.stderr.write("Listening for events.\n");
     this.stderr.write(
       "Changes made before this point are not reported; read the current state now.\n",
     );
+  }
+  succeed(stdout: string): void {
+    this.stdout.write(stdout);
+    setImmediate(() => this.emit("exit", 0));
   }
   fail(message: string, code = 1): void {
     this.stderr.write(`${message}\n`);
@@ -33,6 +38,11 @@ export class FakeChild extends EventEmitter implements GhChild {
 /** Let piped lines and queued exits reach the transport. */
 export const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+/** Let the list, create, and listen steps of a new listener all run. */
+export async function settled(): Promise<void> {
+  for (let turn = 0; turn < 12; turn += 1) await flush();
+}
+
 const open: EventTransport[] = [];
 
 /** Close every transport `setup` made; call from `afterEach`. */
@@ -40,19 +50,60 @@ export function closeAll(): void {
   for (const transport of open.splice(0)) transport.close();
 }
 
-export function setup() {
+export const resourceOf = ({ repo, pr }: WatchTarget): string =>
+  `https://github.com/${repo}/pull/${pr}`;
+
+interface FakeGh {
+  /** Subscriptions `gh event subscription list` reports. */
+  existing?: Array<{ id: string; resourceUrl: string; eventTypes: readonly string[] }>;
+  /** stderr for a `create` that fails, by resource URL. */
+  createFails?: Record<string, string>;
+  /** Every `gh` start fails as if `gh` were not installed. */
+  missing?: boolean;
+}
+
+/**
+ * A transport over a fake `gh`. `children` holds only the `listen` children, in start order;
+ * `created` and `deleted` are subscription ids. A created subscription's id is `sub_<pr>`.
+ */
+export function setup(fake: FakeGh = {}) {
   const children: FakeChild[] = [];
+  const created: string[] = [];
+  const deleted: string[] = [];
   const notes: string[] = [];
   const transport = createGhTransport({
     spawn: (args) => {
       const child = new FakeChild(args);
-      children.push(child);
+      const error = Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" });
+      if (fake.missing) setImmediate(() => child.emit("error", error));
+      else if (args[1] === "listen") children.push(child);
+      else if (args[2] === "list") child.succeed(JSON.stringify(fake.existing ?? []));
+      else if (args[2] === "delete") {
+        deleted.push(args[3]!);
+        child.succeed("");
+      } else if (args[2] === "create") {
+        const resource = args[args.indexOf("--resource") + 1]!;
+        const failure = fake.createFails?.[resource];
+        if (failure) child.fail(failure);
+        else {
+          const id = `sub_${resource.split("/").at(-1)}`;
+          created.push(id);
+          child.succeed(JSON.stringify({ id }));
+        }
+      }
       return child;
     },
     note: (message) => notes.push(message),
   });
   open.push(transport);
-  return { transport, children, notes, ready: (scopes: OwnerScope[]) => transport.ready!(scopes) };
+  return {
+    transport,
+    children,
+    created,
+    deleted,
+    notes,
+    ready: (scopes: OwnerScope[]) => transport.ready!(scopes),
+  };
 }
 
 export const scope = (...targets: WatchTarget[]): OwnerScope => ({
@@ -64,6 +115,16 @@ export const scope = (...targets: WatchTarget[]): OwnerScope => ({
 export const widgets: WatchTarget = { repo: "acme/widgets", pr: 7 };
 export const gadgets: WatchTarget = { repo: "acme/gadgets", pr: 8 };
 export const other: WatchTarget = { repo: "other/repo", pr: 9 };
+
+export const subscriptionFor = (
+  target: WatchTarget,
+  id: string,
+  types: readonly string[] = GH_EVENT_TYPES,
+) => ({
+  id,
+  resourceUrl: resourceOf(target),
+  eventTypes: [...types].reverse(),
+});
 
 export const NOT_ENABLED =
   "event subscriptions are in preview and not enabled for this account: HTTP 403: Event subscriptions are not enabled for this account (https://api.github.com/event-subscriptions)";

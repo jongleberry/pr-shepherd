@@ -9,7 +9,7 @@ Set `events.source: none` to opt out, or `hook-harness` to use a [hook-harness r
 ## How it works
 
 1. A tick runs and returns `WAIT`.
-2. For each watched PR, Shepherd starts `gh event listen --resource <PR URL> --follow` once and keeps it running across waits. Until every watched PR's listener has printed `Listening for events.`, the wait sleeps `poll.interval-seconds` as with `events.source: none`, and the next tick reads anything from before the attach. The listeners listen for these events:
+2. For each watched PR, Shepherd subscribes and starts `gh event listen --follow` once, and keeps it running across waits. Until every watched PR's listener has printed `Listening for events.`, the wait sleeps `poll.interval-seconds` as with `events.source: none`, and the next tick reads anything from before the attach. The listeners listen for these events:
    - `com.github.pull_request.review.submitted.v1`
    - `com.github.pull_request.state.changed.v1`
    - `com.github.pull_request.head.changed.v1`
@@ -20,7 +20,7 @@ Set `events.source: none` to opt out, or `hook-harness` to use a [hook-harness r
 
 While the listeners are healthy, a quiet wait lasts `events.gh-fallback-interval-seconds` (default 120, at most 86400), never less than `poll.interval-seconds`. The `gh` source has its own fallback because it misses more than hook-harness does (see [Limits](#limits)). A longer fallback means fewer ticks; a shorter one bounds how late an unannounced change is seen.
 
-`gh` uses its own login (`gh auth login` or `GH_TOKEN`), not Shepherd's GitHub App token. Each listener holds one event subscription on that account. Subscriptions expire after 24 hours, and Shepherd stops each listener when its PR leaves the poll or the poll ends.
+`gh` uses its own login (`gh auth login` or `GH_TOKEN`), not Shepherd's GitHub App token. Each watched PR holds one event subscription on that account, and accounts can hold a limited number. Shepherd lists the account's subscriptions first and reuses one for the same PR and the same five event types; otherwise it creates one (`gh event subscription create`) and listens on it with `gh event listen --subscription <id> --follow`. When a PR leaves the poll or the poll ends, Shepherd stops its listener and deletes the subscription if it created it. It never deletes one it reused, since another listener may be on it. Anything left behind expires after 24 hours.
 
 ## Fallback
 
