@@ -4,13 +4,7 @@ import type { EventTransport } from "../events/types.mts";
 vi.mock("../config/load.mts", () => ({
   loadConfig: () => ({ events: { source: "hook-harness", "fallback-interval-seconds": 300 } }),
 }));
-vi.mock("../events/config.mts", () => ({ resolveEventsSource: vi.fn() }));
-vi.mock("../events/relay.mts", () => ({
-  createRelayTransport: vi.fn(),
-  RELAY_REQUEST_TIMEOUT_MS: 10_000,
-}));
-vi.mock("../events/serve.mts", () => ({ createServeTransport: vi.fn() }));
-vi.mock("../github/github-fetch.mts", () => ({ githubFetch: vi.fn() }));
+vi.mock("../events/hook-harness.mts", () => ({ createHookHarnessTransport: vi.fn() }));
 vi.mock("../log/log-file.mts", () => ({ appendEntry: vi.fn() }));
 vi.mock("../util/sleep.mts", () => ({
   sleep: vi.fn(async (ms: number) => {
@@ -18,8 +12,7 @@ vi.mock("../util/sleep.mts", () => ({
   }),
 }));
 
-import { resolveEventsSource } from "../events/config.mts";
-import { createRelayTransport } from "../events/relay.mts";
+import { createHookHarnessTransport } from "../events/hook-harness.mts";
 import { pauseBeforeNextTick, withPollEvents, type PollEvents } from "./poll-events.mts";
 
 const target = { repo: "acme/widgets", pr: 7 };
@@ -35,13 +28,12 @@ const hit = {
 };
 
 async function enabled(events: (typeof hit)[]): Promise<PollEvents> {
-  vi.mocked(resolveEventsSource).mockReturnValue({ kind: "relay", url: "https://r", token: "t" });
   const transport: EventTransport = {
     intervalMs: 15_000,
     poll: vi.fn(async () => ({ events })),
     close: vi.fn(),
   };
-  vi.mocked(createRelayTransport).mockReturnValue(transport);
+  vi.mocked(createHookHarnessTransport).mockResolvedValue(transport);
   let result: PollEvents | undefined;
   await withPollEvents(false, async (value) => {
     result = value;

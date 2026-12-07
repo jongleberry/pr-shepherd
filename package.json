@@ -76,6 +76,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
+    "hook-harness": "^0.9.0",
     "picomatch": "^4.0.4",
     "undici": "^8.11.2",
     "yaml": "^2.7.0",
@@ -93,14 +94,14 @@
     "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   },
-  "engines": {
-    "node": ">=22.19.0"
-  },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
       "version": "^12",
       "onFail": "ignore"
     }
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

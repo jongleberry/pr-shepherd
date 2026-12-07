@@ -57,13 +57,8 @@ export interface EventTransport {
   close(): void;
 }
 
-export type EventsSourceConfig =
-  | { kind: "relay"; url: string; token: string }
-  | { kind: "serve"; url: string; token: string };
-
-/** Injectable I/O so the sources are testable without a network. */
+/** Injectable I/O so the waiter is testable without a clock. */
 export interface EventDeps {
-  fetch: (input: string | URL, init?: RequestInit) => Promise<Response>;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
 }

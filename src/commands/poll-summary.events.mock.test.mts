@@ -18,17 +18,11 @@ vi.mock("../config/load.mts", async (importOriginal) => {
     }),
   };
 });
-vi.mock("../events/config.mts", () => ({
-  resolveEventsSource: vi.fn(() => ({ kind: "relay", url: "https://r", token: "t" })),
-}));
-vi.mock("../events/relay.mts", () => ({
-  createRelayTransport: vi.fn(),
-  RELAY_REQUEST_TIMEOUT_MS: 10_000,
-}));
+vi.mock("../events/hook-harness.mts", () => ({ createHookHarnessTransport: vi.fn() }));
 vi.mock("../log/log-file.mts", () => ({ appendEntry: vi.fn() }));
 
 import { row } from "../../test-helpers/commands/poll-summary-stack.test-support.mts";
-import { createRelayTransport } from "../events/relay.mts";
+import { createHookHarnessTransport } from "../events/hook-harness.mts";
 import { fetchPollSummary } from "../github/poll-summary.mts";
 import { runAggregatePoll } from "./poll-summary.mts";
 
@@ -57,7 +51,7 @@ beforeEach(() => {
     poll: vi.fn(async () => (polls.length > 1 ? polls.shift()! : polls[0]!)),
     close: vi.fn(),
   };
-  vi.mocked(createRelayTransport).mockReturnValue(transport);
+  vi.mocked(createHookHarnessTransport).mockResolvedValue(transport);
   vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 });
 afterEach(() => {
