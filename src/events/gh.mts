@@ -4,6 +4,9 @@ import { keyOf, listenOn, type Listener } from "./gh-listen.mts";
 import { subscribe, unsubscribe } from "./gh-subscriptions.mts";
 import type { EventEnvelope, EventTransport, TransportResult, WatchTarget } from "./types.mts";
 
+/** One event is enough to wake a wait; the cap only bounds a buffer no wait is draining. */
+const MAX_BUFFERED = 100;
+
 /**
  * Waits on `gh event listen --subscription <id> --follow`, one child per watched PR, kept across
  * waits. Each child is bound to its PR, so every line it prints is a wake for that PR. A
@@ -15,9 +18,6 @@ import type { EventEnvelope, EventTransport, TransportResult, WatchTarget } from
  * later attach is a reconnect, and gh replays nothing it missed while disconnected, so that is a
  * wake. A listener that cannot subscribe is noted once here and keeps the poll on plain intervals.
  */
-/** One event is enough to wake a wait; the cap only bounds a buffer no wait is draining. */
-const MAX_BUFFERED = 100;
-
 export function createGhTransport(deps: {
   spawn: GhSpawn;
   note: (message: string) => void;
