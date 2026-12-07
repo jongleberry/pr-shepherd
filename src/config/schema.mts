@@ -143,8 +143,9 @@ export const configSchema = z.strictObject({
     .prefault({}),
   events: z
     .strictObject({
-      source: z.enum(["none", "hook-harness"]).default("none"),
+      source: z.enum(["gh", "hook-harness", "none"]).default("gh"),
       "fallback-interval-seconds": positive().max(86_400).default(300),
+      "gh-fallback-interval-seconds": positive().max(86_400).default(120),
     })
     .prefault({}),
   apply: z

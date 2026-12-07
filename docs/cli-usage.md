@@ -102,7 +102,7 @@ Host behavior, as of 2026-11 (it changes; check the source):
 
 ### Event-driven waits
 
-With `events.source: hook-harness` ([hook-harness.md](hook-harness.md)), the sleep between `WAIT` ticks becomes a wait for a matching GitHub event. A wake-up still runs a normal tick, so output, JSON, and exit codes do not change; `--verbose` prints the wake reason to stderr. If the source is unreachable, waits fall back to `poll.interval-seconds`.
+With the default `events.source: gh` ([gh-events.md](gh-events.md)) or `hook-harness` ([hook-harness.md](hook-harness.md)), the sleep between `WAIT` ticks becomes a wait for a matching GitHub event. A wake-up still runs a normal tick, so output, JSON, and exit codes do not change; `--verbose` prints the wake reason to stderr. If the source is unreachable, or `gh` cannot subscribe, waits fall back to `poll.interval-seconds`.
 
 ### Flags
 

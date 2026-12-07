@@ -61,6 +61,7 @@ Canonical spec for Shepherd, grouped by outcome. The [README](../README.md) and 
 | [mcp.md](mcp.md)                         | Install and use the local stdio MCP server                               |
 | [skills.md](skills.md)                   | Claude Code, Codex, and Grok skills and recurrence                       |
 | [cli-usage.md](cli-usage.md)             | Shell commands, stacks, polling, and the MCP tool reference              |
+| [gh-events.md](gh-events.md)             | Event-driven poll waits from `gh event listen` (default)                 |
 | [hook-harness.md](hook-harness.md)       | Event-driven poll waits from a hook-harness relay (opt-in)               |
 | [cloud.md](cloud.md)                     | Single ticks, Claude Code cloud, `nextCheck`, durable state              |
 | [configuration.md](configuration.md)     | `.pr-shepherdrc.yml` and environment variables                           |

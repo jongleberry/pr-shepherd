@@ -107,17 +107,16 @@ async function runPollCore(
     };
     /** Wait for the next tick; true when the poll window ends first and the poll should stop. */
     const pause = async (result: IterateResult, announce: Announce) => {
-      const deadline = events && (await onePrDeadline(result, iterateOpts, head));
       const sleepMs = onePrSleepMs(quotaBands, result, intervalMs, MAX_TIMER_MS);
       return pauseBeforeNextTick({
         events,
+        readDeadline: () => onePrDeadline(result, iterateOpts, head),
         targets: onePrTargets(result, head),
         recheck: result.mergeStateStatus === "UNKNOWN",
         sleepMs,
         intervalMs,
         label: `poll tick ${tick} / +${Math.round((Date.now() - start) / 1000)}s`,
         tickStartedAt,
-        ...deadline,
         remainingMs: untilTerminal ? Infinity : timeoutMs - (Date.now() - start),
         announce: (viaEvents) => announce(sleepMs, viaEvents),
       });

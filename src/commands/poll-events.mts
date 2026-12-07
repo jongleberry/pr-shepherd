@@ -2,6 +2,8 @@ import { loadConfig } from "../config/load.mts";
 import { resolveEventsSource } from "../events/config.mts";
 import { createRelayTransport, RELAY_REQUEST_TIMEOUT_MS } from "../events/relay.mts";
 import { createServeTransport } from "../events/serve.mts";
+import { createGhTransport } from "../events/gh.mts";
+import { spawnGh } from "../events/gh-spawn.mts";
 import type { IterateResult, PollSummaryResult } from "../types.mts";
 import type { EventTransport, WatchTarget } from "../events/types.mts";
 import { createEventWaiter, type EventWaiter, type Wake } from "../events/waiter.mts";
@@ -40,7 +42,16 @@ function describe(wake: Wake, degraded: boolean): string {
   return `${action ? `${event}.${action}` : event} ${repo ?? ""}`.trim();
 }
 
-function createTransport(startMs: number): EventTransport {
+function createTransport(
+  source: "gh" | "hook-harness",
+  startMs: number,
+  note: (message: string) => void,
+): EventTransport {
+  if (source === "gh") return createGhTransport({ spawn: spawnGh, note });
+  return createHookHarnessTransport(startMs);
+}
+
+function createHookHarnessTransport(startMs: number): EventTransport {
   const source = resolveEventsSource();
   return source.kind === "serve"
     ? createServeTransport(source, startMs, {
@@ -54,7 +65,8 @@ function createTransport(startMs: number): EventTransport {
 /**
  * The event-driven wait for a poll loop, or `undefined` when `events.source` is `none`. Captures
  * the start time now, before the first tick snapshots GitHub, so no event in between is missed.
- * Throws a config error when hook-harness is selected but no source resolves.
+ * Throws a config error when hook-harness is selected but no source resolves. The `gh` source
+ * never throws here: a `gh` that cannot subscribe leaves the poll on plain intervals.
  */
 function createPollEvents(verbose: boolean): PollEvents | undefined {
   const config = loadConfig().events;
@@ -64,8 +76,11 @@ function createPollEvents(verbose: boolean): PollEvents | undefined {
     appendEntry(`- ${message}\n`);
   };
   const waiter: EventWaiter = createEventWaiter({
-    transport: createTransport(Date.now()),
-    fallbackMs: config["fallback-interval-seconds"] * 1000,
+    transport: createTransport(config.source, Date.now(), note),
+    fallbackMs:
+      (config.source === "gh"
+        ? config["gh-fallback-interval-seconds"]
+        : config["fallback-interval-seconds"]) * 1000,
     deps: { now: () => Date.now(), sleep },
     note,
   });
@@ -116,6 +131,8 @@ export async function withPollEvents<T>(
 
 export interface PauseInput extends WaitTickInput {
   events: PollEvents | undefined;
+  /** Reads the time-based deadlines; only an event wait needs them, so a plain sleep skips it. */
+  readDeadline?: () => Promise<Pick<WaitTickInput, "deadlineAt" | "deadlineReason"> | undefined>;
   /** `viaEvents` is true when the pause waits for an event rather than sleeping. */
   announce: (viaEvents: boolean) => void;
 }
@@ -126,13 +143,14 @@ export interface PauseInput extends WaitTickInput {
  * not fit in what is left. `announce` runs once the pause is certain, before it starts.
  */
 export async function pauseBeforeNextTick(input: PauseInput): Promise<boolean> {
-  const { events, announce, ...wait } = input;
+  const { events, announce, readDeadline, ...wait } = input;
   const viaEvents = events?.engaged(wait.targets) === true;
   const { remainingMs, sleepMs } = wait;
   if (remainingMs <= 0 || (!viaEvents && remainingMs + TIMER_DRIFT_TOLERANCE_MS < sleepMs)) {
     return true;
   }
   const announcedAt = Date.now();
+  if (viaEvents && readDeadline) Object.assign(wait, await readDeadline());
   announce(viaEvents);
   if (!events || !viaEvents) {
     await sleep(sleepMs);

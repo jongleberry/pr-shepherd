@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { harness, hit, miss, target } from "../../test-helpers/events/waiter.test-support.mts";
+import { createEventWaiter } from "./waiter.mts";
 
 describe("createEventWaiter (health, dedupe, scopes)", () => {
   it("degrades to the plain sleep, once, when the source is unhealthy", async () => {
@@ -46,7 +47,7 @@ describe("createEventWaiter (health, dedupe, scopes)", () => {
     expect(h.waiter.engaged([])).toBe(false);
     await h.waiter.wait(h.request({ windowMs: 10 }));
     expect(h.notes).toEqual([
-      "events: acme is not covered by this token (relay answered HTTP 403); polling it normally",
+      "events: acme is not covered by the event source (relay answered HTTP 403); polling it normally",
     ]);
   });
 
@@ -85,8 +86,18 @@ describe("createEventWaiter (health, dedupe, scopes)", () => {
         owner: "acme",
         repos: ["acme/widgets", "acme/gadgets"],
         filters: [{ pr: [1, 2, 3] }],
+        targets: [
+          { repo: "Acme/Widgets", pr: 1 },
+          { repo: "acme/widgets", pr: 2 },
+          { repo: "acme/gadgets", pr: 3 },
+        ],
       },
-      { owner: "other", repos: ["other/repo"], filters: [{ pr: [4] }] },
+      {
+        owner: "other",
+        repos: ["other/repo"],
+        filters: [{ pr: [4] }],
+        targets: [{ repo: "other/repo", pr: 4 }],
+      },
     ]);
   });
 
@@ -103,6 +114,20 @@ describe("createEventWaiter (health, dedupe, scopes)", () => {
     const h = harness([{ events: [], notice: "events: hello" }]);
     await h.waiter.wait(h.request({ windowMs: 0 }));
     expect(h.notes).toEqual(["events: hello"]);
+  });
+
+  it("engages only once the transport says it is ready for the targets", () => {
+    const ready = vi.fn(() => false);
+    const waiter = createEventWaiter({
+      transport: { intervalMs: 0, ready, poll: vi.fn(), close: vi.fn() },
+      fallbackMs: 300_000,
+      deps: { now: () => 0, sleep: async () => {} },
+      note: () => {},
+    });
+    expect(waiter.engaged([target])).toBe(false);
+    expect(ready).toHaveBeenCalledWith([expect.objectContaining({ targets: [target] })]);
+    ready.mockReturnValue(true);
+    expect(waiter.engaged([target])).toBe(true);
   });
 
   it("closes its transport", () => {

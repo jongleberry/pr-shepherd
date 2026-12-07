@@ -272,15 +272,22 @@
       "type": "object",
       "properties": {
         "source": {
-          "default": "none",
+          "default": "gh",
           "type": "string",
           "enum": [
-            "none",
-            "hook-harness"
+            "gh",
+            "hook-harness",
+            "none"
           ]
         },
         "fallback-interval-seconds": {
           "default": 300,
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "gh-fallback-interval-seconds": {
+          "default": 120,
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 86400

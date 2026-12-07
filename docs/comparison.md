@@ -47,7 +47,7 @@ pr-shepherd was inspired by goodtogo, whose repository was last pushed on 2026-0
 
 Waiting is where an MCP-only tool is weakest. An MCP tool call blocks the agent's turn, so a wait either stalls the agent or hits the client's tool timeout, and a tick per call costs a full GitHub fetch each time. SSE responses and MCP progress notifications are not shown to the model, so streaming does not help. For that reason the pr-shepherd plugin stopped starting its MCP server and waits in a background CLI process; the server remains available to register yourself ([mcp.md](mcp.md#why-the-plugin-does-not-start-it)).
 
-Both pr-shepherd and babysit can wait on GitHub webhook events instead of a timer: pr-shepherd through a [hook-harness](hook-harness.md) relay, babysit through a Cloudflare Worker gateway you deploy.
+Both pr-shepherd and babysit can wait on GitHub webhook events instead of a timer: pr-shepherd through `gh event listen` by default ([gh-events.md](gh-events.md)) or a [hook-harness](hook-harness.md) relay, babysit through a Cloudflare Worker gateway you deploy.
 
 ## 3. Skills only
 

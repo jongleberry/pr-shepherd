@@ -14,7 +14,7 @@ describe("createHealth", () => {
     expect(note.mock.calls.map(([message]) => message)).toEqual([
       "events: source unhealthy (a); polling normally until it recovers",
       "events: source recovered",
-      "events: Acme is not covered by this token (403); polling it normally",
+      "events: Acme is not covered by the event source (403); polling it normally",
     ]);
     expect(health.covers([{ repo: "acme/x", pr: 1 }])).toBe(false);
   });

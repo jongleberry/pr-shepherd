@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createServeTransport } from "./serve.mts";
 
 const config = { url: "http://127.0.0.1:7391", token: "serve-token" };
-const scopes = [{ owner: "acme", repos: ["acme/widgets"], filters: [] }];
+const scopes = [{ owner: "acme", repos: ["acme/widgets"], filters: [], targets: [] }];
 
 function stream() {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -112,7 +112,7 @@ describe("createServeTransport", () => {
   it.each([401, 403])("marks every owner uncovered on HTTP %i", async (status) => {
     const fetch = vi.fn().mockResolvedValue(new Response("no", { status }));
     const result = await createServeTransport(config, 1, { fetch }).poll(
-      [...scopes, { owner: "other", repos: [], filters: [] }],
+      [...scopes, { owner: "other", repos: [], filters: [], targets: [] }],
       5,
     );
     expect(result.uncovered).toEqual([
