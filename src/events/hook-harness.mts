@@ -72,7 +72,8 @@ export async function createHookHarnessTransport(startMs: number): Promise<Event
       inFlight = controller;
       let transient: Error | undefined;
       const repos = [...new Set(scopes.flatMap((scope) => scope.repos))];
-      const filters = unionFilters(scopes);
+      // A serve applies `filters` locally too and cannot express merge-queue refs, so it gets none.
+      const filters = source.kind === "serve" ? [] : unionFilters(scopes);
       try {
         const result = await waitForEvents({
           source,

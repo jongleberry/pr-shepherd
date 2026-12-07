@@ -46,19 +46,14 @@ beforeEach(() => {
 });
 
 describe("createHookHarnessTransport startup", () => {
-  it("turns a missing login into a config error naming the login command", async () => {
-    vi.mocked(resolveSource).mockRejectedValue(new NotLoggedInError("not logged in"));
-    const error = await createHookHarnessTransport(0).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ShepherdError);
-    expect((error as ShepherdError).exitCode).toBe(EXIT.CONFIG);
-    expect((error as ShepherdError).message).toContain("hook-harness login");
-  });
-
-  it("turns an unsafe URL into a config error", async () => {
-    vi.mocked(resolveSource).mockRejectedValue(new TypeError("plain http"));
+  it.each([
+    [new NotLoggedInError("not logged in"), "hook-harness login"],
+    [new TypeError("plain http"), "plain http"],
+  ])("turns %s into a config error", async (failure, text) => {
+    vi.mocked(resolveSource).mockRejectedValue(failure);
     const error = await createHookHarnessTransport(0).catch((e: unknown) => e);
     expect((error as ShepherdError).exitCode).toBe(EXIT.CONFIG);
-    expect((error as ShepherdError).message).toContain("plain http");
+    expect((error as ShepherdError).message).toContain(text);
   });
 
   it("rethrows anything else", async () => {
@@ -101,6 +96,9 @@ describe("poll", () => {
     expect(options(1)).toMatchObject({ after: "c1", since: new Date(5_000) });
     expect(options(1)).not.toHaveProperty("repos");
     expect(options(2)).toMatchObject({ after: "c2", since: new Date(5_000) });
+    await transport.poll([{ owner: "a", repos: [], filters: [], targets: [] }], 1);
+    expect(options(3)).not.toHaveProperty("filters");
+    expect(() => transport.close()).not.toThrow();
   });
 
   it("maps a gap to unhealthy", async () => {
@@ -162,6 +160,16 @@ describe("poll", () => {
     expect(githubFetch).toHaveBeenLastCalledWith("https://r/other", undefined, 10_000);
   });
 
+  it("sends the filter hint to a relay but none to a serve", async () => {
+    const relayTransport = await createHookHarnessTransport(0);
+    await relayTransport.poll([scope("a", [], 1)], 1);
+    expect(options(0).filters).toEqual([{ pr: [1] }]);
+    vi.mocked(resolveSource).mockResolvedValue({ kind: "serve", url: "http://l", token: "" });
+    const serveTransport = await createHookHarnessTransport(0);
+    await serveTransport.poll([scope("a", [], 1)], 1);
+    expect(options(1)).not.toHaveProperty("filters");
+  });
+
   it("fetches a serve with the global fetch and no bound", async () => {
     vi.mocked(resolveSource).mockResolvedValue({ kind: "serve", url: "http://l", token: "" });
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("x"));
@@ -188,12 +196,5 @@ describe("close", () => {
     transport.close();
     expect(options().signal?.aborted).toBe(true);
     expect(await pending).toEqual({ events: [] });
-  });
-
-  it("is harmless with nothing in flight", async () => {
-    const transport = await createHookHarnessTransport(0);
-    await transport.poll([{ owner: "a", repos: [], filters: [], targets: [] }], 1);
-    expect(options()).not.toHaveProperty("filters");
-    expect(() => transport.close()).not.toThrow();
   });
 });
