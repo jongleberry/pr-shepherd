@@ -4,6 +4,7 @@ vi.mock("./client.mts", () => ({ graphql: vi.fn() }));
 vi.mock("./rest-http.mts", () => ({ rest: vi.fn() }));
 
 import { graphql } from "./client.mts";
+import { GitHubRequestError } from "./errors.mts";
 import { readPrStates, type PrRef } from "./pr-states.mts";
 import { rest } from "./rest-http.mts";
 import { runWithGithubTransport } from "./transport.mts";
@@ -65,9 +66,12 @@ describe("readPrStates", () => {
       if (path.endsWith("/pulls/2")) return { state: "closed", merged_at: null };
       if (path.endsWith("/pulls/3")) return { state: "open" };
       if (path.endsWith("/pulls/4")) return { state: "weird" };
-      throw new Error("404");
+      if (path.endsWith("/pulls/5")) {
+        throw new GitHubRequestError("not found", { status: 404 });
+      }
+      throw new GitHubRequestError("forbidden", { status: 403 });
     });
-    const refs = [1, 2, 3, 4, 5].map((pr) => ref("acme", "widgets", pr));
+    const refs = [1, 2, 3, 4, 5, 6].map((pr) => ref("acme", "widgets", pr));
     const states = await runWithGithubTransport("rest", () => readPrStates(refs));
     expect(graphql).not.toHaveBeenCalled();
     expect(vi.mocked(rest).mock.calls[0]).toEqual(["GET", "/repos/acme/widgets/pulls/1"]);
@@ -86,5 +90,24 @@ describe("readPrStates", () => {
       readPrStates([ref("acme", "widgets", 1)]),
     );
     expect(states.size).toBe(0);
+  });
+
+  it.each([
+    ["a bad token", new GitHubRequestError("bad credentials", { status: 401 })],
+    ["a rate limit", new GitHubRequestError("slow down", { status: 429, retryAfterSeconds: 30 })],
+    [
+      "a 403 rate limit",
+      new GitHubRequestError("API rate limit exceeded", {
+        status: 403,
+        responseMessage: "API rate limit exceeded",
+      }),
+    ],
+    ["a server error", new GitHubRequestError("bad gateway", { status: 502 })],
+    ["a network failure", new Error("socket hang up")],
+  ])("fails the read on %s instead of reporting every PR unknown", async (_name, error) => {
+    vi.mocked(rest).mockRejectedValue(error);
+    await expect(
+      runWithGithubTransport("rest", () => readPrStates([ref("acme", "widgets", 1)])),
+    ).rejects.toBe(error);
   });
 });

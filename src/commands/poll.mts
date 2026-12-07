@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { runIterate } from "./iterate/index.mts";
 import { debounceDeadline, pollTickSeenOptions } from "./poll-seen-options.mts";
 import { markEditedCommentsSeen } from "./iterate/edited-comment-markers.mts";
@@ -105,6 +106,7 @@ async function runPollCore(
     const refreshIfReturning = async (): Promise<void> => {
       if (lastResult?.fingerprintReused !== true) return;
       lastResult = await runTick(false);
+      finishEnded(events, [lastResult]);
       pendingQuotaWarning = carryQuotaWarning(pendingQuotaWarning, lastResult.quotaWarning);
     };
     /** Wait for the next tick; true when the poll window ends first and the poll should stop. */

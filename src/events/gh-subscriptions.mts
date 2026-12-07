@@ -1,5 +1,8 @@
 import { GH_EVENT_TYPES, onLines, reasonOf, type GhSpawn } from "./gh-output.mts";
 
+/** A short `gh` command that has not finished by now is hung: it is killed and counts as failed. */
+const GH_COMMAND_TIMEOUT_MS = 60_000;
+
 /** Enough to see every subscription an account can hold. */
 const LIST_LIMIT = 1000;
 
@@ -29,10 +32,19 @@ function runGh(spawn: GhSpawn, args: readonly string[]): Promise<GhRun> {
     }
     let stdout = "";
     const stderr: string[] = [];
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      resolve({
+        code: null,
+        stdout: "",
+        stderr: [`gh did not finish within ${GH_COMMAND_TIMEOUT_MS / 1000} seconds`],
+      });
+    }, GH_COMMAND_TIMEOUT_MS);
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => (stdout += chunk));
     onLines(child.stderr, (line) => stderr.push(line));
     child.on("error", (error) => {
+      clearTimeout(timer);
       const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
       resolve({
         code: null,
@@ -42,7 +54,10 @@ function runGh(spawn: GhSpawn, args: readonly string[]): Promise<GhRun> {
       });
     });
     // `close`, not `exit`: only `close` comes after the last stdout chunk has been read.
-    child.on("close", (code) => resolve({ code, stdout, stderr }));
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    });
   });
 }
 

@@ -4,8 +4,6 @@ import {
   runSubscriptionsPrune,
 } from "../commands/subscriptions-prune.mts";
 import { errorToExitCode, EXIT } from "../exit-codes.mts";
-import { runWithGithubTransport } from "../github/transport.mts";
-import { parseGithubTransport } from "../github/transport-mode.mts";
 import { acquirePruneLock, releasePruneLock } from "../state/prune-lock.mts";
 import { getFlag } from "./args.mts";
 import { maybePrintHelp, USAGE } from "./help.mts";
@@ -29,27 +27,13 @@ export async function handleSubscriptions(args: string[]): Promise<void> {
   const rest = args.slice(1);
   if (maybePrintHelp(rest, "subscriptions prune")) return;
   if (rejectUnknownFlags(rest, "subscriptions prune", [])) return;
-  for (const flag of ["--format", "--transport"]) {
-    if (rest.at(-1) === flag) return usageError(`${flag} requires a value.`);
-  }
+  if (rest.at(-1) === "--format") return usageError("--format requires a value.");
   const format = getFlag(rest, "--format") ?? "text";
   if (format !== "text" && format !== "json") {
     return usageError(`--format must be "text" or "json".`);
   }
-  const transportFlag = getFlag(rest, "--transport");
-  const transport =
-    transportFlag === null
-      ? undefined
-      : (() => {
-          try {
-            return parseGithubTransport(transportFlag);
-          } catch {
-            return null;
-          }
-        })();
-  if (transport === null) return usageError(`--transport must be "auto", "graphql", or "rest".`);
   const flagValues = new Set(
-    ["--format", "--transport"].flatMap((flag) => {
+    ["--format"].flatMap((flag) => {
       const index = rest.indexOf(flag);
       return index === -1 ? [] : [index + 1];
     }),
@@ -73,7 +57,7 @@ export async function handleSubscriptions(args: string[]): Promise<void> {
     return;
   }
   try {
-    const result = await runWithGithubTransport(transport, () => runSubscriptionsPrune(scope));
+    const result = await runSubscriptionsPrune(scope);
     process.stdout.write(
       format === "json" ? `${JSON.stringify(result)}\n` : `${formatPruneResult(result)}\n`,
     );

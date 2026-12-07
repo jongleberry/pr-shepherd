@@ -55,7 +55,7 @@ describe("subscriptions prune command", () => {
       deleted: [{ repo: "acme/widgets", pr: 1, id: "sub_1" }],
       kept: 2,
     });
-    await handleSubscriptions(["prune", "--format=text", "acme/widgets", "--transport", "rest"]);
+    await handleSubscriptions(["prune", "--format=text", "acme/widgets"]);
     expect(runSubscriptionsPrune).toHaveBeenLastCalledWith({ owner: "acme", repo: "widgets" });
   });
 
@@ -66,8 +66,6 @@ describe("subscriptions prune command", () => {
     ["two scopes", ["prune", "acme", "other"]],
     ["a bad format", ["prune", "--format", "yaml"]],
     ["a trailing --format with no value", ["prune", "--format"]],
-    ["a trailing --transport with no value", ["prune", "acme", "--transport"]],
-    ["a bad transport", ["prune", "--transport", "carrier-pigeon"]],
     ["an unknown flag", ["prune", "--all"]],
     ["no subcommand", []],
     ["another subcommand", ["list"]],

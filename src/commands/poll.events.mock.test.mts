@@ -66,6 +66,16 @@ const stallAt = (offsetSeconds: number): void => {
 const base = { prNumber: 42, format: "json", intervalSeconds: 60, timeoutSeconds: 300 } as const;
 
 describe("runPoll with hook-harness events", () => {
+  it("tells the source when the final uncached refresh finds the PR merged", async () => {
+    mockRunIterate.mockResolvedValueOnce(result("wait", { fingerprintReused: true }));
+    mockRunIterate.mockResolvedValue(result("cancel", { state: "MERGED" }));
+    const done = runPoll({ ...base, timeoutSeconds: 0 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(transport.finish).toHaveBeenCalledOnce();
+    expect(transport.finish).toHaveBeenCalledWith([{ repo: "acme/widgets", pr: 42 }]);
+  });
+
   it("tells the source when a tick finds the PR merged or closed, and not while it is open", async () => {
     mockRunIterate.mockResolvedValueOnce(result("wait"));
     mockRunIterate.mockResolvedValue(result("cancel", { state: "MERGED" }));

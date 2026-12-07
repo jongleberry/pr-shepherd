@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GH_EVENT_TYPES } from "./gh-output.mts";
+import { listSubscriptions } from "./gh-subscriptions.mts";
 import {
+  FakeChild,
   closeAll,
   gadgets,
   scope,
@@ -61,5 +63,24 @@ describe("gh event subscriptions", () => {
     await settled();
     expect(created).toEqual(["sub_7"]);
     expect(children[0]!.args[3]).toBe("sub_7");
+  });
+
+  it("kills a gh that has not finished by the deadline and reports it as failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const children: FakeChild[] = [];
+      const pending = listSubscriptions((args) => {
+        const child = new FakeChild(args);
+        children.push(child);
+        return child;
+      });
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(children[0]!.killed).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(children[0]!.killed).toEqual(["SIGTERM"]);
+      expect(await pending).toEqual({ failure: "gh did not finish within 60 seconds" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,4 +1,6 @@
 import { graphql } from "./client.mts";
+import { GitHubRequestError } from "./errors.mts";
+import { rateLimitKind } from "./rate-limit-kind.mts";
 import { rest } from "./rest-http.mts";
 import { githubOperation } from "./transport.mts";
 
@@ -54,6 +56,21 @@ async function graphqlStates(refs: readonly PrRef[]): Promise<Map<string, PrStat
   return states;
 }
 
+function isNotVisible(error: unknown): boolean {
+  if (!(error instanceof GitHubRequestError)) return false;
+  if (error.status === 404) return true;
+  return (
+    error.status === 403 &&
+    rateLimitKind({
+      status: error.status,
+      message: error.message,
+      ...(error.responseMessage !== undefined && { responseMessage: error.responseMessage }),
+      ...(error.rateLimit && { rateLimit: error.rateLimit }),
+      ...(error.retryAfterSeconds !== undefined && { retryAfterSeconds: error.retryAfterSeconds }),
+    }) === null
+  );
+}
+
 async function restStates(refs: readonly PrRef[]): Promise<Map<string, PrState>> {
   const states = new Map<string, PrState>();
   for (const ref of refs) {
@@ -62,8 +79,10 @@ async function restStates(refs: readonly PrRef[]): Promise<Map<string, PrState>>
       const pull = await rest<{ state?: string; merged_at?: string | null }>("GET", path);
       const state = pull.merged_at ? "MERGED" : asState(pull.state?.toUpperCase());
       if (state) states.set(prKey(ref), state);
-    } catch {
-      // An unreadable PR stays unknown, so its subscriptions are kept.
+    } catch (error) {
+      // A PR this account cannot see stays unknown, so its subscriptions are kept. Anything
+      // else (bad credentials, a throttle, a server or network failure) ends the read.
+      if (!isNotVisible(error)) throw error;
     }
   }
   return states;

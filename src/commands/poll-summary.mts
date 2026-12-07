@@ -226,6 +226,7 @@ async function runAggregatePollCore(
         onAllTerminal: (pulls) => aggregateCancelFromPulls(last, opts.targetRepository, pulls),
       });
       if (early) {
+        finishEnded(events, early.prs);
         return presentProbedCancel(
           pendingQuotaWarning ? { ...early, quotaWarning: pendingQuotaWarning } : early,
           opts,
