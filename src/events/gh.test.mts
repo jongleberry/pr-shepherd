@@ -100,13 +100,21 @@ describe("createGhTransport", () => {
     expect(created).toEqual([]);
   });
 
+  it("keeps at most 100 events for a wait to drain", async () => {
+    const { transport, children, ready } = setup();
+    ready([scope(widgets)]);
+    await settled();
+    for (let n = 0; n < 150; n += 1) children[0]!.stdout.write(`${JSON.stringify({ id: n })}\n`);
+    expect((await transport.poll([scope(widgets)], 10)).events).toHaveLength(100);
+  });
+
   it("ignores output from a listener it already stopped", async () => {
     const { transport, children, ready } = setup();
     ready([scope(widgets)]);
     await settled();
     ready([scope(gadgets)]);
     children[0]!.stdout.write(`${JSON.stringify({ id: "late" })}\n`);
-    children[0]!.emit("exit", 1);
+    children[0]!.emit("close", 1);
     expect(await transport.poll([scope(gadgets)], 10)).toEqual({ events: [] });
   });
 

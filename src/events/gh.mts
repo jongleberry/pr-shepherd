@@ -15,6 +15,9 @@ import type { EventEnvelope, EventTransport, TransportResult, WatchTarget } from
  * later attach is a reconnect, and gh replays nothing it missed while disconnected, so that is a
  * wake. A listener that cannot subscribe is noted once here and keeps the poll on plain intervals.
  */
+/** One event is enough to wake a wait; the cap only bounds a buffer no wait is draining. */
+const MAX_BUFFERED = 100;
+
 export function createGhTransport(deps: {
   spawn: GhSpawn;
   note: (message: string) => void;
@@ -32,7 +35,7 @@ export function createGhTransport(deps: {
     const child = deps.spawn(args, options);
     if (!options?.detached) {
       running.add(child);
-      child.on("exit", () => running.delete(child));
+      child.on("close", () => running.delete(child));
     }
     return child;
   };
@@ -66,7 +69,7 @@ export function createGhTransport(deps: {
     const hooks = {
       current: () => listeners.get(listener.key) === listener,
       emit(event: EventEnvelope) {
-        buffer.push(event);
+        if (buffer.length < MAX_BUFFERED) buffer.push(event);
         notify();
       },
       fail(failure: Failure) {

@@ -18,7 +18,7 @@ export interface GhChild {
   stdout: NodeJS.ReadableStream | null;
   stderr: NodeJS.ReadableStream | null;
   on(event: "error", listener: (error: Error) => void): unknown;
-  on(event: "exit", listener: (code: number | null) => void): unknown;
+  on(event: "close", listener: (code: number | null) => void): unknown;
   kill(signal?: NodeJS.Signals): boolean;
   unref?(): void;
 }

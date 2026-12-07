@@ -41,8 +41,8 @@ function runGh(spawn: GhSpawn, args: readonly string[]): Promise<GhRun> {
         startError: missing ? "gh is not installed" : `could not start gh (${error.message})`,
       });
     });
-    // `close` would wait for piped streams; give their last chunk a turn before resolving.
-    child.on("exit", (code) => setImmediate(() => resolve({ code, stdout, stderr })));
+    // `close`, not `exit`: only `close` comes after the last stdout chunk has been read.
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
   });
 }
 

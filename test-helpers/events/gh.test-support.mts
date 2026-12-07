@@ -24,14 +24,19 @@ export class FakeChild extends EventEmitter implements GhChild {
       "Changes made before this point are not reported; read the current state now.\n",
     );
   }
+  /** As a real pipe can, deliver the output after `exit` and before `close`. */
   succeed(stdout: string): void {
-    this.stdout.write(stdout);
-    setImmediate(() => this.emit("exit", 0));
+    this.end(0, () => this.stdout.write(stdout));
   }
   fail(message: string, code = 1): void {
-    this.stderr.write(`${message}\n`);
-    // Let the stderr line reach its listener before the exit, as a real pipe does.
-    setImmediate(() => this.emit("exit", code));
+    this.end(code, () => this.stderr.write(`${message}\n`));
+  }
+  private end(code: number, write: () => void): void {
+    this.emit("exit", code);
+    setImmediate(() => {
+      write();
+      setImmediate(() => this.emit("close", code));
+    });
   }
 }
 

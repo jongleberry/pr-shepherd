@@ -77,7 +77,8 @@ export function listenOn(spawn: GhSpawn, listener: Listener, hooks: ListenHooks)
       reason: missing ? "gh is not installed" : `could not start gh (${error.message})`,
     });
   });
-  child.on("exit", (code) => {
+  // `close`, not `exit`: the reason is in stderr, which can still be arriving at `exit`.
+  child.on("close", (code) => {
     if (!hooks.current()) return;
     const reason = reasonOf(listener.stderr, code);
     hooks.fail(

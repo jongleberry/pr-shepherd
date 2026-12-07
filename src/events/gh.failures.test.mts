@@ -65,6 +65,19 @@ describe("createGhTransport failures", () => {
     expect(children).toHaveLength(1);
   });
 
+  it("reads a listener's 404 that reaches stderr after exit, and leaves only that owner", async () => {
+    const { children, notes, ready } = setup();
+    ready([scope(widgets), scope(other)]);
+    await settled();
+    children[1]!.fail(NOT_FOUND);
+    await settled();
+    expect(ready([scope(widgets), scope(other)])).toBe(false);
+    expect(notes).toEqual([
+      `events: gh cannot listen on other (${NOT_FOUND}); polling it normally`,
+    ]);
+    expect(children[0]!.killed).toEqual([]);
+  });
+
   it("is off for the run when gh is not installed", async () => {
     const { notes, ready } = setup({ missing: true });
     ready([scope(widgets)]);
