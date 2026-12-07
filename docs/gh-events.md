@@ -41,7 +41,7 @@ Notes go to the per-worktree debug log, and to stderr with `--verbose`.
 - `gh` sends no event for PR conversation comments, review-thread replies that do not submit a review, pushes to the base branch, commit statuses (CI that reports through the Statuses API), check runs that start, or merge-queue branches. Those are seen at the next tick, at most `events.gh-fallback-interval-seconds` later.
 - A check-suite event says one suite finished, not that CI is done. The tick reads all checks.
 - Listeners start after the first tick, so at least the first wait is a plain sleep. A PR that joins an aggregate poll waits plainly again until its listener attaches.
-- Events are only available for pull requests on `github.com`.
+- Events are only available for pull requests on `github.com`. Shepherd runs these `gh` commands with `GH_HOST=github.com`, so a `GH_HOST` set for GitHub Enterprise does not redirect them.
 - If Shepherd is killed without running its exit handlers (for example `SIGKILL`), a listener may keep running until it next writes an event or its subscription expires.
 - Single ticks (`iterate`, MCP, library, `CLAUDE_CODE_REMOTE=true`) never wait, so they ignore `events`.
 

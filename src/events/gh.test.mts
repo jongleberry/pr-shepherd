@@ -80,13 +80,24 @@ describe("createGhTransport", () => {
     expect(deleted).toEqual(["sub_7", "sub_8"]);
   });
 
-  it("deletes the subscription of a PR dropped while it was still subscribing", async () => {
-    const { children, deleted, ready } = setup();
+  it("creates no subscription for a PR dropped while it was still listing", async () => {
+    const { children, created, deleted, ready } = setup();
     ready([scope(widgets)]);
     ready([scope(gadgets)]);
     await settled();
     expect(children.map((child) => child.args[3])).toEqual(["sub_8"]);
-    expect(deleted).toEqual(["sub_7"]);
+    expect(created).toEqual(["sub_8"]);
+    expect(deleted).toEqual([]);
+  });
+
+  it("ends a list still in flight on close, and creates nothing after", async () => {
+    const { transport, created, pending, ready } = setup({ holdList: true });
+    ready([scope(widgets)]);
+    transport.close();
+    expect(pending[0]!.killed).toEqual(["SIGTERM"]);
+    pending[0]!.succeed("[]");
+    await settled();
+    expect(created).toEqual([]);
   });
 
   it("ignores output from a listener it already stopped", async () => {

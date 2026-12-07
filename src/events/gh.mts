@@ -1,5 +1,5 @@
 import { ownerOf } from "./health.mts";
-import { classify, onProcessEnd, type Failure, type GhSpawn } from "./gh-output.mts";
+import { classify, onProcessEnd, type Failure, type GhChild, type GhSpawn } from "./gh-output.mts";
 import { keyOf, listenOn, type Listener } from "./gh-listen.mts";
 import { subscribe, unsubscribe } from "./gh-subscriptions.mts";
 import type { EventEnvelope, EventTransport, TransportResult, WatchTarget } from "./types.mts";
@@ -25,9 +25,22 @@ export function createGhTransport(deps: {
   let disabled = false;
   const uncoveredOwners = new Set<string>();
   let wake: (() => void) | undefined;
+  let closed = false;
+  // Every attached `gh` child, so ending the run also ends a list or create still in flight.
+  const running = new Set<GhChild>();
+  const spawn: GhSpawn = (args, options) => {
+    const child = deps.spawn(args, options);
+    if (!options?.detached) {
+      running.add(child);
+      child.on("exit", () => running.delete(child));
+    }
+    return child;
+  };
   // `--follow` never ends on its own: stop every child even when the run exits without `close`.
   const stopAll = (): void => {
     for (const listener of listeners.values()) release(listener);
+    for (const child of running) child.kill("SIGTERM");
+    running.clear();
   };
   const unhook = onProcessEnd(stopAll);
 
@@ -39,8 +52,11 @@ export function createGhTransport(deps: {
   /** Forget a listener, stop its child, and free a subscription this run created. */
   function release(listener: Listener): void {
     if (listeners.get(listener.key) === listener) listeners.delete(listener.key);
-    listener.child?.kill("SIGTERM");
-    if (listener.subscription?.owned) unsubscribe(deps.spawn, listener.subscription.id);
+    if (listener.child) {
+      listener.child.kill("SIGTERM");
+      running.delete(listener.child);
+    }
+    if (listener.subscription?.owned) unsubscribe(spawn, listener.subscription.id);
     listener.subscription = undefined;
   }
 
@@ -59,23 +75,22 @@ export function createGhTransport(deps: {
         notify();
       },
     };
-    void subscribe(deps.spawn, `https://github.com/${target.repo}/pull/${target.pr}`).then(
-      (subscription) => {
-        if ("failure" in subscription) {
-          if (!hooks.current()) return;
-          const { failure: reason } = subscription;
-          hooks.fail(
-            subscription.account
-              ? { kind: "account", reason }
-              : classify(ownerOf(target.repo), reason),
-          );
-          return;
-        }
-        listener.subscription = subscription;
-        if (hooks.current()) listenOn(deps.spawn, listener, hooks);
-        else release(listener);
-      },
-    );
+    const resource = `https://github.com/${target.repo}/pull/${target.pr}`;
+    void subscribe(spawn, resource, () => closed || !hooks.current()).then((subscription) => {
+      if ("failure" in subscription) {
+        if (!hooks.current()) return;
+        const { failure: reason } = subscription;
+        hooks.fail(
+          subscription.account
+            ? { kind: "account", reason }
+            : classify(ownerOf(target.repo), reason),
+        );
+        return;
+      }
+      listener.subscription = subscription;
+      if (hooks.current()) listenOn(spawn, listener, hooks);
+      else release(listener);
+    });
   }
 
   /** Apply queued failures; returns the last one's reason, which ends an event wait. */
@@ -140,6 +155,7 @@ export function createGhTransport(deps: {
       return { events, ...(unhealthy !== undefined && { unhealthy }) };
     },
     close() {
+      closed = true;
       unhook();
       stopAll();
     },

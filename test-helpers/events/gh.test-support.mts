@@ -60,6 +60,12 @@ interface FakeGh {
   createFails?: Record<string, string>;
   /** Every `gh` start fails as if `gh` were not installed. */
   missing?: boolean;
+  /** Keep each `list` running in `pending` until the test answers it. */
+  holdList?: boolean;
+  /** What `list` prints instead of the `existing` JSON. */
+  listOutput?: string;
+  /** `spawn` throws for this `gh event` subcommand (`listen`, or `subscription` for list/create). */
+  throwOn?: "listen" | "subscription";
 }
 
 /**
@@ -68,17 +74,21 @@ interface FakeGh {
  */
 export function setup(fake: FakeGh = {}) {
   const children: FakeChild[] = [];
+  const pending: FakeChild[] = [];
   const created: string[] = [];
   const deleted: string[] = [];
   const notes: string[] = [];
   const transport = createGhTransport({
     spawn: (args) => {
+      if (fake.throwOn === args[1]) throw new Error("spawn EAGAIN");
       const child = new FakeChild(args);
       const error = Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" });
       if (fake.missing) setImmediate(() => child.emit("error", error));
       else if (args[1] === "listen") children.push(child);
-      else if (args[2] === "list") child.succeed(JSON.stringify(fake.existing ?? []));
-      else if (args[2] === "delete") {
+      else if (args[2] === "list" && fake.holdList) pending.push(child);
+      else if (args[2] === "list") {
+        child.succeed(fake.listOutput ?? JSON.stringify(fake.existing ?? []));
+      } else if (args[2] === "delete") {
         deleted.push(args[3]!);
         child.succeed("");
       } else if (args[2] === "create") {
@@ -99,6 +109,7 @@ export function setup(fake: FakeGh = {}) {
   return {
     transport,
     children,
+    pending,
     created,
     deleted,
     notes,

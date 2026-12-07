@@ -18,7 +18,13 @@ function runGh(spawn: GhSpawn, args: readonly string[]): Promise<GhRun> {
     try {
       child = spawn(args);
     } catch (error) {
-      resolve({ code: null, stdout: "", stderr: [], startError: String(error) });
+      const message = error instanceof Error ? error.message : "error";
+      resolve({
+        code: null,
+        stdout: "",
+        stderr: [],
+        startError: `could not start gh (${message})`,
+      });
       return;
     }
     let stdout = "";
@@ -65,9 +71,14 @@ const sameTypes = (types: unknown): boolean =>
  * types is reused and never deleted here: another listener may be on it. Otherwise this creates
  * one and owns it, so `unsubscribe` frees its place under the account's limit when the watch
  * ends. When the account holds too many subscriptions to list them all, a created one may be an
- * unseen existing one (creation is idempotent), so it is not owned either.
+ * unseen existing one (creation is idempotent), so it is not owned either. `cancelled` is checked
+ * before creating, so a watch that ended while listing creates nothing.
  */
-export async function subscribe(spawn: GhSpawn, resource: string): Promise<Subscription> {
+export async function subscribe(
+  spawn: GhSpawn,
+  resource: string,
+  cancelled: () => boolean,
+): Promise<Subscription> {
   const listed = await runGh(spawn, [
     "event",
     "subscription",
@@ -85,6 +96,8 @@ export async function subscribe(spawn: GhSpawn, resource: string): Promise<Subsc
       typeof row?.id === "string" && row.resourceUrl === resource && sameTypes(row.eventTypes),
   ) as { id: string } | undefined;
   if (existing) return { id: existing.id, owned: false };
+  // The watch ended while listing: creating one now would only be deleted again.
+  if (cancelled()) return { failure: "cancelled" };
   const created = await runGh(spawn, [
     "event",
     "subscription",
