@@ -2,3 +2,5 @@
 # than the 7-day minimumReleaseAge. Remove after 2026-12-05T18:48Z: #875.
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.0
+  # First-party package (jongleberry/hook-harness): its releases are adopted as soon as they ship.
+  - hook-harness
