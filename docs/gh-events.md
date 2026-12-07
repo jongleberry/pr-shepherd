@@ -26,13 +26,13 @@ While the listeners are healthy, a quiet wait lasts `events.gh-fallback-interval
 
 When `gh` cannot subscribe, the poll does not fail. It notes the reason once and waits `poll.interval-seconds` between GraphQL ticks, as with `events.source: none`.
 
-| What `gh` reports                                                     | Effect                                                                                         |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `gh` is not installed, has no `event` command, or is not logged in    | Off for the rest of the run; every listener is stopped                                         |
-| `HTTP 403: Event subscriptions are not enabled for this account`      | Off for the rest of the run; every listener is stopped                                         |
-| `HTTP 422: Subscription limit exceeded`                               | Off for the rest of the run; every listener is stopped                                         |
-| `HTTP 404` (the account cannot read the PR)                           | That owner's PRs poll on plain intervals for the rest of the run                               |
-| `HTTP 5xx` before attaching, or a listener that exits after attaching | Unhealthy: that wait uses `poll.interval-seconds`, and the next wait starts the listener again |
+| What `gh` reports                                                                     | Effect                                                                                         |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `gh` is not installed, has no `event` command, or is not logged in                    | Off for the rest of the run; every listener is stopped                                         |
+| `HTTP 403: Event subscriptions are not enabled for this account`                      | Off for the rest of the run; every listener is stopped                                         |
+| `HTTP 422: Subscription limit exceeded`                                               | Off for the rest of the run; every listener is stopped                                         |
+| `HTTP 404` (the account cannot read the PR)                                           | That owner's PRs poll on plain intervals for the rest of the run                               |
+| `HTTP 5xx`, `408` or `429` before attaching, or a listener that exits after attaching | Unhealthy: that wait uses `poll.interval-seconds`, and the next wait starts the listener again |
 
 Notes go to the per-worktree debug log, and to stderr with `--verbose`.
 
