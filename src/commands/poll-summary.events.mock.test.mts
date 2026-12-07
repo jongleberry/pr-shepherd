@@ -21,6 +21,17 @@ vi.mock("../config/load.mts", async (importOriginal) => {
 });
 vi.mock("../events/hook-harness.mts", () => ({ createHookHarnessTransport: vi.fn() }));
 vi.mock("../log/log-file.mts", () => ({ appendEntry: vi.fn() }));
+// Real state files would make the stack test depend on disk speed under fake timers.
+vi.mock("../state/stack-stall.mts", () => ({
+  readStackStallState: vi.fn(async () => ({ ok: true, state: null })),
+  writeStackStallState: vi.fn(async () => ({ ok: true })),
+  clearStackStallState: vi.fn(async () => undefined),
+}));
+vi.mock("../state/stack-merge-approval.mts", () => ({
+  readApprovedLayers: vi.fn(async () => null),
+  writeApprovedLayers: vi.fn(async () => undefined),
+  clearApprovedLayers: vi.fn(async () => undefined),
+}));
 
 import { row } from "../../test-helpers/commands/poll-summary-stack.test-support.mts";
 import { createHookHarnessTransport } from "../events/hook-harness.mts";
@@ -89,7 +100,14 @@ describe("runAggregatePoll with hook-harness events", () => {
       intervalSeconds: 120,
       timeoutSeconds: 600,
     });
-    for (let turn = 0; turn < 20; turn += 1) await vi.advanceTimersByTimeAsync(60_000);
+    let finished = false;
+    void done.then(
+      () => (finished = true),
+      () => (finished = true),
+    );
+    for (let turn = 0; turn < 200 && !finished; turn += 1) {
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
     await done;
     expect(transport.finish).toHaveBeenLastCalledWith([
       { repo: "acme/widgets", pr: 1 },
