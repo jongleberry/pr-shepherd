@@ -55,11 +55,22 @@ function unionFilters(scopes: readonly OwnerScope[]): EventFilter[] {
  */
 export async function createHookHarnessTransport(startMs: number): Promise<EventTransport> {
   const source = await resolve();
-  const fetchImpl: typeof fetch =
-    source.kind === "serve"
-      ? (input, init) => globalThis.fetch(input, init)
-      : (input, init) =>
-          githubFetch(input instanceof Request ? input.url : input, init, RELAY_REQUEST_TIMEOUT_MS);
+  /**
+   * A relay refusing one owner (401/403) ends the whole wait at once, so the refusal is reported
+   * after one request round instead of when the wait times out. `refused` keeps it past the abort.
+   */
+  const fetchFor = (controller: AbortController, refused: Map<string, number>): typeof fetch => {
+    if (source.kind === "serve") return (input, init) => globalThis.fetch(input, init);
+    return async (input, init) => {
+      const url = input instanceof Request ? input.url : input;
+      const response = await githubFetch(url, init, RELAY_REQUEST_TIMEOUT_MS);
+      if (response.status === 401 || response.status === 403) {
+        refused.set(String(new URL(url).searchParams.get("owner")), response.status);
+        controller.abort();
+      }
+      return response;
+    };
+  };
   let cursor: string | undefined;
   let closed = false;
   let inFlight: AbortController | undefined;
@@ -71,6 +82,7 @@ export async function createHookHarnessTransport(startMs: number): Promise<Event
       const controller = new AbortController();
       inFlight = controller;
       let transient: Error | undefined;
+      const refused = new Map<string, number>();
       const repos = [...new Set(scopes.flatMap((scope) => scope.repos))];
       // A serve applies `filters` locally too and cannot express merge-queue refs, so it gets none.
       const filters = source.kind === "serve" ? [] : unionFilters(scopes);
@@ -87,7 +99,7 @@ export async function createHookHarnessTransport(startMs: number): Promise<Event
           intervalMs: RELAY_POLL_MS,
           payload: false,
           signal: controller.signal,
-          fetch: fetchImpl,
+          fetch: fetchFor(controller, refused),
           onError(error) {
             transient = error;
             controller.abort();
@@ -105,6 +117,13 @@ export async function createHookHarnessTransport(startMs: number): Promise<Event
         return poll;
       } catch (error) {
         if (closed) return { events: [] };
+        if (refused.size > 0) {
+          const uncovered = [...refused].map(([owner, status]) => ({
+            owner,
+            reason: `relay answered HTTP ${status}`,
+          }));
+          return { events: [], uncovered };
+        }
         const cause = transient ?? (error instanceof Error ? error : undefined);
         return { events: [], unhealthy: `relay request failed (${cause?.name ?? "error"})` };
       } finally {

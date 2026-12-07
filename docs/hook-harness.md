@@ -56,7 +56,7 @@ Notes go to stderr and the per-worktree debug log. Wake reasons appear on stderr
 - Events are coarse. A `check_suite` event says some CI changed, not which check, so a wake-up is a prompt to tick, not a verdict.
 - A 5xx can drop events, which is why the fallback interval exists.
 - The first wait can wake on an event replayed from shortly before the poll started, and the relay can repeat an event across pages. The settle window and gap bound the cost.
-- Relay-side filters cannot express merge-queue refs, so a check suite that completes on `gh-readonly-queue/...` arrives only when it matches locally from an unfiltered page, or at the fallback interval. The queue's `merge_group` events and the PR's own `pull_request` closed event carry the PR number and do wake the wait.
+- Filters cannot express merge-queue refs, and the relay also applies them locally, so a relay can miss a check suite that completes on `gh-readonly-queue/...`; it then waits for the next fallback recheck. A `serve` is subscribed without filters, so it passes such events to the local matcher. The queue's `merge_group` events and the PR's own `pull_request` closed event carry the PR number and do wake the wait.
 - A stalled `serve` stream is not detected; the fallback interval still bounds the wait.
 - Single ticks (`iterate`, MCP, library, `CLAUDE_CODE_REMOTE=true`) never wait, so they ignore `events`.
 

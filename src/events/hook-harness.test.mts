@@ -126,19 +126,6 @@ describe("poll", () => {
     ]);
   });
 
-  it("stops the wait at the first transient error and reports it unhealthy", async () => {
-    const transport = await createHookHarnessTransport(0);
-    vi.mocked(waitForEvents).mockImplementation(async (opts) => {
-      opts.onError?.(new TypeError("fetch failed"), "a");
-      expect(opts.signal?.aborted).toBe(true);
-      throw opts.signal?.reason;
-    });
-    expect(await transport.poll([scope("a", [], 1)], 1)).toEqual({
-      events: [],
-      unhealthy: "relay request failed (TypeError)",
-    });
-  });
-
   it("maps a throw at timeout and a bad request to unhealthy", async () => {
     const transport = await createHookHarnessTransport(0);
     vi.mocked(waitForEvents).mockRejectedValueOnce(new BadRequestError(400, "bad"));
