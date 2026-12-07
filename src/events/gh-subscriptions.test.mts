@@ -78,7 +78,10 @@ describe("gh event subscriptions", () => {
       expect(children[0]!.killed).toEqual([]);
       await vi.advanceTimersByTimeAsync(1);
       expect(children[0]!.killed).toEqual(["SIGTERM"]);
-      expect(await pending).toEqual({ failure: "gh did not finish within 60 seconds" });
+      expect(await pending).toEqual({
+        failure: "gh did not finish within 60 seconds",
+        transient: true,
+      });
     } finally {
       vi.useRealTimers();
     }

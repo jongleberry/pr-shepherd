@@ -12,6 +12,8 @@ interface GhRun {
   stderr: string[];
   /** Set when `gh` could not be started at all. */
   startError?: string;
+  /** Set when `gh` was killed for not finishing in time. */
+  timedOut?: true;
 }
 
 /** Run one short `gh` command to completion, collecting its output. */
@@ -38,6 +40,7 @@ function runGh(spawn: GhSpawn, args: readonly string[]): Promise<GhRun> {
         code: null,
         stdout: "",
         stderr: [`gh did not finish within ${GH_COMMAND_TIMEOUT_MS / 1000} seconds`],
+        timedOut: true,
       });
     }, GH_COMMAND_TIMEOUT_MS);
     child.stdout?.setEncoding("utf8");
@@ -61,7 +64,14 @@ function runGh(spawn: GhSpawn, args: readonly string[]): Promise<GhRun> {
   });
 }
 
-export type Subscription = { id: string } | { failure: string; account?: true };
+/** `account` turns the source off for the run; `transient` is a one-off, like a 5xx. */
+export interface SubscriptionFailure {
+  failure: string;
+  account?: true;
+  transient?: true;
+}
+
+export type Subscription = { id: string } | SubscriptionFailure;
 
 export interface SubscriptionRow {
   id: string;
@@ -69,8 +79,9 @@ export interface SubscriptionRow {
   eventTypes: string[];
 }
 
-function failureOf(run: GhRun): { failure: string; account?: true } {
+function failureOf(run: GhRun): SubscriptionFailure {
   if (run.startError !== undefined) return { failure: run.startError, account: true };
+  if (run.timedOut) return { failure: reasonOf(run.stderr, run.code), transient: true };
   return { failure: reasonOf(run.stderr, run.code) };
 }
 
@@ -88,7 +99,7 @@ const sameTypes = (types: readonly string[]): boolean =>
 /** Every subscription the account holds, or why they could not be listed. */
 export async function listSubscriptions(
   spawn: GhSpawn,
-): Promise<{ rows: SubscriptionRow[] } | { failure: string; account?: true }> {
+): Promise<{ rows: SubscriptionRow[] } | SubscriptionFailure> {
   const listed = await runGh(spawn, [
     "event",
     "subscription",

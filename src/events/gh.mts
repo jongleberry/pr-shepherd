@@ -88,7 +88,9 @@ export function createGhTransport(deps: {
         hooks.fail(
           subscription.account
             ? { kind: "account", reason }
-            : classify(ownerOf(target.repo), reason),
+            : subscription.transient
+              ? { kind: "unhealthy", reason }
+              : classify(ownerOf(target.repo), reason),
         );
         return;
       }

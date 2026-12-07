@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   closeAll,
   type FakeChild,
@@ -111,5 +111,22 @@ describe("createGhTransport failures", () => {
     expect(children).toHaveLength(2);
     expect(deleted).toEqual([]);
     expect(notes).toEqual([]);
+  });
+
+  it("treats a gh list that never finishes as transient, not an account-wide failure", async () => {
+    vi.useFakeTimers();
+    try {
+      const { transport, children, notes, ready } = setup({ holdList: true });
+      ready([scope(widgets)]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      const polled = transport.poll([scope(widgets)], 5_000);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect((await polled).unhealthy).toMatch(/did not finish/);
+      expect(notes).toEqual([]);
+      expect(ready([scope(widgets)])).toBe(false);
+      expect(children).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
