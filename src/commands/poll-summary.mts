@@ -185,6 +185,7 @@ async function runAggregatePollCore(
           stackPrNumber: undefined,
           prNumbers: last.prs.map((item) => item.pr),
         });
+        finishEnded(events, explicit.prs);
         if (explicit.prs.every((item) => item.state === "MERGED")) {
           const warning = await aggregateQuotaWarning(explicit, quotaBands, opts.intervalSeconds);
           pendingQuotaWarning = carryQuotaWarning(pendingQuotaWarning, warning);

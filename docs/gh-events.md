@@ -49,7 +49,9 @@ Lists the account's subscriptions (`gh event subscription list --limit 1000`), r
 | `owner`      | Every repository under that user or organization |
 | `owner/repo` | One repository                                   |
 
-Owner and repository names match case-insensitively. A URL, or a value with more than one slash, exits 64. Output lists each deleted subscription (`id`, repository, PR) and the number kept; JSON is `{ "deleted": [{ "repo", "pr", "id" }], "kept": N }`, plus `failed` (same shape) when `gh` could not delete one. It exits 69 when `gh` cannot list. It is shell-only, with no MCP tool.
+Owner and repository names match case-insensitively. A URL, or a value with more than one slash, exits 64. Output lists each deleted subscription (`id`, repository, PR) and the number kept; JSON is `{ "deleted": [{ "repo", "pr", "id" }], "kept": N }`, plus `failed` (same shape) when `gh` could not delete one. It exits 69 when `gh` cannot list.
+
+Only one prune runs per machine. It holds a lock file, `subscriptions-prune.lock.json`, in the root of `$PR_SHEPHERD_STATE_DIR` (the same pid-lock mechanism as the [watch lock](cli-usage.md#polling), but not per repository or scope). While another prune holds it, a second one lists and deletes nothing, prints `another subscriptions prune is running (pid N)` (JSON `{ "busy": true, "pid": N }`), and exits 75, the retryable code. A lock whose process is dead is taken over, and the lock is released on exit and on `SIGINT`, `SIGTERM` and `SIGHUP`. It is shell-only, with no MCP tool.
 
 ## Fallback
 

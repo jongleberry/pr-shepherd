@@ -85,6 +85,24 @@ describe("gh transport finish", () => {
     expect(deleted).toEqual(["sub_7", "sub_7"]);
   });
 
+  it("leaves a PR alone when it was watched again while the cleanup list was pending", async () => {
+    const { transport, deleted, pending, ready } = setup({ holdList: true });
+    transport.finish!([widgets]);
+    ready([scope(widgets)]);
+    pending[0]!.succeed(JSON.stringify([subscriptionFor(widgets, "sub_shared")]));
+    await settled();
+    expect(deleted).toEqual([]);
+  });
+
+  it("matches the PR's subscriptions whatever the casing of the repository", async () => {
+    const { transport, deleted } = setup({
+      existing: [subscriptionFor({ repo: "ACME/Widgets", pr: 7 }, "sub_cased")],
+    });
+    transport.finish!([widgets]);
+    await transport.drain!();
+    expect(deleted).toEqual(["sub_cased"]);
+  });
+
   it("skips cleanup once the source is turned off for the run", async () => {
     const { transport, deleted, ready } = setup({
       createFails: { [resourceOf(widgets)]: NOT_ENABLED },

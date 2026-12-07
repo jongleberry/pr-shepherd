@@ -4,7 +4,7 @@ vi.mock("./client.mts", () => ({ graphql: vi.fn() }));
 vi.mock("./rest-http.mts", () => ({ rest: vi.fn() }));
 
 import { graphql } from "./client.mts";
-import { prKey, readPrStates, type PrRef } from "./pr-states.mts";
+import { readPrStates, type PrRef } from "./pr-states.mts";
 import { rest } from "./rest-http.mts";
 import { runWithGithubTransport } from "./transport.mts";
 
@@ -20,39 +20,39 @@ describe("readPrStates", () => {
     expect(graphql).not.toHaveBeenCalled();
   });
 
-  it("reads many PRs in one aliased GraphQL query and leaves unreadable ones out", async () => {
-    vi.mocked(graphql).mockResolvedValue({
-      data: {
-        r0: { pullRequest: { state: "MERGED" } },
-        r1: { pullRequest: { state: "OPEN" } },
-        r2: null,
-        r3: { pullRequest: null },
-        r4: { pullRequest: { state: "SOMETHING" } },
-      },
-    } as never);
+  it("reads each repository in one query bound to its owner and name, leaving unreadable PRs out", async () => {
+    vi.mocked(graphql)
+      .mockResolvedValueOnce({
+        data: { repository: { s0: { state: "MERGED" }, s1: { state: "OPEN" }, s2: null } },
+      } as never)
+      .mockResolvedValueOnce({ data: { repository: null } } as never)
+      .mockResolvedValueOnce({
+        data: { repository: { s0: { state: "SOMETHING" } } },
+      } as never);
     const refs = [
       ref("Acme", "Widgets", 1),
-      ref("acme", "gadgets", 2),
-      ref("hidden", "repo", 3),
-      ref("acme", "gone", 4),
+      ref("acme", "widgets", 2),
+      ref("acme", "widgets", 3),
+      ref("hidden", "repo", 4),
       ref("acme", "odd", 5),
     ];
     const states = await runWithGithubTransport("graphql", () => readPrStates(refs));
-    expect(graphql).toHaveBeenCalledOnce();
+    expect(graphql).toHaveBeenCalledTimes(3);
     const [query, vars, options] = vi.mocked(graphql).mock.calls[0]!;
-    expect(query).toContain("r4: repository(owner: $o4, name: $n4)");
-    expect(vars).toMatchObject({ o0: "Acme", n0: "Widgets", p0: 1, p4: 5 });
+    expect(query).toContain("repository(owner: $owner, name: $name)");
+    expect(query).toContain("s2: pullRequest(number: $p2)");
+    expect(vars).toEqual({ owner: "Acme", name: "Widgets", p0: 1, p1: 2, p2: 3 });
     expect(options).toEqual({ allowPartialData: true });
+    expect(vi.mocked(graphql).mock.calls[1]![1]).toMatchObject({ owner: "hidden", name: "repo" });
     expect(states).toEqual(
       new Map([
-        [prKey(refs[0]!), "MERGED"],
-        [prKey(refs[1]!), "OPEN"],
+        ["acme/widgets#1", "MERGED"],
+        ["acme/widgets#2", "OPEN"],
       ]),
     );
-    expect(prKey(refs[0]!)).toBe("acme/widgets#1");
   });
 
-  it("splits a long list into several queries", async () => {
+  it("splits a long repository into several queries", async () => {
     vi.mocked(graphql).mockResolvedValue({ data: {} } as never);
     const refs = Array.from({ length: 85 }, (_, index) => ref("acme", "widgets", index + 1));
     await runWithGithubTransport("graphql", () => readPrStates(refs));

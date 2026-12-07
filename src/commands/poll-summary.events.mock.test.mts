@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventTransport, TransportResult } from "../events/types.mts";
 
@@ -24,6 +25,7 @@ vi.mock("../log/log-file.mts", () => ({ appendEntry: vi.fn() }));
 import { row } from "../../test-helpers/commands/poll-summary-stack.test-support.mts";
 import { createHookHarnessTransport } from "../events/hook-harness.mts";
 import { fetchPollSummary } from "../github/poll-summary.mts";
+import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { runAggregatePoll } from "./poll-summary.mts";
 
 const mockFetch = vi.mocked(fetchPollSummary);
@@ -61,6 +63,40 @@ afterEach(() => {
 });
 
 describe("runAggregatePoll with hook-harness events", () => {
+  it("tells the source about layers merged after their stack disappeared", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        selection: { kind: "stack", anchor: 2, stackNumber: 1, stackSize: 2 },
+        prs: [1, 2].map((pr) =>
+          row(pr, pr, {
+            action: "wait",
+            state: "OPEN",
+            readyReceipt: true,
+            isInMergeQueue: true,
+            stack: { number: 1, size: 2, position: pr, baseRefName: "main" },
+          }),
+        ),
+      } as never)
+      .mockRejectedValueOnce(
+        new ShepherdError("PR #2 is not part of a native GitHub stack", EXIT.UNAVAILABLE),
+      )
+      .mockResolvedValueOnce(summary("cancel") as never);
+    const done = runAggregatePoll({
+      prNumbers: [],
+      stackPrNumber: 2,
+      untilTerminal: true,
+      targetRepository: opts.targetRepository,
+      intervalSeconds: 120,
+      timeoutSeconds: 600,
+    });
+    for (let turn = 0; turn < 20; turn += 1) await vi.advanceTimersByTimeAsync(60_000);
+    await done;
+    expect(transport.finish).toHaveBeenLastCalledWith([
+      { repo: "acme/widgets", pr: 1 },
+      { repo: "acme/widgets", pr: 2 },
+    ]);
+  });
+
   it("tells the source which PRs of each tick are merged or closed", async () => {
     mockFetch
       .mockResolvedValueOnce({

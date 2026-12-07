@@ -6,6 +6,7 @@ import {
 import { errorToExitCode, EXIT } from "../exit-codes.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { parseGithubTransport } from "../github/transport-mode.mts";
+import { acquirePruneLock, releasePruneLock } from "../state/prune-lock.mts";
 import { getFlag } from "./args.mts";
 import { maybePrintHelp, USAGE } from "./help.mts";
 import { rejectUnknownFlags } from "./unknown-flags.mts";
@@ -28,6 +29,9 @@ export async function handleSubscriptions(args: string[]): Promise<void> {
   const rest = args.slice(1);
   if (maybePrintHelp(rest, "subscriptions prune")) return;
   if (rejectUnknownFlags(rest, "subscriptions prune", [])) return;
+  for (const flag of ["--format", "--transport"]) {
+    if (rest.at(-1) === flag) return usageError(`${flag} requires a value.`);
+  }
   const format = getFlag(rest, "--format") ?? "text";
   if (format !== "text" && format !== "json") {
     return usageError(`--format must be "text" or "json".`);
@@ -57,6 +61,17 @@ export async function handleSubscriptions(args: string[]): Promise<void> {
   if (given !== undefined && scope === undefined) {
     return usageError(`"${given}" is not an owner or owner/repo.`);
   }
+  const lock = acquirePruneLock();
+  if (!lock.acquired) {
+    const { pid } = lock.holder;
+    process.stdout.write(
+      format === "json"
+        ? `${JSON.stringify({ busy: true, pid })}\n`
+        : `another subscriptions prune is running (pid ${pid})\n`,
+    );
+    process.exitCode = EXIT.TEMPFAIL;
+    return;
+  }
   try {
     const result = await runWithGithubTransport(transport, () => runSubscriptionsPrune(scope));
     process.stdout.write(
@@ -65,5 +80,7 @@ export async function handleSubscriptions(args: string[]): Promise<void> {
   } catch (error) {
     process.stderr.write(`pr-shepherd: subscriptions prune: ${String(error)}\n`);
     process.exitCode = errorToExitCode(error);
+  } finally {
+    releasePruneLock();
   }
 }

@@ -17,11 +17,18 @@ export function createSubscriptionLedger(spawn: GhSpawn) {
   const finished = new Set<string>();
   const cleanups = new Set<Promise<void>>();
 
-  /** No id is known for this PR: delete every subscription on it that the account holds. */
-  async function deleteAllOn(resource: string): Promise<void> {
+  /**
+   * No id is known for this PR: delete every subscription on it that the account holds. A PR
+   * watched again while the list was pending is open, so its subscriptions are left alone. URLs
+   * compare case-insensitively, since the CLI spelling of the repository can differ from gh's.
+   */
+  async function deleteAllOn(key: string, resource: string): Promise<void> {
     const listed = await listSubscriptions(spawn);
-    if ("failure" in listed) return;
-    for (const row of listed.rows) if (row.resourceUrl === resource) unsubscribe(spawn, row.id);
+    if ("failure" in listed || !finished.has(key)) return;
+    const wanted = resource.toLowerCase();
+    for (const row of listed.rows) {
+      if (row.resourceUrl.toLowerCase() === wanted) unsubscribe(spawn, row.id);
+    }
   }
 
   return {
@@ -41,9 +48,10 @@ export function createSubscriptionLedger(spawn: GhSpawn) {
         unsubscribe(spawn, known.id);
         return;
       }
-      const cleanup: Promise<void> = deleteAllOn(`https://github.com/${repo}/pull/${pr}`).finally(
-        () => cleanups.delete(cleanup),
-      );
+      const cleanup: Promise<void> = deleteAllOn(
+        key,
+        `https://github.com/${repo}/pull/${pr}`,
+      ).finally(() => cleanups.delete(cleanup));
       cleanups.add(cleanup);
     },
     async drain(): Promise<void> {

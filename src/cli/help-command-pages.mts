@@ -220,6 +220,10 @@ Flags:
 
 Output: each deleted subscription (id, repository, PR) and the number kept. A subscription that
 could not be deleted is listed as failed; gh unavailable or failing to list exits 69.
+
+Only one prune runs per machine. While another holds the lock (a file in the root of the state
+directory), this one lists and deletes nothing, prints "another subscriptions prune is running
+(pid N)" (JSON: {"busy":true,"pid":N}), and exits 75. A lock left by a dead process is taken over.
 --help, -h                      Print this help and exit before any I/O.`,
 
   playbook: `pr-shepherd playbook

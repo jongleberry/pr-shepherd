@@ -8,6 +8,9 @@ vi.mock("../commands/subscriptions-prune.mts", async (importOriginal) => ({
 
 import { runSubscriptionsPrune } from "../commands/subscriptions-prune.mts";
 import { helpKeyForArgs, USAGE } from "./help.mts";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { resolveStateBase } from "../state/base.mts";
 import { handleSubscriptions } from "./subscriptions-handler.mts";
 
 let stdout: string[];
@@ -62,6 +65,8 @@ describe("subscriptions prune command", () => {
     ["an empty repo", ["prune", "acme/"]],
     ["two scopes", ["prune", "acme", "other"]],
     ["a bad format", ["prune", "--format", "yaml"]],
+    ["a trailing --format with no value", ["prune", "--format"]],
+    ["a trailing --transport with no value", ["prune", "acme", "--transport"]],
     ["a bad transport", ["prune", "--transport", "carrier-pigeon"]],
     ["an unknown flag", ["prune", "--all"]],
     ["no subcommand", []],
@@ -87,5 +92,34 @@ describe("subscriptions prune command", () => {
     await handleSubscriptions(["prune"]);
     expect(process.exitCode).toBe(69);
     expect(stderr.join("")).toContain("gh event subscription list failed: no login");
+  });
+
+  describe("machine lock", () => {
+    const lockFile = () => join(resolveStateBase(), "subscriptions-prune.lock.json");
+
+    it("releases the lock after a prune, and after one that fails", async () => {
+      await handleSubscriptions(["prune"]);
+      expect(existsSync(lockFile())).toBe(false);
+      vi.mocked(runSubscriptionsPrune).mockRejectedValue(new Error("boom"));
+      await handleSubscriptions(["prune"]);
+      expect(existsSync(lockFile())).toBe(false);
+    });
+
+    it("lists and deletes nothing while another prune holds it, and says whose it is", async () => {
+      await handleSubscriptions(["prune"]);
+      writeFileSync(lockFile(), JSON.stringify({ pid: 424242, flags: [] }));
+      vi.spyOn(process, "kill").mockImplementation((() => true) as never);
+      stdout.length = 0;
+      process.exitCode = undefined;
+      vi.mocked(runSubscriptionsPrune).mockClear();
+      await handleSubscriptions(["prune"]);
+      expect(stdout.join("")).toBe("another subscriptions prune is running (pid 424242)\n");
+      expect(process.exitCode).toBe(75);
+      stdout.length = 0;
+      await handleSubscriptions(["prune", "--format", "json"]);
+      expect(JSON.parse(stdout.join(""))).toEqual({ busy: true, pid: 424242 });
+      expect(runSubscriptionsPrune).not.toHaveBeenCalled();
+      expect(JSON.parse(readFileSync(lockFile(), "utf8")).pid).toBe(424242);
+    });
   });
 });

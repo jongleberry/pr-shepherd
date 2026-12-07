@@ -19,34 +19,37 @@ export const prKey = ({ owner, repo, pr }: PrRef): string =>
 const asState = (value: unknown): PrState | undefined =>
   value === "OPEN" || value === "CLOSED" || value === "MERGED" ? value : undefined;
 
-type StatesResponse = Record<string, { pullRequest?: { state?: string } | null } | null>;
+type StatesResponse = { repository?: Record<string, { state?: string } | null> | null };
 
+/**
+ * One query per repository, with `owner` and `name` variables, so credential selection sees the
+ * repository it reads: a GitHub App covering it is used there, and the user's token elsewhere.
+ */
 async function graphqlStates(refs: readonly PrRef[]): Promise<Map<string, PrState>> {
   const states = new Map<string, PrState>();
-  for (let start = 0; start < refs.length; start += CHUNK) {
-    const chunk = refs.slice(start, start + CHUNK);
-    const declarations = chunk.map((_, i) => `$o${i}: String!, $n${i}: String!, $p${i}: Int!`);
-    const fields = chunk.map(
-      (_, i) =>
-        `r${i}: repository(owner: $o${i}, name: $n${i}) { pullRequest(number: $p${i}) { state } }`,
-    );
-    const vars = Object.fromEntries(
-      chunk.flatMap(({ owner, repo, pr }, i) => [
-        [`o${i}`, owner],
-        [`n${i}`, repo],
-        [`p${i}`, pr],
-      ]),
-    );
-    // An inaccessible repository or PR comes back null with a partial error: left unread.
-    const { data } = await graphql<StatesResponse>(
-      `query(${declarations.join(", ")}) { ${fields.join(" ")} }`,
-      vars,
-      { allowPartialData: true },
-    );
-    chunk.forEach((ref, i) => {
-      const state = asState(data[`r${i}`]?.pullRequest?.state);
-      if (state) states.set(prKey(ref), state);
-    });
+  const byRepo = Map.groupBy(refs, ({ owner, repo }) => `${owner}/${repo}`.toLowerCase());
+  for (const group of byRepo.values()) {
+    const { owner, repo } = group[0]!;
+    for (let start = 0; start < group.length; start += CHUNK) {
+      const chunk = group.slice(start, start + CHUNK);
+      const declarations = chunk.map((_, i) => `$p${i}: Int!`);
+      const fields = chunk.map((_, i) => `s${i}: pullRequest(number: $p${i}) { state }`);
+      const vars = {
+        owner,
+        name: repo,
+        ...Object.fromEntries(chunk.map(({ pr }, i) => [`p${i}`, pr])),
+      };
+      // An inaccessible repository or PR comes back null with a partial error: left unread.
+      const { data } = await graphql<StatesResponse>(
+        `query($owner: String!, $name: String!, ${declarations.join(", ")}) { repository(owner: $owner, name: $name) { ${fields.join(" ")} } }`,
+        vars,
+        { allowPartialData: true },
+      );
+      chunk.forEach((ref, i) => {
+        const state = asState(data.repository?.[`s${i}`]?.state);
+        if (state) states.set(prKey(ref), state);
+      });
+    }
   }
   return states;
 }
