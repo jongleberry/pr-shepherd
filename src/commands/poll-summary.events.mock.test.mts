@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { blockQuietPoll } from "../../test-helpers/events/quiet-poll.test-support.mts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventTransport, TransportResult } from "../events/types.mts";
 
@@ -60,8 +61,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   polls = [{ events: [] }];
   transport = {
-    intervalMs: 15_000,
-    poll: vi.fn(async () => (polls.length > 1 ? polls.shift()! : polls[0]!)),
+    poll: vi.fn(async (_scopes, waitMs) => {
+      await blockQuietPoll(waitMs);
+      return polls.length > 1 ? polls.shift()! : polls[0]!;
+    }),
     finish: vi.fn(),
     close: vi.fn(),
   };

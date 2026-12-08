@@ -21,23 +21,30 @@ export const hit: EventEnvelope = {
 };
 export const miss = (id: string): EventEnvelope => ({ ...hit, id, prs: [99] });
 
-/** A virtual clock: sleeping advances time, and so does a blocking transport's wait. */
+/**
+ * A virtual clock: sleeping advances time. The transport blocks like a real one: a poll with no
+ * new `hit` returns after at most `QUIET_POLL_MS`, and one with a new `hit` returns at once.
+ */
+const QUIET_POLL_MS = 15_000;
 type WaitRequest = Parameters<ReturnType<typeof createEventWaiter>["wait"]>[0];
 
 export function harness(
   script: Array<TransportResult | ((scopes: OwnerScope[], waitMs: number) => TransportResult)>,
-  { intervalMs = 15_000, fallbackMs = 300_000 } = {},
+  { fallbackMs = 300_000 } = {},
 ) {
   let clock = 1_000_000;
   const notes: string[] = [];
   const polls: Array<{ at: number; scopes: OwnerScope[]; waitMs: number }> = [];
+  const delivered = new Set<string>();
   const transport: EventTransport = {
-    intervalMs,
     async poll(scopes, waitMs) {
       polls.push({ at: clock, scopes, waitMs });
       const next = script.length > 1 ? script.shift()! : script[0]!;
-      if (intervalMs === 0) clock += waitMs;
-      return typeof next === "function" ? next(scopes, waitMs) : next;
+      const result = typeof next === "function" ? next(scopes, waitMs) : next;
+      if (!result.events.some((event) => event === hit && !delivered.has(event.id)))
+        clock += Math.min(QUIET_POLL_MS, waitMs);
+      for (const event of result.events) delivered.add(event.id);
+      return result;
     },
     close: vi.fn(),
   };

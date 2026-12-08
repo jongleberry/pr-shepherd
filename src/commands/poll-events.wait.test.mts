@@ -1,3 +1,4 @@
+import { elapseQuietPoll } from "../../test-helpers/events/quiet-poll.test-support.mts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventTransport, TransportResult } from "../events/types.mts";
 
@@ -36,8 +37,10 @@ let stderr: ReturnType<typeof vi.spyOn>;
 
 function fakeTransport(results: TransportResult[]): EventTransport {
   return {
-    intervalMs: 15_000,
-    poll: vi.fn(async () => (results.length > 1 ? results.shift()! : results[0]!)),
+    poll: vi.fn(async (_scopes, waitMs) => {
+      elapseQuietPoll(waitMs);
+      return results.length > 1 ? results.shift()! : results[0]!;
+    }),
     close: vi.fn(),
   };
 }
@@ -176,7 +179,7 @@ describe("pauseBeforeNextTick", () => {
   it("does not break for a short window when events are engaged", async () => {
     const events = await enabled([{ events: [] }]);
     expect(await pauseBeforeNextTick({ ...base, events, remainingMs: 30_000 })).toBe(true);
-    expect(sleep).toHaveBeenCalledWith(15_000);
+    expect(sleep).not.toHaveBeenCalled();
   });
 
   it("falls back to plain handling once the owner is uncovered", async () => {

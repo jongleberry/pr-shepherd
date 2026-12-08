@@ -13,7 +13,6 @@ import { finishEnded, withPollEvents, type PollEvents } from "./poll-events.mts"
 function useTransport(extra: Partial<EventTransport>): EventTransport {
   const order: string[] = [];
   const transport: EventTransport = {
-    intervalMs: 0,
     poll: vi.fn(async () => ({ events: [] })),
     close: vi.fn(() => void order.push("close")),
     ...extra,

@@ -1,3 +1,4 @@
+import { elapseQuietPoll } from "../../test-helpers/events/quiet-poll.test-support.mts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventTransport, TransportResult } from "../events/types.mts";
 
@@ -23,8 +24,10 @@ let stderr: ReturnType<typeof vi.spyOn>;
 
 function fakeTransport(results: TransportResult[]): EventTransport {
   return {
-    intervalMs: 15_000,
-    poll: vi.fn(async () => (results.length > 1 ? results.shift()! : results[0]!)),
+    poll: vi.fn(async (_scopes, waitMs) => {
+      elapseQuietPoll(waitMs);
+      return results.length > 1 ? results.shift()! : results[0]!;
+    }),
     close: vi.fn(),
   };
 }

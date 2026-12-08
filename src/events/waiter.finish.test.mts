@@ -9,7 +9,7 @@ const waiterOver = (transport: EventTransport) =>
     deps: { now: () => 0, sleep: async () => {} },
     note: () => {},
   });
-const base: EventTransport = { intervalMs: 0, poll: async () => ({ events: [] }), close: vi.fn() };
+const base: EventTransport = { poll: async () => ({ events: [] }), close: vi.fn() };
 
 describe("EventWaiter subscription cleanup", () => {
   it("passes finish, kept, and drain through to the transport", async () => {

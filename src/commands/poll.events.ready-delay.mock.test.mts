@@ -1,3 +1,4 @@
+import { blockQuietPoll } from "../../test-helpers/events/quiet-poll.test-support.mts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IterateResult } from "../types.mts";
 vi.mock("./iterate/index.mts", () => ({ runIterate: vi.fn() }));
@@ -30,8 +31,10 @@ const result = (action: string, extra: object = {}): IterateResult =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(createHookHarnessTransport).mockResolvedValue({
-    intervalMs: 15_000,
-    poll: vi.fn(async () => ({ events: [] })),
+    poll: vi.fn(async (_scopes, waitMs) => {
+      await blockQuietPoll(waitMs);
+      return { events: [] };
+    }),
     close: vi.fn(),
   });
 });

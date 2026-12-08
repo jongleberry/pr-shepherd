@@ -65,7 +65,6 @@ describe("createHookHarnessTransport startup", () => {
 describe("poll", () => {
   it("waits on the union of owners, repos and filters without payloads or its own settle", async () => {
     const transport = await createHookHarnessTransport(5_000);
-    expect(transport.intervalMs).toBe(0);
     const events = [{ id: "e", event: "push" }];
     vi.mocked(waitForEvents).mockResolvedValue(done({ events }) as never);
     const result = await transport.poll(
@@ -130,7 +129,7 @@ describe("poll", () => {
     const transport = await createHookHarnessTransport(0);
     vi.mocked(waitForEvents).mockRejectedValueOnce(new BadRequestError(400, "bad"));
     expect((await transport.poll([scope("a", [], 1)], 1)).unhealthy).toBe(
-      "relay request failed (BadRequestError)",
+      "relay request failed (BadRequestError, HTTP 400)",
     );
     vi.mocked(waitForEvents).mockRejectedValueOnce("odd");
     expect((await transport.poll([scope("a", [], 1)], 1)).unhealthy).toBe(
