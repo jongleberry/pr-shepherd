@@ -1,3 +1,4 @@
+import type { EventSubscription } from "../types/event-subscription.mts";
 import { createHealth, ownerOf } from "./health.mts";
 import { filtersFor } from "./filters.mts";
 import { matchesAny } from "./matcher.mts";
@@ -5,7 +6,6 @@ import type {
   EventDeps,
   EventEnvelope,
   EventTransport,
-  KeptSubscription,
   OwnerScope,
   WatchTarget,
 } from "./types.mts";
@@ -49,7 +49,7 @@ export interface EventWaiter {
   wait(request: WaitRequest): Promise<WaitOutcome>;
   /** Report merged or closed PRs so the source can clean up their subscriptions. */
   finish(targets: readonly WatchTarget[]): void;
-  kept(): KeptSubscription[];
+  kept(): EventSubscription[];
   /** Let pending `finish` cleanups complete before `close`. */
   drain(): Promise<void>;
   close(): void;

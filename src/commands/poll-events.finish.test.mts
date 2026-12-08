@@ -54,6 +54,33 @@ describe("withPollEvents subscription lifecycle", () => {
     expect(result).toEqual({ pr: 3, eventSubscriptions: [{ repo: "a/b", pr: 3, id: "sub_1" }] });
   });
 
+  it("reads the kept subscriptions after the source closed, so a lookup finishing in the drain counts", async () => {
+    const order: string[] = [];
+    useTransport({
+      drain: vi.fn(async () => void order.push("drain")),
+      close: vi.fn(() => void order.push("close")),
+      kept: () => {
+        order.push("kept");
+        return [{ repo: "a/b", pr: 3, id: "sub_late" }];
+      },
+    });
+    const result = await withPollEvents(false, async () => ({ pr: 3 }));
+    expect(order).toEqual(["drain", "close", "kept"]);
+    expect(result).toEqual({ pr: 3, eventSubscriptions: [{ repo: "a/b", pr: 3, id: "sub_late" }] });
+  });
+
+  it("closes the source and rethrows when the poll fails, reading nothing kept", async () => {
+    const kept = vi.fn(() => []);
+    const transport = useTransport({ kept });
+    await expect(
+      withPollEvents(false, async () => {
+        throw new Error("poll failed");
+      }),
+    ).rejects.toThrow("poll failed");
+    expect(transport.close).toHaveBeenCalledOnce();
+    expect(kept).not.toHaveBeenCalled();
+  });
+
   it("leaves the result alone when nothing was kept", async () => {
     useTransport({ kept: () => [] });
     const body = { pr: 3 };

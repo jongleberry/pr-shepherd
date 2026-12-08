@@ -67,6 +67,8 @@ interface FakeGh {
   missing?: boolean;
   /** Keep each `list` running in `pending` until the test answers it. */
   holdList?: boolean;
+  /** Keep each successful `create` running in `pending` until the test answers it. */
+  holdCreate?: boolean;
   /** What `list` prints instead of the `existing` JSON. */
   listOutput?: string;
   /** `spawn` throws for this `gh event` subcommand (`listen`, or `subscription` for list/create). */
@@ -106,7 +108,8 @@ export function setup(fake: FakeGh = {}) {
         else {
           const id = `sub_${resource.split("/").at(-1)}`;
           created.push(id);
-          child.succeed(JSON.stringify({ id }));
+          if (fake.holdCreate) pending.push(child);
+          else child.succeed(JSON.stringify({ id }));
         }
       }
       return child;
