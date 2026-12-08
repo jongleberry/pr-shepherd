@@ -13,8 +13,10 @@ import {
 } from "./list-formatters.mts";
 import { BODY_TRUNCATE_MAX_CHARS } from "./body-truncate.mts";
 import { numberInstructions } from "./iterate-instructions.mts";
-import { renderCheckAnnotation } from "./triage-formatter-extra.mts";
-import { renderFailingCheckBullets } from "./failing-check-bullets.mts";
+import {
+  renderCheckAnnotationSections,
+  renderFailingCheckBullets,
+} from "./failing-check-bullets.mts";
 import { renderStalledCheckLines } from "./stalled-check-format.mts";
 import { renderInProgressRun } from "./in-progress-run-format.mts";
 import { isFailingAgentCheck } from "../checks/conclusions.mts";
@@ -116,28 +118,7 @@ export function formatTriageResult(
     sections.push(renderFailingCheckBullets(failingChecks));
   }
 
-  const annotatedChecks = result.triage.checks
-    .map((ch) => ({
-      ch,
-      rendered: (ch.annotations ?? [])
-        .map((a) => renderCheckAnnotation(a, ch.logExcerpt))
-        .filter((s): s is string => s !== null),
-    }))
-    .filter(({ rendered }) => rendered.length > 0);
-  if (annotatedChecks.length > 0) {
-    sections.push("## Check annotations");
-    for (const { ch, rendered } of annotatedChecks) {
-      const workflowPrefix = ch.workflowName ? `${ch.workflowName} › ` : "";
-      const jobLabel = ch.jobName ? ch.jobName : ch.name;
-      const locator = ch.runId
-        ? `\`${ch.runId}\``
-        : ch.detailsUrl
-          ? `external \`${ch.detailsUrl}\``
-          : "(no runId)";
-      sections.push(`### ${locator} — \`${workflowPrefix}${jobLabel}\``);
-      sections.push(rendered.join("\n\n"));
-    }
-  }
+  sections.push(...renderCheckAnnotationSections(result.triage.checks));
 
   if (result.triage.stalledChecks) {
     sections.push("## Unstarted checks");

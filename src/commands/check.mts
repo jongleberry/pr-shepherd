@@ -126,6 +126,8 @@ type CheckOptions = GlobalOptions & {
   autoResolve?: boolean;
   autoMinimizeSuppressed?: boolean;
   skipTriage?: boolean;
+  /** Internal: a fresh read found the set-aside conditions no longer hold; keep queue failures blocking. */
+  keepQueueFailures?: boolean;
   persistSeen?: boolean;
   fingerprintCache?: boolean;
   merge?: boolean;
@@ -330,8 +332,12 @@ async function runScopedCheck(
     requiredContexts: unreported.requiredContexts,
   });
   const setAsideQueueChecks = await setAsideRemovedQueueChecks({
-    eligible: firstRemovalOnBaseTip && !opts.skipTriage,
-    conflicts: mergeStatus.status === "CONFLICTS",
+    eligible: firstRemovalOnBaseTip && !opts.skipTriage && !opts.keepQueueFailures,
+    mergeState: mergeStatus.status,
+    queueRoute: Boolean(
+      mergeStatus.mergeRequirements?.mergeQueue?.required ||
+      mergeStatus.mergeRequirements?.mergeQueue?.enabled,
+    ),
     queueChecks: classifiedQueueChecks,
     removedCommitOid: latestRemoval?.beforeCommitOid,
     repo,
@@ -384,12 +390,21 @@ async function runScopedCheck(
     batchData.reviewThreads,
     partition.suppressedThreadReplyIds,
   );
-  const merged = await attachAndMergeCheckAnnotations(
-    { passing, failing: triagedBase, skipped, filtered },
+  // The set-aside queue checks keep their annotations, apart from the CI verdict and the
+  // triage work the PR's own failures drive.
+  const asideCount = setAsideQueueChecks?.length ?? 0;
+  const mergedWithAside = await attachAndMergeCheckAnnotations(
+    { passing, failing: [...triagedBase, ...(setAsideQueueChecks ?? [])], skipped, filtered },
     seenMap,
     prNumber,
     { stateKey, headSha: batchData.headRefOid },
   );
+  const merged = {
+    ...mergedWithAside,
+    failing: mergedWithAside.failing.slice(0, mergedWithAside.failing.length - asideCount),
+  };
+  const removedQueueChecks =
+    asideCount > 0 ? mergedWithAside.failing.slice(-asideCount) : undefined;
   const minimizedCommentCandidates = batchData.comments.filter(
     (c) => c.isMinimized && !partition.suppressedCommentIds.has(c.id),
   );
@@ -600,6 +615,16 @@ async function runScopedCheck(
       }
       return terminal;
     }
+    // The refresh found a merge state the queue would not accept (BEHIND, a conflict): the
+    // removal's failure must stay visible, so read again with it blocking.
+    if (removedQueueChecks && mergeStatus.status !== "CLEAN")
+      return runScopedCheck(
+        { ...opts, fingerprintCache: false, keepQueueFailures: true },
+        context,
+        repo,
+        prNumber,
+        stateKey,
+      );
   }
 
   // Mirrors the deferral gate in commands/iterate/index.mts exactly (via the shared
@@ -875,7 +900,7 @@ async function runScopedCheck(
       ...deniedRuleAutoResolveThreadIds,
       ...deniedRuleAutoResolveReviewSummaryIds,
     ]),
-    ...(setAsideQueueChecks && { removedQueueChecks: setAsideQueueChecks }),
+    ...(removedQueueChecks && { removedQueueChecks }),
     ...(hasQueueState && {
       mergeQueue: {
         enabled: Boolean(batchData.isMergeQueueEnabled),

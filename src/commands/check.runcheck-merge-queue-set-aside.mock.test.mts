@@ -2,8 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   registerHooks,
   BASE_OPTS,
+  annotationBatch,
   makeBatchData,
+  mockFetchCheckRunAnnotationsBatch,
   mockFetchPrBatch,
+  mockGetMergeableState,
 } from "../../test-helpers/commands/check.test-support.mts";
 import { runCheck } from "./check.mts";
 import type { CheckRun } from "../types.mts";
@@ -94,6 +97,9 @@ describe("runCheck — first removal on the current base tip", () => {
     ["a base tip that is unknown", { baseTipOid: undefined }],
     ["a person's dequeue", { latestMergeQueueRemoval: { ...removal, reason: "manual" } }],
     ["a merge conflict", { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" }],
+    ["a branch GitHub reports BEHIND", { mergeStateStatus: "BEHIND" }],
+    ["a PR GitHub reports BLOCKED (a missing approval)", { mergeStateStatus: "BLOCKED" }],
+    ["a base that no longer uses the merge queue", { isMergeQueueEnabled: false }],
     [
       "a queue commit without an id",
       { latestMergeQueueRemoval: { ...removal, beforeCommitOid: undefined } },
@@ -120,5 +126,47 @@ describe("runCheck — first removal on the current base tip", () => {
     const report = await check({}, { ...BASE_OPTS, skipTriage: true });
 
     expect(report.removedQueueChecks).toBeUndefined();
+  });
+
+  it("reads again with the failure blocking when the READY refresh finds the branch BEHIND", async () => {
+    mockGetMergeableState.mockResolvedValue({ mergeable: "MERGEABLE", mergeStateStatus: "BEHIND" });
+
+    const report = await check();
+
+    expect(report.removedQueueChecks).toBeUndefined();
+    expect(report.checks.failing.map((c) => c.name)).toEqual(["CI / tests"]);
+    expect(report.status).toBe("FAILING");
+  });
+
+  it("keeps the annotations of every set-aside check", async () => {
+    mockFetchCheckRunAnnotationsBatch.mockResolvedValue(
+      annotationBatch("CR_sibling", [
+        {
+          id: "check_annotation_1",
+          path: "src/a.mts",
+          startLine: 3,
+          endLine: 3,
+          level: "FAILURE",
+          message: "Expected a number",
+        },
+      ]),
+    );
+    const sibling = {
+      ...queueCheck,
+      id: "CR_sibling",
+      name: "CI / lint",
+      runId: null,
+      logExcerpt: undefined,
+      hasAnnotations: true,
+      annotationCount: 1,
+    };
+
+    const report = await check({ removedMergeQueueChecks: [queueCheck, sibling] });
+
+    expect(report.removedQueueChecks?.map((c) => c.name)).toEqual(["CI / tests", "CI / lint"]);
+    expect(report.removedQueueChecks?.[1]?.annotations).toEqual([
+      expect.objectContaining({ id: "check_annotation_1" }),
+    ]);
+    expect(report.checks.failing).toEqual([]);
   });
 });

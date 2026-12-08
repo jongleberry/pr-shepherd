@@ -2,6 +2,7 @@ import { renderRelatedJobLines } from "./related-jobs-format.mts";
 import { renderPendingDeploymentLines } from "./pending-deployments-format.mts";
 import { renderWorkflowElsewhereLines } from "./workflow-elsewhere-format.mts";
 import { blockquote } from "./list-formatters.mts";
+import { renderCheckAnnotation } from "./triage-formatter-extra.mts";
 import type { AgentCheck } from "../types.mts";
 
 function indentBlockquote(body: string, indent: string): string {
@@ -55,4 +56,30 @@ export function renderFailingCheckBullets(failingChecks: AgentCheck[]): string {
     return lines.join("\n");
   });
   return bullets.join("\n\n");
+}
+
+/** The `## Check annotations` section for checks with unseen annotations; empty when none. */
+export function renderCheckAnnotationSections(checks: AgentCheck[]): string[] {
+  const annotated = checks
+    .map((ch) => ({
+      ch,
+      rendered: (ch.annotations ?? [])
+        .map((a) => renderCheckAnnotation(a, ch.logExcerpt))
+        .filter((s): s is string => s !== null),
+    }))
+    .filter(({ rendered }) => rendered.length > 0);
+  if (annotated.length === 0) return [];
+  const sections = ["## Check annotations"];
+  for (const { ch, rendered } of annotated) {
+    const workflowPrefix = ch.workflowName ? `${ch.workflowName} › ` : "";
+    const jobLabel = ch.jobName ? ch.jobName : ch.name;
+    const locator = ch.runId
+      ? `\`${ch.runId}\``
+      : ch.detailsUrl
+        ? `external \`${ch.detailsUrl}\``
+        : "(no runId)";
+    sections.push(`### ${locator} — \`${workflowPrefix}${jobLabel}\``);
+    sections.push(rendered.join("\n\n"));
+  }
+  return sections;
 }

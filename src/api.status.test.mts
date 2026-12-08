@@ -234,7 +234,10 @@ const HEAD_PUSHED_AT = "2026-10-09T00:00:00Z";
 const REMOVED_AT = "2026-10-09T01:00:00Z";
 
 /** A READY head whose first queue removal sat on the base's live tip, with one failed queue check. */
-function removedFromQueuePr(history: Array<{ createdAt: string; parents?: string[] }>) {
+function removedFromQueuePr(
+  history: Array<{ createdAt: string; parents?: string[] }>,
+  overrides: Record<string, unknown> = {},
+) {
   const removed = (parents: string[]) => ({
     oid: "q".repeat(40),
     parents: { nodes: parents.map((oid) => ({ oid })) },
@@ -307,6 +310,7 @@ function removedFromQueuePr(history: Array<{ createdAt: string; parents?: string
         beforeCommit: removed(entry.parents ?? [BASE_TIP, HEAD]),
       })),
     },
+    ...overrides,
   });
 }
 
@@ -336,6 +340,21 @@ describe("createPrShepherd().status after a queue removal on the base tip", () =
     const result = await status();
     expect(result.action).toBe("triage");
     expect(result).not.toHaveProperty("removedQueueChecks");
+    expect(listing(stateDir)).toEqual([]);
+    expect(mutations()).toEqual([]);
+  });
+
+  it.each([
+    ["GitHub reports the branch BEHIND", { mergeStateStatus: "BEHIND" }],
+    ["GitHub reports the PR BLOCKED by a missing approval", { mergeStateStatus: "BLOCKED" }],
+    ["the base no longer uses the merge queue", { isMergeQueueEnabled: false }],
+  ])("returns triage, not merge, when %s", async (_name, overrides) => {
+    raw = removedFromQueuePr([{ createdAt: REMOVED_AT }], overrides);
+    await serveRaw();
+    const result = await status();
+    expect(result.action).not.toBe("merge");
+    expect(result).not.toHaveProperty("removedQueueChecks");
+    expect(JSON.stringify(result)).toContain("queue-ci");
     expect(listing(stateDir)).toEqual([]);
     expect(mutations()).toEqual([]);
   });
