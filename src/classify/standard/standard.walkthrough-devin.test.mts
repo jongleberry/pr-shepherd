@@ -81,3 +81,34 @@ describe("devin-no-issues", () => {
     }
   });
 });
+
+describe("devin-superseded-reviews", () => {
+  const superseded = STANDARD_RULES["devin-superseded-reviews"]!;
+  const review = fixture("devin-superseded-review");
+
+  it("matches a superseded review with one, several, or new issues", () => {
+    for (const body of [
+      review.body,
+      variant(review.body, "found 4 potential issues", "found 1 potential issue"),
+      variant(review.body, "found 4 potential issues", "found 3 new potential issues"),
+      review.body.replaceAll("\n", "\r\n"),
+    ]) {
+      expect(superseded(item("devin-ai-integration", body, "review-summary"))).toEqual({
+        suppress: true,
+        reason: "Devin Review superseded findings summary",
+      });
+    }
+  });
+
+  it("keeps the latest report, a changed note, added text, and conversation comments visible", () => {
+    for (const body of [
+      variant(review.body, /^> \[!NOTE\][^\n]*\n[^\n]*\n\n/, ""),
+      variant(review.body, "Newer findings are available below.", "Read this first."),
+      variant(review.body, "https://app.devin.ai/review/", "https://example.com/review/"),
+      `${review.body}\n\nOne more thing: the retry loop never ends.`,
+    ]) {
+      expect(superseded(item("devin-ai-integration", body, "review-summary"))).toBeNull();
+    }
+    expect(superseded(item("devin-ai-integration", review.body, "pr-comment"))).toBeNull();
+  });
+});
