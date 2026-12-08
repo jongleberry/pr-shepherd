@@ -4,7 +4,7 @@ import { GitHubRequestError } from "./errors.mts";
 const restWithRateLimit = vi.fn();
 vi.mock("./rest-http.mts", () => ({ restWithRateLimit }));
 
-const { canonicalRepo, _resetCanonicalRepos } =
+const { canonicalRepo } =
   await vi.importActual<typeof import("./canonical-repo.mts")>("./canonical-repo.mts");
 
 // Lookups are memoized for the process, so each test asks about its own repository name.
