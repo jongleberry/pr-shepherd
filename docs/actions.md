@@ -362,9 +362,9 @@ Details (routing and escalation rules: [Native-stack merge routing](escalations.
 A bounded or looping poll on the default `events.source: gh` ([gh-events.md](gh-events.md#subscription-lifecycle)) never deletes a `gh event` subscription while its PR is open, since other listeners reuse it. When the run ends with such a subscription, the final result names it:
 
 - **JSON:** `eventSubscriptions`, an array of `{ repo, pr, id }`, on any `iterate`-shaped result (one PR), aggregate poll summary, and stack overview.
-- **Markdown:** one `**events** gh subscription \`<id>\` for #<pr> kept (PR open)`line per subscription, after the`**nextCheck**` line (or at the end of an aggregate or stack overview), and in verbose output too.
+- **Markdown:** one ``**events** gh subscription `<id>` for #<pr> kept (PR open)`` line per subscription, after the `**nextCheck**` line, or, in an aggregate or stack overview, set apart by a blank line after the last section. It also appears in verbose output.
 
-The field and lines are omitted when nothing was left in place: a PR that is merged or closed has its subscriptions deleted when the tick shows it, a source that is off or `none` leaves none, and single ticks (`iterate`, MCP, `stack --once`) never start a listener.
+The field and lines are omitted when nothing was left in place: a PR that is merged or closed has its subscriptions deleted when the tick shows it (or, once the source is off for the run, is no longer reported as kept), a source that is off or `none` leaves none, and single ticks (`iterate`, MCP, `stack --once`) never start a listener.
 
 ## Single ticks
 

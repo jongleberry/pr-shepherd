@@ -1,3 +1,5 @@
+import type { EventSubscription } from "../types/event-subscription.mts";
+
 /** The envelope fields pr-shepherd reads. Events are wake signals; payloads are never used. */
 export interface EventEnvelope {
   id: string;
@@ -42,13 +44,6 @@ export interface TransportResult {
   uncovered?: Array<{ owner: string; reason: string }>;
 }
 
-/** A subscription a run used for a PR and left in place. */
-export interface KeptSubscription {
-  repo: string;
-  pr: number;
-  id: string;
-}
-
 export interface EventTransport {
   /**
    * Prepare a wait for these scopes, starting whatever it needs. False while the transport cannot
@@ -60,7 +55,7 @@ export interface EventTransport {
   /** These PRs are merged or closed: delete the event subscriptions that exist for them. */
   finish?(targets: readonly WatchTarget[]): void;
   /** Subscriptions this run used and left in place; the PRs they belong to are still open. */
-  kept?(): KeptSubscription[];
+  kept?(): EventSubscription[];
   /** Resolve once `finish` cleanups that need a running `gh` are done, bounded. Call before `close`. */
   drain?(): Promise<void>;
   close(): void;

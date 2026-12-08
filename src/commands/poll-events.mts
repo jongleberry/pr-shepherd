@@ -1,7 +1,8 @@
 import { loadConfig } from "../config/load.mts";
 import { createTransport } from "./poll-events-transport.mts";
 import type { IterateResult, PollSummaryResult } from "../types.mts";
-import type { KeptSubscription, WatchTarget } from "../events/types.mts";
+import type { WatchTarget } from "../events/types.mts";
+import type { EventSubscription } from "../types/event-subscription.mts";
 import { createEventWaiter, type EventWaiter, type Wake } from "../events/waiter.mts";
 import { appendEntry } from "../log/log-file.mts";
 import { sleep } from "../util/sleep.mts";
@@ -31,7 +32,7 @@ export interface PollEvents {
   /** These PRs are merged or closed: the source may delete their event subscriptions. */
   finish(targets: readonly WatchTarget[]): void;
   /** Subscriptions used and left in place for PRs that are still open. */
-  kept(): KeptSubscription[];
+  kept(): EventSubscription[];
   /** Finish pending cleanups, then stop the source. */
   close(): Promise<void>;
 }
@@ -111,13 +112,17 @@ export async function withPollEvents<T>(
   run: (events: PollEvents | undefined) => Promise<T>,
 ): Promise<T> {
   const events = await createPollEvents(verbose);
+  let result: T;
   try {
-    const result = await run(events);
-    const eventSubscriptions = events?.kept() ?? [];
-    return eventSubscriptions.length > 0 ? ({ ...result, eventSubscriptions } as T) : result;
-  } finally {
+    result = await run(events);
+  } catch (error) {
     await events?.close();
+    throw error;
   }
+  // After the close: draining lets a pending lookup finish, and it may add or drop a subscription.
+  await events?.close();
+  const eventSubscriptions = events?.kept() ?? [];
+  return eventSubscriptions.length > 0 ? ({ ...result, eventSubscriptions } as T) : result;
 }
 
 /** Tell the source which PRs of a tick are merged or closed; ticks with none say nothing. */

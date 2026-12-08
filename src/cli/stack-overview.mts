@@ -7,7 +7,7 @@ import type {
   StackNextAction,
 } from "../types.mts";
 import type { EventSubscription } from "../types/event-subscription.mts";
-import { formatEventSubscriptionLines } from "./event-subscriptions-format.mts";
+import { formatEventSubscriptionBlock } from "./event-subscriptions-format.mts";
 import type { ApiUsage, GraphqlQuotaWarning } from "../types/api-usage.mts";
 import { formatApiUsage, formatQuotaWarning } from "./api-usage-formatter.mts";
 import { formatTransportEvidence, projectTransportEvidence } from "./transport-formatter.mts";
@@ -154,7 +154,7 @@ export function formatStackOverview(overview: StackOverview): string {
   if (overview.instructions?.length) {
     lines.push("", "## Instructions", "", ...overview.instructions);
   }
-  lines.push(...formatEventSubscriptionLines(overview.eventSubscriptions));
+  lines.push(...formatEventSubscriptionBlock(overview.eventSubscriptions));
   const quota = formatQuotaWarning(overview.quotaWarning);
   const usage = formatApiUsage(overview.apiUsage);
   if (quota) lines.push("", quota);

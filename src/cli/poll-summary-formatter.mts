@@ -2,7 +2,7 @@ import type { PollSummaryItem, PollSummaryResult } from "../types.mts";
 import { formatApiUsage, formatQuotaWarning } from "./api-usage-formatter.mts";
 import { withPollSummaryInstructions } from "../commands/poll-summary-instructions.mts";
 import { formatStackOverview, projectStackOverview } from "./stack-overview.mts";
-import { formatEventSubscriptionLines } from "./event-subscriptions-format.mts";
+import { formatEventSubscriptionBlock } from "./event-subscriptions-format.mts";
 import { formatTransportEvidence } from "./transport-formatter.mts";
 import { formatNextCheckLines } from "./next-check-format.mts";
 import { formatRuleAutoResolveLines } from "./rule-auto-resolve-lines.mts";
@@ -20,7 +20,7 @@ export function formatPollSummaryResult(result: PollSummaryResult): string {
     "",
     ...result.prs.map(formatItem),
     ...formatTransportEvidence(result),
-    ...formatEventSubscriptionLines(result.eventSubscriptions),
+    ...formatEventSubscriptionBlock(result.eventSubscriptions),
   ];
   if (result.stackAncestry?.length) {
     lines.push("", "## Stack ancestry", "");

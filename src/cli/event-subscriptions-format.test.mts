@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { makeIterateResult } from "../../fixtures/cli-parser.iterate-fixtures.mts";
 import type { PollSummaryResult } from "../types.mts";
-import { formatEventSubscriptionLines } from "./event-subscriptions-format.mts";
+import {
+  formatEventSubscriptionBlock,
+  formatEventSubscriptionLines,
+} from "./event-subscriptions-format.mts";
 import { formatIterateResult } from "./iterate-formatter.mts";
 import { projectIterateLean, projectIterateVerbose } from "./formatters.mts";
 import { formatPollSummaryResult } from "./poll-summary-formatter.mts";
@@ -15,6 +18,11 @@ describe("event subscription status line", () => {
     expect(formatEventSubscriptionLines(kept)).toEqual([line]);
     expect(formatEventSubscriptionLines([])).toEqual([]);
     expect(formatEventSubscriptionLines(undefined)).toEqual([]);
+  });
+
+  it("sets the block apart with a blank line, and adds nothing when there are none", () => {
+    expect(formatEventSubscriptionBlock(kept)).toEqual(["", line]);
+    expect(formatEventSubscriptionBlock([])).toEqual([]);
   });
 
   it("appears in text and JSON of an iterate result, and only when present", () => {
@@ -43,7 +51,7 @@ describe("event subscription status line", () => {
       prs: [],
       eventSubscriptions: kept,
     };
-    expect(formatPollSummaryResult(summary)).toContain(line);
+    expect(formatPollSummaryResult(summary)).toContain(`\n\n${line}`);
     expect(formatPollSummaryResult({ ...summary, eventSubscriptions: undefined })).not.toContain(
       "**events**",
     );
@@ -52,7 +60,7 @@ describe("event subscription status line", () => {
       selection: { kind: "stack", anchor: 915, stackNumber: 1, stackSize: 1 },
     };
     expect(projectStackOverview(stack)).toMatchObject({ eventSubscriptions: kept });
-    expect(formatStackOverview(projectStackOverview(stack))).toContain(line);
+    expect(formatStackOverview(projectStackOverview(stack))).toContain(`\n\n${line}`);
     const without = projectStackOverview({ ...stack, eventSubscriptions: undefined });
     expect(without).not.toHaveProperty("eventSubscriptions");
   });

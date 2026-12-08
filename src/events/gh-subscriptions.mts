@@ -71,7 +71,8 @@ export interface SubscriptionFailure {
   transient?: true;
 }
 
-export type Subscription = { id: string } | SubscriptionFailure;
+/** `created` is set when this lookup created the subscription rather than reusing one. */
+export type Subscription = { id: string; created?: true } | SubscriptionFailure;
 
 export interface SubscriptionRow {
   id: string;
@@ -160,7 +161,7 @@ export async function subscribe(
   if (created.code !== 0) return failureOf(created);
   const id = (parseJson(created.stdout) as { id?: unknown } | undefined)?.id;
   if (typeof id !== "string") return { failure: "gh event subscription create printed no id" };
-  return { id };
+  return { id, created: true };
 }
 
 /** Delete a subscription without waiting for it. */

@@ -16,9 +16,11 @@ const GUARD_FILE = "subscriptions-prune.lock.guard";
 let held: string | undefined;
 
 /**
- * Claims the one `subscriptions prune` lock for this machine: a file in the root of the state
- * directory, not per repository or scope, taken over from a dead or PID-reused holder. It is
- * released when the process exits or is signalled.
+ * Claims the one `subscriptions prune` lock for this state directory: a file in the root of the
+ * state directory, not per repository or scope, taken over from a dead or PID-reused holder. It is
+ * released when the process exits or is signalled. Runs with different `$PR_SHEPHERD_STATE_DIR`
+ * values hold different locks; overlapping prunes are safe because deleting a subscription that
+ * is already gone is idempotent.
  */
 export function acquirePruneLock(): LockAcquire<LockHolder> {
   const base = resolveStateBase();

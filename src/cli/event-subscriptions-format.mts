@@ -8,3 +8,11 @@ export function formatEventSubscriptionLines(
     ({ pr, id }) => `**events** gh subscription \`${id}\` for #${pr} kept (PR open)`,
   );
 }
+
+/** The same lines as their own paragraph, for output that ends in a list or section body. */
+export function formatEventSubscriptionBlock(
+  subscriptions: readonly EventSubscription[] | undefined,
+): string[] {
+  const lines = formatEventSubscriptionLines(subscriptions);
+  return lines.length > 0 ? ["", ...lines] : [];
+}
