@@ -69,9 +69,9 @@ describe("canonicalRepo", () => {
     expect(await canonicalRepo(old)).toEqual(old);
   });
 
-  it("propagates an unexpected error, and asks again on the next call", async () => {
-    restWithRateLimit.mockRejectedValueOnce(new TypeError("bug"));
-    await expect(canonicalRepo(old)).rejects.toThrow("bug");
+  it("keeps the remote's name on a network error, and asks again on the next command", async () => {
+    restWithRateLimit.mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect(await canonicalRepo(old)).toEqual(old);
     restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "jonathanong/machines" } });
     expect(await canonicalRepo(old)).toEqual({ owner: "jonathanong", name: "machines" });
   });
