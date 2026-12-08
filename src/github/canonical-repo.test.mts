@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { GitHubRequestError } from "./errors.mts";
 
 const restWithRateLimit = vi.fn();
@@ -60,9 +61,16 @@ describe("canonicalRepo", () => {
     }
   });
 
-  it("propagates an error that is not a GitHub response, and asks again on the next call", async () => {
-    restWithRateLimit.mockRejectedValueOnce(new Error("No GitHub token found"));
-    await expect(canonicalRepo(old)).rejects.toThrow("No GitHub token found");
+  it("keeps the remote's name without a user token, so local commands still work", async () => {
+    restWithRateLimit.mockRejectedValueOnce(
+      new ShepherdError("No GitHub token found.", EXIT.NOPERM),
+    );
+    expect(await canonicalRepo(old)).toEqual(old);
+  });
+
+  it("propagates an unexpected error, and asks again on the next call", async () => {
+    restWithRateLimit.mockRejectedValueOnce(new TypeError("bug"));
+    await expect(canonicalRepo(old)).rejects.toThrow("bug");
     restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "jonathanong/machines" } });
     expect(await canonicalRepo(old)).toEqual({ owner: "jonathanong", name: "machines" });
   });
@@ -72,5 +80,22 @@ describe("canonicalRepo", () => {
     await canonicalRepo(old);
     await canonicalRepo({ owner: "Vouchington", name: old.name.toUpperCase() });
     expect(restWithRateLimit).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again once an answer is five minutes old, so a long-lived MCP server follows a later move", async () => {
+    vi.useFakeTimers();
+    try {
+      restWithRateLimit.mockResolvedValueOnce({ data: { full_name: `vouchington/${old.name}` } });
+      expect(await canonicalRepo(old)).toEqual(old);
+      vi.advanceTimersByTime(4 * 60 * 1000);
+      expect(await canonicalRepo(old)).toEqual(old);
+      expect(restWithRateLimit).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(60 * 1000);
+      restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "jonathanong/machines" } });
+      expect(await canonicalRepo(old)).toEqual({ owner: "jonathanong", name: "machines" });
+      expect(restWithRateLimit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
