@@ -12,11 +12,13 @@ const SUPERSEDED =
 /**
  * A Devin Review summary that Devin marked as superseded by a newer report. The body holds only
  * an issue count; the findings are its review threads, which stay on the normal review path.
+ * Suppress-only: rule-driven minimization does not wait for a review's open threads, and
+ * minimizing the review would hide findings that are still open.
  */
 const rule: ClassifyRule = (item) => {
   if (!isBotItem(item, ["devin-ai-integration"], ["review-summary"])) return null;
   if (!SUPERSEDED.test(item.body.replace(/\r\n/g, "\n").trim())) return null;
-  return { autoResolve: true, suppress: true, reason: "Devin Review superseded findings summary" };
+  return { suppress: true, reason: "Devin Review superseded findings summary" };
 };
 
 export default rule;

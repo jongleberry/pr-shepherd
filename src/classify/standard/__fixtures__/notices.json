@@ -1087,8 +1087,7 @@
     "url": "https://github.com/jongleberry/no-mistakes/pull/6198#pullrequestreview-6233403627",
     "body": "> [!NOTE]\n> **Newer findings are available below.** Devin Review posted a newer report on this PR, in addition to the findings presented here.\n\n**Devin Review** found 4 potential issues.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/jongleberry/no-mistakes/pull/6198\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->",
     "expect": {
-      "suppress": true,
-      "autoResolve": true
+      "suppress": true
     }
   },
   {
@@ -1099,8 +1098,7 @@
     "url": "https://github.com/jongleberry/no-mistakes/pull/6198#pullrequestreview-6233503087",
     "body": "> [!NOTE]\n> **Newer findings are available below.** Devin Review posted a newer report on this PR, in addition to the findings presented here.\n\n**Devin Review** found 3 new potential issues.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/jongleberry/no-mistakes/pull/6198\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->",
     "expect": {
-      "suppress": true,
-      "autoResolve": true
+      "suppress": true
     }
   }
 ]

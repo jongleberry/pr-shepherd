@@ -94,7 +94,6 @@ describe("devin-superseded-reviews", () => {
       review.body.replaceAll("\n", "\r\n"),
     ]) {
       expect(superseded(item("devin-ai-integration", body, "review-summary"))).toEqual({
-        autoResolve: true,
         suppress: true,
         reason: "Devin Review superseded findings summary",
       });
