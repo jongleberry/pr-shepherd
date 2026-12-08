@@ -99,7 +99,7 @@ async function submitApplyMerge(
     if (!sameMergeOptions(existing.options, options))
       return failed(
         staleReason
-          ? staleRequestMessage(repo, pr, existing.options, staleReason)
+          ? staleRequestMessage(repo, pr, existing, staleReason)
           : "A persisted asynchronous merge request has different options; reconcile its outcome before requesting another merge.",
         true,
       );

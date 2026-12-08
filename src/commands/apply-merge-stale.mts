@@ -1,39 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { buildPrShepherdCommand } from "../cli/runner.mts";
 import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
 import { getRestMerge, type RestMergeOptions } from "../github/rest-merge.mts";
-import { formatPrUrl } from "../pr-reference.mts";
 import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
 import { readMergeRequest, type MergeRequestRecord } from "../state/merge-request.mts";
 
 type Key = { owner: string; repo: string; pr: number };
 
-/** The command that reads the old request's status again: its own options, so it resumes by UUID. */
-function reconcileCommand(repo: RepoInfo, pr: number, old: RestMergeOptions): string {
-  return buildPrShepherdCommand([
-    "apply",
-    "merge",
-    formatPrUrl(`${repo.owner}/${repo.name}`, pr),
-    "--require-sha",
-    old.requireSha,
-    "--merge-action",
-    old.mergeAction,
-    ...(old.mergeMethod ? ["--method", old.mergeMethod] : []),
-    ...(old.expectedStack ? ["--expected-stack", JSON.stringify(old.expectedStack)] : []),
-    "--transport",
-    "rest",
-  ]).text;
-}
-
-/** Names the one command that settles a stale request, for the refusal a still-unknown outcome gets. */
+/** The refusal for an older request whose outcome is still unknown; each rerun reads its status again. */
 export function staleRequestMessage(
   repo: RepoInfo,
   pr: number,
-  old: RestMergeOptions,
+  old: MergeRequestRecord,
   reason: string,
 ): string {
-  return `A persisted asynchronous merge request for head ${old.requireSha} ${reason}; its outcome must be reconciled before requesting another merge. Run \`${reconcileCommand(repo, pr, old)}\` to read its status; once GitHub reports it finished, rerun this command.`;
+  return `The earlier asynchronous merge request (UUID ${old.uuid}, head ${old.options.requireSha}) ${reason}. No new request was submitted. A PR that still reads open does not mean the earlier request failed: it may still merge the PR. Rerun this same command later, because each run reads that request's status from GitHub again; if it stays pending or unreadable, report the unconfirmed outcome to the user. Run \`pr-shepherd admin clean pr ${pr}\` from a checkout of ${repo.owner}/${repo.name} (it cleans the current checkout's repository) only after a person has confirmed on GitHub that the earlier request cannot still merge the PR, never because the PR merely reads open; it removes the request record so a new one can be submitted.`;
 }
 
 /**

@@ -44,15 +44,16 @@ describe("a pending request recorded for an older head", () => {
     expect(submissions()).toHaveLength(1);
   });
 
-  it("fails closed and names the reconcile command while the old request is still pending", async () => {
+  it("fails closed and explains the rerun and cleanup advice while the old request is still pending", async () => {
     await apply();
     moveHead();
     const result = await applyNext();
     expect(result).toMatchObject({ status: "failed", uncertain: true });
     expect(result.details.message).toContain("is still pending");
-    expect(result.details.message).toContain(
-      `apply merge https://github.com/owner/repo/pull/1 --require-sha ${input.requireSha} --merge-action direct_merge --method squash`,
-    );
+    expect(result.details.message).toContain(`UUID ${mergeUuid}, head ${input.requireSha}`);
+    expect(result.details.message).toContain("Rerun this same command later");
+    expect(result.details.message).toContain("pr-shepherd admin clean pr 1");
+    expect(result.details.message).not.toContain("--require-sha");
     expect(submissions()).toHaveLength(1);
     expect((await readMergeRequest(key))?.options.requireSha).toBe(input.requireSha);
   });
