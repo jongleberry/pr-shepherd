@@ -1,5 +1,8 @@
 import {
+  AuthError,
   NotLoggedInError,
+  OutOfScopeError,
+  RelayError,
   UnauthorizedError,
   resolveSource,
   waitForEvents,
@@ -38,6 +41,25 @@ async function resolve(): Promise<EventSourceConfig> {
   }
 }
 
+/**
+ * The HTTP status an error carries. A relay's errors expose `status`; a `serve` raises the base
+ * `AuthError` with the status only in its message (`serve rejected the token (HTTP 401)`).
+ */
+function statusOf(error: unknown): number | undefined {
+  if (
+    error instanceof RelayError ||
+    error instanceof UnauthorizedError ||
+    error instanceof OutOfScopeError
+  ) {
+    return error.status;
+  }
+  if (error instanceof AuthError) {
+    const status = /\(HTTP (\d{3})\)/.exec(error.message)?.[1];
+    return status === undefined ? undefined : Number(status);
+  }
+  return undefined;
+}
+
 function unionFilters(scopes: readonly OwnerScope[]): EventFilter[] {
   const seen = new Map<string, EventFilter>();
   for (const filter of scopes.flatMap((scope) => scope.filters)) {
@@ -71,13 +93,15 @@ export async function createHookHarnessTransport(startMs: number): Promise<Event
       return response;
     };
   };
+  const refusal = (status: number | undefined): string =>
+    status === undefined
+      ? `${source.kind} refused the token`
+      : `${source.kind} answered HTTP ${status}`;
   let cursor: string | undefined;
   let closed = false;
   let inFlight: AbortController | undefined;
 
   return {
-    // `poll` blocks in `waitForEvents`, so the waiter adds no pause of its own.
-    intervalMs: 0,
     async poll(scopes, waitMs): Promise<TransportResult> {
       const controller = new AbortController();
       inFlight = controller;
@@ -107,11 +131,12 @@ export async function createHookHarnessTransport(startMs: number): Promise<Event
         });
         cursor = result.cursor;
         const poll: TransportResult = { events: result.events };
-        if (result.gap) poll.unhealthy = "relay reported a gap (cursor older than retention)";
+        if (result.gap)
+          poll.unhealthy = `${source.kind} reported a gap (cursor older than retention)`;
         if (result.uncovered.length > 0) {
           poll.uncovered = result.uncovered.map(({ owner, error }) => ({
             owner,
-            reason: `relay answered HTTP ${error instanceof UnauthorizedError ? 401 : 403}`,
+            reason: refusal(statusOf(error)),
           }));
         }
         return poll;
@@ -120,12 +145,14 @@ export async function createHookHarnessTransport(startMs: number): Promise<Event
         if (refused.size > 0) {
           const uncovered = [...refused].map(([owner, status]) => ({
             owner,
-            reason: `relay answered HTTP ${status}`,
+            reason: refusal(status),
           }));
           return { events: [], uncovered };
         }
         const cause = transient ?? (error instanceof Error ? error : undefined);
-        return { events: [], unhealthy: `relay request failed (${cause?.name ?? "error"})` };
+        const status = statusOf(cause);
+        const detail = `${cause?.name ?? "error"}${status === undefined ? "" : `, HTTP ${status}`}`;
+        return { events: [], unhealthy: `${source.kind} request failed (${detail})` };
       } finally {
         inFlight = undefined;
       }

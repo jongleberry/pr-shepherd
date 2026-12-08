@@ -1,3 +1,4 @@
+import { elapseQuietPoll } from "../../test-helpers/events/quiet-poll.test-support.mts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventTransport } from "../events/types.mts";
 
@@ -29,8 +30,10 @@ const hit = {
 
 async function enabled(events: (typeof hit)[]): Promise<PollEvents> {
   const transport: EventTransport = {
-    intervalMs: 15_000,
-    poll: vi.fn(async () => ({ events })),
+    poll: vi.fn(async (_scopes, waitMs) => {
+      elapseQuietPoll(waitMs);
+      return { events };
+    }),
     close: vi.fn(),
   };
   vi.mocked(createHookHarnessTransport).mockResolvedValue(transport);

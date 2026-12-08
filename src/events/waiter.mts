@@ -107,7 +107,6 @@ export function createEventWaiter(options: {
       let degraded = false;
       while (true) {
         const result = await transport.poll(scopes, Math.max(deadline(degraded) - deps.now(), 0));
-        if (result.notice) options.note(result.notice);
         for (const { owner, reason } of result.uncovered ?? []) health.markUncovered(owner, reason);
         if (result.uncovered || result.unhealthy) degraded = true;
         if (result.unhealthy) health.markUnhealthy(result.unhealthy);
@@ -128,7 +127,6 @@ export function createEventWaiter(options: {
           await deps.sleep(left);
           return { wake: { kind: "timer" }, degraded };
         }
-        if (transport.intervalMs > 0) await deps.sleep(Math.min(transport.intervalMs, left));
       }
     },
     finish: (targets) => transport.finish?.(targets),

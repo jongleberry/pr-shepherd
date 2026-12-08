@@ -36,8 +36,6 @@ export interface OwnerScope {
 
 export interface TransportResult {
   events: EventEnvelope[];
-  /** A one-time note for the verbose progress and debug log. */
-  notice?: string;
   /** The source could not be trusted this poll (5xx, network, gap, malformed). */
   unhealthy?: string;
   /** Owners the token cannot read; they stay uncovered for the rest of the run. */
@@ -52,14 +50,12 @@ export interface KeptSubscription {
 }
 
 export interface EventTransport {
-  /** Pause the waiter leaves between polls; 0 when `poll` blocks on its own. */
-  intervalMs: number;
   /**
    * Prepare a wait for these scopes, starting whatever it needs. False while the transport cannot
    * see their events yet, so the caller sleeps the plain interval instead. Omitted means ready.
    */
   ready?(scopes: OwnerScope[]): boolean;
-  /** Fetch new events; a blocking transport waits up to `waitMs` for one. */
+  /** Fetch new events; it blocks up to `waitMs` for one. */
   poll(scopes: OwnerScope[], waitMs: number): Promise<TransportResult>;
   /** These PRs are merged or closed: delete the event subscriptions that exist for them. */
   finish?(targets: readonly WatchTarget[]): void;

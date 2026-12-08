@@ -126,7 +126,6 @@ export function createGhTransport(deps: {
   }
 
   return {
-    intervalMs: 0,
     ready(scopes) {
       settle();
       if (disabled) return false;

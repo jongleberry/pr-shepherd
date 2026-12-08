@@ -101,8 +101,8 @@ describe("createEventWaiter (health, dedupe, scopes)", () => {
     ]);
   });
 
-  it("lets a blocking transport wait on its own and polls again until the deadline", async () => {
-    const h = harness([{ events: [] }], { intervalMs: 0 });
+  it("lets the transport block for the wait and polls again until the deadline", async () => {
+    const h = harness([{ events: [] }]);
     const start = h.now();
     const outcome = await h.waiter.wait(h.request({ windowMs: 50_000 }));
     expect(outcome.wake.kind).toBe("timer");
@@ -110,16 +110,10 @@ describe("createEventWaiter (health, dedupe, scopes)", () => {
     expect(h.polls[0]!.waitMs).toBe(50_000);
   });
 
-  it("notes a transport notice", async () => {
-    const h = harness([{ events: [], notice: "events: hello" }]);
-    await h.waiter.wait(h.request({ windowMs: 0 }));
-    expect(h.notes).toEqual(["events: hello"]);
-  });
-
   it("engages only once the transport says it is ready for the targets", () => {
     const ready = vi.fn(() => false);
     const waiter = createEventWaiter({
-      transport: { intervalMs: 0, ready, poll: vi.fn(), close: vi.fn() },
+      transport: { ready, poll: vi.fn(), close: vi.fn() },
       fallbackMs: 300_000,
       deps: { now: () => 0, sleep: async () => {} },
       note: () => {},
