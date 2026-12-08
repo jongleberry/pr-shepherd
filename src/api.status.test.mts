@@ -229,6 +229,125 @@ describe("createPrShepherd().status", () => {
   });
 });
 
+const BASE_TIP = "b".repeat(40);
+const HEAD_PUSHED_AT = "2026-10-09T00:00:00Z";
+const REMOVED_AT = "2026-10-09T01:00:00Z";
+
+/** A READY head whose first queue removal sat on the base's live tip, with one failed queue check. */
+function removedFromQueuePr(history: Array<{ createdAt: string; parents?: string[] }>) {
+  const removed = (parents: string[]) => ({
+    oid: "q".repeat(40),
+    parents: { nodes: parents.map((oid) => ({ oid })) },
+  });
+  const base = readyPr();
+  const headCheck = {
+    __typename: "CheckRun",
+    id: "CR_1",
+    name: "ci",
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+    checkSuite: {
+      createdAt: HEAD_PUSHED_AT,
+      workflowRun: { event: "pull_request", createdAt: HEAD_PUSHED_AT },
+    },
+  };
+  const commit = (base.commits.nodes[0] as { commit: Record<string, unknown> }).commit;
+  return readyPr({
+    isMergeQueueEnabled: true,
+    baseRef: { rules: { pageInfo: { hasNextPage: false }, nodes: [] }, target: { oid: BASE_TIP } },
+    commits: {
+      totalCount: 1,
+      nodes: [
+        {
+          commit: {
+            ...commit,
+            statusCheckRollup: {
+              state: "SUCCESS",
+              contexts: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [headCheck],
+              },
+            },
+          },
+        },
+      ],
+    },
+    mergeQueueAdditions: { nodes: [] },
+    mergeQueueRemovals: {
+      nodes: [
+        {
+          reason: "failed_checks",
+          createdAt: REMOVED_AT,
+          actor: { login: "github-actions" },
+          beforeCommit: {
+            ...removed([BASE_TIP, HEAD]),
+            statusCheckRollup: {
+              contexts: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [
+                  {
+                    __typename: "CheckRun",
+                    id: "CR_queue",
+                    name: "queue-ci",
+                    status: "COMPLETED",
+                    conclusion: "FAILURE",
+                    detailsUrl: "https://ci.example.com/builds/9",
+                    checkSuite: { workflowRun: { event: "merge_group" } },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    },
+    mergeQueueRemovalTimes: {
+      nodes: history.map((entry) => ({
+        createdAt: entry.createdAt,
+        beforeCommit: removed(entry.parents ?? [BASE_TIP, HEAD]),
+      })),
+    },
+  });
+}
+
+describe("createPrShepherd().status after a queue removal on the base tip", () => {
+  const status = () =>
+    createPrShepherd({ cwd, transport: "graphql" }).status({
+      pr: REF,
+      merge: true,
+      readyDelaySeconds: 0,
+    });
+
+  it("returns merge with the failed queue check for the head's first removal on this tip", async () => {
+    raw = removedFromQueuePr([{ createdAt: REMOVED_AT }]);
+    await serveRaw();
+    const result = await status();
+    expect(result).toMatchObject({ action: "merge", headSha: HEAD });
+    expect(result).toMatchObject({
+      removedQueueChecks: [{ name: "queue-ci", scope: "merge_group", conclusion: "FAILURE" }],
+    });
+    expect(listing(stateDir)).toEqual([]);
+    expect(mutations()).toEqual([]);
+  });
+
+  it("returns triage for a second removal of the same head on the same tip", async () => {
+    raw = removedFromQueuePr([{ createdAt: "2026-10-09T00:30:00Z" }, { createdAt: REMOVED_AT }]);
+    await serveRaw();
+    const result = await status();
+    expect(result.action).toBe("triage");
+    expect(result).not.toHaveProperty("removedQueueChecks");
+    expect(listing(stateDir)).toEqual([]);
+    expect(mutations()).toEqual([]);
+  });
+
+  it("returns triage when the removal history is unknown", async () => {
+    raw = removedFromQueuePr([{ createdAt: REMOVED_AT }]);
+    delete (raw as Record<string, unknown>)["mergeQueueRemovalTimes"];
+    await serveRaw();
+    expect((await status()).action).toBe("triage");
+  });
+});
+
 describe("headSha on terminal results", () => {
   it("is carried by a merged cancel result and its text", async () => {
     raw = readyPr({ state: "MERGED", mergeStateStatus: "UNKNOWN" });

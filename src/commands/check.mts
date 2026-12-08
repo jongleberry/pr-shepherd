@@ -2,6 +2,7 @@ import { fetchPrBatch } from "../github/batch.mts";
 import { capReviewBody } from "../cli/review-body-cap.mts";
 import {
   headArrivalUnix,
+  isFirstRemovalOnBaseTip,
   queueCommitOnBaseTip,
   queueRemovalAppliesToHead,
 } from "../github/queue-removal-freshness.mts";
@@ -17,6 +18,7 @@ import { fingerprintReuser, tryReuseRestSnapshotReport } from "./check-fingerpri
 import { readWaitDetectors, recordWaitDetectors } from "./check-wait-detectors.mts";
 import { withTrunkRequiredContexts } from "../merge-status/required-check-requirements.mts";
 import { collectUnreportedRequired, refreshCachedUnreported } from "./check-unreported.mts";
+import { setAsideRemovedQueueChecks } from "./check-queue-set-aside.mts";
 import { getRepoInfo, getCurrentPrNumber, type RepoInfo } from "../github/client.mts";
 import { classifyChecks, getCiVerdict } from "../checks/classify.mts";
 import { mergeStartupFailureChecks } from "../checks/startup-failures.mts";
@@ -302,6 +304,20 @@ async function runScopedCheck(
     isCiQueueRemovalReason(latestRemoval.reason) &&
     queueCommitOnBaseTip(latestRemoval.beforeCommitParentOids, batchData.baseTipOid),
   );
+  // The head's first removal on this base tip: requeueing rebuilds the same queue commit, so the
+  // removal's failed checks are evidence to report, not a blocker. The removal history comes from
+  // GitHub, so a read-only status check reaches the same answer as a full iterate.
+  const firstRemovalOnBaseTip = Boolean(
+    removalOnBaseTip &&
+    latestRemoval &&
+    isFirstRemovalOnBaseTip({
+      history: batchData.mergeQueueRemovalHistory,
+      incomplete: batchData.mergeQueueRemovalHistoryIncomplete,
+      headSinceUnix,
+      baseTipOid: batchData.baseTipOid,
+      latestRemovalAtUnix: latestRemoval.createdAtUnix,
+    }),
+  );
   const queueRawChecks = batchData.isInMergeQueue
     ? (batchData.mergeQueueChecks ?? [])
     : latestRemoval && !headUpdatedAfterRemoval && !removalAcknowledged
@@ -313,7 +329,18 @@ async function runScopedCheck(
     additionalRelevantEvents: ["merge_group"],
     requiredContexts: unreported.requiredContexts,
   });
-  const classifiedBaseChecks = [...classifiedPrChecks, ...classifiedQueueChecks];
+  const setAsideQueueChecks = await setAsideRemovedQueueChecks({
+    eligible: firstRemovalOnBaseTip && !opts.skipTriage,
+    conflicts: mergeStatus.status === "CONFLICTS",
+    queueChecks: classifiedQueueChecks,
+    removedCommitOid: latestRemoval?.beforeCommitOid,
+    repo,
+    stateKey,
+    triageBudget,
+  });
+  const classifiedBaseChecks = setAsideQueueChecks
+    ? classifiedPrChecks
+    : [...classifiedPrChecks, ...classifiedQueueChecks];
   const classifiedChecks = opts.skipTriage
     ? classifiedBaseChecks
     : await attachPendingDeployments(classifiedBaseChecks, repo, stateKey, triageBudget);
@@ -848,6 +875,7 @@ async function runScopedCheck(
       ...deniedRuleAutoResolveThreadIds,
       ...deniedRuleAutoResolveReviewSummaryIds,
     ]),
+    ...(setAsideQueueChecks && { removedQueueChecks: setAsideQueueChecks }),
     ...(hasQueueState && {
       mergeQueue: {
         enabled: Boolean(batchData.isMergeQueueEnabled),

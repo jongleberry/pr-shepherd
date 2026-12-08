@@ -275,6 +275,10 @@ export interface BatchPrData extends BatchPrMergeFields {
   headFreshAtUnix?: number;
   /** Unix times of the last 10 merge-queue removals, oldest first. */
   mergeQueueRemovalTimesUnix?: number[];
+  /** The same removals with the parents of each queue commit; absent when GitHub did not return them. */
+  mergeQueueRemovalHistory?: import("../github/queue-removal-freshness.mts").QueueRemovalHistoryEntry[];
+  /** A removal event was unreadable (a `null` node), so the history may be missing an entry. */
+  mergeQueueRemovalHistoryIncomplete?: true;
   /** Unix time of the latest head-ref force-push, when GitHub reports one. */
   headForcePushedAtUnix?: number;
   /**

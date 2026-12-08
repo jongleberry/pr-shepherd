@@ -34,6 +34,11 @@ export const TEXT_LOSSY_PATHS = new Map<string, string>([
   ],
   ["triage.checks[].name", "same reformat as checks[].name"],
   ["escalate.checks[].name", "same reformat as checks[].name"],
+  ["removedQueueChecks[].name", "same reformat as checks[].name"],
+  [
+    "removedQueueChecks[].detailsUrl",
+    "a GitHub Actions check shows only its run ID; a URL is printed only for an external (no-runId) check",
+  ],
   [
     "triage.checks[].detailsUrl",
     "a GitHub Actions check shows only its run ID; a URL is printed only for an external (no-runId) check",

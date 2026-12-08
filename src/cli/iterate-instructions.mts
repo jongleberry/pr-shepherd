@@ -79,6 +79,11 @@ export function buildSimpleIterateInstructions(
           "Rerun with the same options until GitHub confirms the PR merged or needs work. If your other run has these flags, add this PR there.",
         ];
       const instructions: string[] = [];
+      if (result.removedQueueChecks) {
+        instructions.push(
+          "GitHub removed this PR from the merge queue because the checks under `## Failed queue checks` failed on its queue commit. That commit was built on the current base tip, so no branch update is needed or possible: the command below rebuilds the same queue commit. Report the failed job (name, run, and the cause shown) to the user when you requeue.",
+        );
+      }
       const stale = result.merge.ghCacheStaleRateLimit;
       if (stale) {
         instructions.push(

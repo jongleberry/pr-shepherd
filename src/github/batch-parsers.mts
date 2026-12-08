@@ -251,6 +251,17 @@ export function parseRawPr(
       mergeQueueRemovalTimesUnix: raw.mergeQueueRemovalTimes.nodes.map((node) =>
         Math.floor(Date.parse(node.createdAt) / 1000),
       ),
+      mergeQueueRemovalHistory: raw.mergeQueueRemovalTimes.nodes.map((node) => {
+        const parents = node.beforeCommit?.parents;
+        return {
+          createdAtUnix: Math.floor(Date.parse(node.createdAt) / 1000),
+          ...(parents &&
+            !parents.pageInfo?.hasNextPage && { parentOids: parents.nodes.map((p) => p.oid) }),
+        };
+      }),
+      ...(raw.mergeQueueRemovalTimes.pageInfo?.hasNextPage && {
+        mergeQueueRemovalHistoryIncomplete: true as const,
+      }),
     }),
     headRefName: raw.headRefName,
     headRepoWithOwner: raw.headRepository?.nameWithOwner ?? null,

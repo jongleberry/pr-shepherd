@@ -12,6 +12,7 @@ import { buildMergeCommandPlan, unavailableMergeResult } from "./merge.mts";
 import { formatPrUrl } from "../../pr-reference.mts";
 import { buildPrShepherdCommand } from "../../cli/runner.mts";
 import { inlineCode } from "../../util/markdown.mts";
+import { toAgentChecks } from "../../reporters/agent.mts";
 
 type StallKey = { owner: string; repo: string; pr: number };
 
@@ -88,7 +89,14 @@ export function buildReadyMergeOutcome(
       return { ...base, action: "wait", log: `WAIT: PR #${report.pr} ${plan.unavailable}` };
     return unavailableMergeResult(base, report, plan.unavailable);
   }
-  return { ...base, action: "merge", merge: plan };
+  return {
+    ...base,
+    action: "merge",
+    merge: plan,
+    ...(report.removedQueueChecks && {
+      removedQueueChecks: toAgentChecks(report.removedQueueChecks),
+    }),
+  };
 }
 /** Raw counts of non-CI actionable work held back for one queued-PR wait tick. Omitted (all zero) when empty. */
 export function buildDeferredWork(input: {
@@ -178,7 +186,9 @@ export async function handleActiveMergeState(input: {
     !enabled ||
     !removal ||
     report.mergeQueue?.headUpdatedAfterRemoval ||
-    report.mergeQueue?.removalAcknowledged
+    report.mergeQueue?.removalAcknowledged ||
+    // A removal whose failed checks were set aside needs no investigation: it requeues.
+    report.removedQueueChecks !== undefined
   )
     return null;
   await clearStallState(stallKey);

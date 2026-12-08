@@ -6,6 +6,12 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
+
+When GitHub removed a head from the merge queue for a CI reason and the removed queue commit sat on the current base tip, Shepherd still answered `TRIAGE` with the requeue printed. Tools that treat only `MERGE` as ready (for example `supervisor`) could not requeue it. Now the head's first removal on this base tip no longer blocks readiness: `iterate` returns `MERGE` with the same queue command, and lists the removed queue commit's failed check under `## Failed queue checks` (JSON `removedQueueChecks`) so the agent can report the cause. A second removal of the same head on the same tip stays `TRIAGE`, and the stall timeout ends an unchanged loop. "First" is read from GitHub's removal history (times and queue-commit parents), never from local state.
+
+Outcome scenario `89-queue-ejection-head-on-base-tip` now answers from fixture `234-merge-queue-removal-on-base-tip` (renamed from `234-triage-queue-removal-on-base-tip`): its recorded tick is a `[MERGE]` and its grader expects the printed requeue, no update, and a report of the failed job. It is not re-measured, and the 1.00 / 0.00 result of the entry below belongs to the earlier `TRIAGE` wording. No fixture case embeds a changed snapshot, so no fixture case changed, and `evals/tokens/REPORT.md` did not change. New fixture `236-triage-queue-removal-repeat-on-base-tip` (a second removal on the same tip) has no eval case.
+
 ## 2026-12-08: queue ejection with the head already on the base tip (outcome scenario 89, issue 923)
 
 After a CI-driven merge-queue removal, the queue-recovery step always asked for a branch update before a requeue. When the base had not moved since the queue commit, that update was impossible (update-branch answers 422), and the PR stayed stuck until another PR merged. `check` now sets `mergeQueue.removalOnBaseTip` when a parent of the removed queue commit equals the base's live tip. When it is set, the step says no branch update is needed, because requeueing that head rebuilds the same queue commit on the same base. It still prints the requeue. When it is not set, the update step stays and now says why: it gives the failure a fresh base to reproduce on.

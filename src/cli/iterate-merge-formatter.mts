@@ -1,5 +1,6 @@
 import type { IterateDeferredWork, IterateResult, IterateResultMerge } from "../types.mts";
 import { joinSections } from "../util/markdown.mts";
+import { renderFailingCheckBullets } from "./failing-check-bullets.mts";
 import { buildSimpleIterateInstructions, numberInstructions } from "./iterate-instructions.mts";
 
 /** One inline rollup line of the non-CI work held back while the PR sits in the merge queue. */
@@ -77,6 +78,9 @@ export function appendMergeQueueHeader(lines: string[], result: IterateResult): 
 export function formatMergeAction(header: string, result: IterateResultMerge): string {
   return joinSections([
     header,
+    ...(result.removedQueueChecks
+      ? ["## Failed queue checks", renderFailingCheckBullets(result.removedQueueChecks)]
+      : []),
     `## Instructions\n\n${numberInstructions(buildSimpleIterateInstructions(result))}`,
   ]);
 }

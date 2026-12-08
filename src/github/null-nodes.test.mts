@@ -50,6 +50,21 @@ describe("dropNullNodes", () => {
   });
 });
 
+describe("dropNullNodes - queue removal history", () => {
+  it("marks the removal list and a removal's parents unfinished without reporting them unread", () => {
+    const removal = {
+      createdAt: "2026-10-01T00:00:00Z",
+      beforeCommit: { parents: { nodes: [null] } },
+    };
+    const root = { mergeQueueRemovalTimes: { nodes: [removal, null] } };
+    expect(dropNullNodes(root)).toBeUndefined();
+    expect((root.mergeQueueRemovalTimes as { pageInfo?: unknown }).pageInfo).toEqual({
+      hasNextPage: true,
+    });
+    expect(removal.beforeCommit.parents).toEqual({ nodes: [], pageInfo: { hasNextPage: true } });
+  });
+});
+
 describe("mergeUnread", () => {
   it("unions the parts and is undefined when none is unread", () => {
     expect(mergeUnread(undefined, undefined)).toBeUndefined();
