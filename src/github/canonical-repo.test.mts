@@ -5,6 +5,7 @@ import { GitHubRequestError } from "./errors.mts";
 const restWithRateLimit = vi.fn();
 vi.mock("./rest-http.mts", () => ({ restWithRateLimit }));
 
+const { runWithAuthScope } = await import("./auth-target.mts");
 const { canonicalRepo } =
   await vi.importActual<typeof import("./canonical-repo.mts")>("./canonical-repo.mts");
 
@@ -94,6 +95,25 @@ describe("canonicalRepo", () => {
       restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "jonathanong/machines" } });
       expect(await canonicalRepo(old)).toEqual({ owner: "jonathanong", name: "machines" });
       expect(restWithRateLimit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps one command's first answer past five minutes, so a long poll never switches repositories", async () => {
+    vi.useFakeTimers();
+    try {
+      restWithRateLimit.mockResolvedValueOnce({ data: { full_name: `vouchington/${old.name}` } });
+      restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "jonathanong/machines" } });
+      await runWithAuthScope(async () => {
+        expect(await canonicalRepo(old)).toEqual(old);
+        vi.advanceTimersByTime(10 * 60 * 1000);
+        expect(await canonicalRepo(old)).toEqual(old);
+      });
+      expect(restWithRateLimit).toHaveBeenCalledTimes(1);
+      await runWithAuthScope(async () => {
+        expect(await canonicalRepo(old)).toEqual({ owner: "jonathanong", name: "machines" });
+      });
     } finally {
       vi.useRealTimers();
     }

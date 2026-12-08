@@ -16,6 +16,8 @@ interface AuthScope {
   explicit?: AuthTarget;
   /** Read from the checkout's `origin` remote. */
   inferred?: AuthTarget;
+  /** Canonical repository names this command resolved, pinned for the rest of it. */
+  canonical?: Map<string, Promise<{ owner: string; name: string }>>;
 }
 
 const scope = new AsyncLocalStorage<AuthScope>();
@@ -32,6 +34,19 @@ export function setAuthTarget(
 ): void {
   const current = scope.getStore();
   if (current) current[kind] = { owner: repository.owner, repo: repository.name };
+}
+
+/**
+ * The command's pinned canonical repository names, or undefined outside `runWithAuthScope`. A
+ * command keeps the first answer, so a long poll never switches repositories part-way through.
+ */
+export function scopedCanonicalRepos():
+  | Map<string, Promise<{ owner: string; name: string }>>
+  | undefined {
+  const current = scope.getStore();
+  if (!current) return undefined;
+  current.canonical ??= new Map();
+  return current.canonical;
 }
 
 export function currentAuthTarget(): AuthTarget | undefined {

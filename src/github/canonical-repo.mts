@@ -1,4 +1,5 @@
 import { ShepherdError } from "../exit-codes.mts";
+import { scopedCanonicalRepos } from "./auth-target.mts";
 import { restWithRateLimit } from "./rest-http.mts";
 
 interface Repo {
@@ -7,8 +8,8 @@ interface Repo {
 }
 
 /**
- * How long one answer is reused. A CLI run asks once; the MCP server's long-lived process asks
- * again after this, so a repository that moves while it runs is followed on a later call.
+ * How long one answer is reused across commands. The MCP server's long-lived process asks again
+ * after this, so a repository that moves while it runs is followed on a later call.
  */
 const TTL_MS = 5 * 60 * 1000;
 
@@ -44,15 +45,27 @@ async function lookup(repo: Repo, remote: string): Promise<Repo> {
  * The repository's current `owner/name` on GitHub, for a name read from a git remote. GitHub
  * redirects a renamed or transferred repository's REST route, so the lookup follows a move the
  * remote URL has not caught up with. It uses the user's token: a GitHub App is chosen by owner,
- * and the old owner may not have the app installed. An answer is reused for `TTL_MS`.
+ * and the old owner may not have the app installed. One command (a CLI run, or one MCP or library
+ * call) keeps its first answer; a later command reuses an answer for up to `TTL_MS`.
  */
 export function canonicalRepo(repo: Repo, remote = "origin"): Promise<Repo> {
   const key = `${repo.owner}/${repo.name}`.toLowerCase();
+  const pinned = scopedCanonicalRepos();
+  const held = pinned?.get(key);
+  if (held) return held;
   const now = Date.now();
   const known = canonical.get(key);
-  if (known && now - known.at < TTL_MS) return known.repo;
-  const pending = lookup(repo, remote);
-  canonical.set(key, { at: now, repo: pending });
-  pending.catch(() => canonical.delete(key));
-  return pending;
+  let answer: Promise<Repo>;
+  if (known && now - known.at < TTL_MS) {
+    answer = known.repo;
+  } else {
+    answer = lookup(repo, remote);
+    canonical.set(key, { at: now, repo: answer });
+    answer.catch(() => canonical.delete(key));
+  }
+  if (pinned) {
+    pinned.set(key, answer);
+    answer.catch(() => pinned.delete(key));
+  }
+  return answer;
 }
