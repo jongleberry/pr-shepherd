@@ -1,6 +1,6 @@
 import { initLog, appendEntry } from "./log-file.mts";
 import { buildSessionHeader, formatOutputEntry } from "./session.mts";
-import { getRepoInfo } from "../github/client.mts";
+import { getRemoteRepoInfo } from "../github/client.mts";
 
 let _done = false;
 
@@ -22,7 +22,7 @@ export async function setupLog(argv: string[]): Promise<void> {
   _done = true;
 
   try {
-    const { owner, name } = await getRepoInfo();
+    const { owner, name } = await getRemoteRepoInfo();
     const log = await initLog({ owner, repo: name });
     if (!log) return;
   } catch {

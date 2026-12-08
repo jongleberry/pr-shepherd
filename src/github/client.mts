@@ -30,6 +30,7 @@ import {
 import type { MergeableState, MergeStateStatus } from "../types.mts";
 import { getExecutionCwd } from "../execution-context.mts";
 import { setAuthTarget } from "./auth-target.mts";
+import { canonicalRepo } from "./canonical-repo.mts";
 
 export type { RateLimitInfo } from "./http.mts";
 
@@ -51,14 +52,23 @@ export interface RepoInfo {
 }
 
 /**
- * Returns the current repo's owner and name by parsing `git remote get-url origin`.
- * Handles https://, git@, and ssh:// remote URL formats.
+ * Returns the owner and name in `git remote get-url origin`, without asking GitHub.
+ * Handles https://, git@, and ssh:// remote URL formats. For local-only uses, such as the
+ * per-worktree log path; GitHub requests use `getRepoInfo`.
  */
-export async function getRepoInfo(): Promise<RepoInfo> {
+export async function getRemoteRepoInfo(): Promise<RepoInfo> {
   const { stdout } = await execFile("git", ["remote", "get-url", "origin"], {
     cwd: getExecutionCwd(),
   });
-  const repository = parseRemoteUrl(stdout.trim());
+  return parseRemoteUrl(stdout.trim());
+}
+
+/**
+ * Returns the current repo's owner and name: the `origin` remote's, followed through a rename or
+ * transfer GitHub still redirects (see `canonicalRepo`).
+ */
+export async function getRepoInfo(): Promise<RepoInfo> {
+  const repository = await canonicalRepo(await getRemoteRepoInfo());
   setAuthTarget(repository, "inferred");
   return repository;
 }

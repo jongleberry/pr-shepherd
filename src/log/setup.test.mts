@@ -10,7 +10,7 @@ const { mockGetRepoInfo, mockInitLog, mockAppendEntry, mockBuildSessionHeader, m
   }));
 
 vi.mock("../github/client.mts", () => ({
-  getRepoInfo: mockGetRepoInfo,
+  getRemoteRepoInfo: mockGetRepoInfo,
 }));
 
 vi.mock("./log-file.mts", () => ({
@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("setupLog", () => {
-  it("returns without throwing when getRepoInfo fails", async () => {
+  it("returns without throwing when getRemoteRepoInfo fails", async () => {
     mockGetRepoInfo.mockRejectedValueOnce(new Error("not in a git repo"));
     const setupLog = await freshSetupLog();
 
