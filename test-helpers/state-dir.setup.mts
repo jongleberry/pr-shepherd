@@ -22,6 +22,14 @@ vi.mock("../src/events/gh-spawn.mts", async () => {
   };
 });
 
+// Every command that infers its repository from `origin` asks GitHub for the canonical name. Mocked
+// GitHub sequences predate that read, so it answers with the remote's own name here; its own
+// tests in canonical-repo.test.mts import the real module.
+vi.mock("../src/github/canonical-repo.mts", () => ({
+  canonicalRepo: async (repo: { owner: string; name: string }) => repo,
+  _resetCanonicalRepos: () => {},
+}));
+
 // Each test file gets its own state directory, so derived caches one file writes (such as a
 // stack-size hint) never change the reads another file's mocked GitHub sequence expects.
 if (!process.env["PR_SHEPHERD_STATE_DIR"]) {

@@ -59,6 +59,11 @@ export interface RestResult<T = unknown> {
 export interface RestRequestOptions {
   /** Endpoints such as merge-async return useful state on documented non-2xx responses. */
   acceptStatuses?: readonly number[];
+  /**
+   * Answer with the user's token, never a GitHub App. The app is chosen by the path's owner, so a
+   * request that looks a repository up under a name it may no longer have must not depend on it.
+   */
+  userToken?: boolean;
   conditional?: {
     key: StateKey;
     /** Logical cache name; must be unique per distinct resource + page. */
@@ -109,7 +114,7 @@ async function restAttempt<T>(
     async () => {
       const auth = await makeAuthHeaders(cached ? { "If-None-Match": cached.etag } : undefined, {
         target: authTargetFromRestPath(path),
-        appEligible: isAppEligibleRest(method, path),
+        appEligible: !opts?.userToken && isAppEligibleRest(method, path),
       });
       authSource = auth.source;
       credentialFingerprint = auth.fingerprint;
