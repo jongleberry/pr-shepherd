@@ -161,6 +161,12 @@ export async function runCheck(
   );
 }
 
+/** Conflict outranks BEHIND; every other status (UNKNOWN, CLEAN, ...) adds no blocker. */
+function mergeBlockerSeverity(status: string | undefined): number {
+  if (status === "CONFLICTS" || status === "DIRTY") return 2;
+  return status === "BEHIND" ? 1 : 0;
+}
+
 async function runScopedCheck(
   opts: CheckOptions,
   context: CheckExecutionContext | undefined,
@@ -220,17 +226,17 @@ async function runScopedCheck(
   const unknownRefresh = await refreshUnknownMergeability(prNumber, repo, batchData);
   batchData = unknownRefresh.batchData;
   // A rerun after the READY refresh adds that REST read's blocker while the head and base are
-  // unchanged: GraphQL can still say CLEAN for the same commits. It only ever adds a blocker;
-  // the fresh read's state and any blocker or UNKNOWN it found stay as read.
+  // unchanged: GraphQL can still say CLEAN for the same commits. The carried state applies only
+  // when strictly more severe (conflict, then BEHIND, then anything else) than the reread's own,
+  // so the reread never loses a blocker; its PR state is never replaced.
   const carried = opts.carriedMergeability;
   const carriesBlocker =
     carried !== undefined &&
     carried.headRefOid === batchData.headRefOid &&
     carried.baseTipOid === batchData.baseTipOid &&
-    (carried.mergeable === "CONFLICTING" ||
-      carried.mergeStateStatus === "DIRTY" ||
-      carried.mergeStateStatus === "BEHIND") &&
-    !["CONFLICTS", "BEHIND", "UNKNOWN"].includes(deriveMergeStatus(batchData).status);
+    mergeBlockerSeverity(
+      carried.mergeable === "CONFLICTING" ? "CONFLICTS" : carried.mergeStateStatus,
+    ) > mergeBlockerSeverity(deriveMergeStatus(batchData).status);
   if (carriesBlocker) {
     batchData = {
       ...batchData,

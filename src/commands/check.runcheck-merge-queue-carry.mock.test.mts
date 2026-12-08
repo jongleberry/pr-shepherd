@@ -85,7 +85,7 @@ describe("runCheck — READY refresh after a set-aside removal", () => {
     expect(mockGetMergeableState).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a blocker the second read found over a carried one", async () => {
+  it("keeps a carried conflict over a second read that says BEHIND", async () => {
     mockGetMergeableState.mockResolvedValue({
       mergeable: "CONFLICTING",
       mergeStateStatus: "DIRTY",
@@ -96,7 +96,33 @@ describe("runCheck — READY refresh after a set-aside removal", () => {
 
     const report = await runCheck(BASE_OPTS);
 
-    expect(report.mergeStatus.status).toBe("BEHIND");
+    expect(report.mergeStatus.status).toBe("CONFLICTS");
+    expect(report.removedQueueChecks).toBeUndefined();
+  });
+
+  it("keeps a carried conflict over a second read that says UNKNOWN", async () => {
+    mockGetMergeableState.mockResolvedValue({
+      mergeable: "CONFLICTING",
+      mergeStateStatus: "DIRTY",
+    });
+    mockFetchPrBatch
+      .mockResolvedValueOnce({ data: batch() })
+      .mockResolvedValueOnce({ data: batch({ mergeStateStatus: "UNKNOWN" }) });
+
+    const report = await runCheck(BASE_OPTS);
+
+    expect(report.mergeStatus.status).toBe("CONFLICTS");
+  });
+
+  it("keeps a second read's conflict over a carried BEHIND", async () => {
+    mockGetMergeableState.mockResolvedValue({ mergeable: "MERGEABLE", mergeStateStatus: "BEHIND" });
+    mockFetchPrBatch.mockResolvedValueOnce({ data: batch() }).mockResolvedValueOnce({
+      data: batch({ mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" }),
+    });
+
+    const report = await runCheck(BASE_OPTS);
+
+    expect(report.mergeStatus.status).toBe("CONFLICTS");
   });
 
   it("never carries an UNKNOWN over a conflict the second read found", async () => {
