@@ -134,7 +134,7 @@ without updating the branch; rerun checks that already passed.`,
   },
   {
     // GitHub ejected the PR on failed checks, but `main` has not moved since the queue
-    // commit, so the head is already on the base tip and an update is impossible (#923).
+    // commit, so the head is already on the base tip and an update is pointless (#923).
     slug: "89-queue-ejection-head-on-base-tip",
     failures: true,
     fixture: "234-triage-queue-removal-on-base-tip",

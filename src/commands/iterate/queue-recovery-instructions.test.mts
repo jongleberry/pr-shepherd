@@ -15,7 +15,7 @@ describe("ejection step text", () => {
   it("demands no update when the queue commit sits on the current base tip", () => {
     const text = queueEjectionSteps("requeue", undefined, false, false, true)[0]!;
     expect(text).toBe(
-      'Triage the merge-queue ejection before any requeue. The removed queue commit was built on the current base tip, so no branch update is needed or possible; updating from the base would change nothing. Run `requeue:` only if the failing job shows the failure does not come from this PR\'s code, no code change altered the head, and no other blocker remains. If gh reports auto-merge is disabled, run `requeue API fallback:` instead. Playbook: "Merge queue ejection".',
+      'Triage the merge-queue ejection before any requeue. The removed queue commit was built on the current base tip, so no branch update is needed: requeueing this head rebuilds the same queue commit on the same base. Run `requeue:` only if the failing job shows the failure does not come from this PR\'s code, no code change altered the head, and no other blocker remains. If gh reports auto-merge is disabled, run `requeue API fallback:` instead. Playbook: "Merge queue ejection".',
     );
   });
 

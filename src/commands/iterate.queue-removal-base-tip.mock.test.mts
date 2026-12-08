@@ -65,7 +65,7 @@ describe("queue removal on the current base tip", () => {
     const text = formatIterateResult(result);
     expect(text).toContain("- requeue:");
     expect(text).toContain("queue commit on current base tip");
-    expect(text).toContain("no branch update is needed or possible");
+    expect(text).toContain("no branch update is needed");
     expect(text).toContain("Run `requeue:` only if the failing job shows the failure does not");
     expect(text).not.toContain("onto the latest base");
     expect(text).not.toContain("merge the latest base");
@@ -83,7 +83,7 @@ describe("queue removal on the current base tip", () => {
     const text = formatIterateResult(result);
     expect(text).toContain("Rebase the PR head onto the latest base first.");
     expect(text).toContain("if the head already contains the base tip, it is satisfied");
-    expect(text).not.toContain("no branch update is needed or possible");
+    expect(text).not.toContain("no branch update is needed");
     expect(text).not.toContain("queue commit on current base tip");
   });
 });

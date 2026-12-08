@@ -50,7 +50,7 @@ function buildQueueEjectionInstruction(
 ): string {
   const method = configuredBranchUpdate();
   // The update gives a fresh base to test against. It is satisfied, not blocked, when the head
-  // already sits on the base tip: GitHub's update-branch answers 422 and a rebase is a no-op.
+  // already sits on the base tip: a requeue rebuilds the same queue commit, so an update tests nothing new.
   const updateClause = stackRoute
     ? `update the stack from the latest base first: ${stackRoute}`
     : `${updateHeadFromLatestBase(method)} first. ${NEVER_MERGE_OTHER} The update gives the failure a fresh base to reproduce on; if the head already contains the base tip, it is satisfied, so do not retry it.`;
@@ -60,7 +60,7 @@ function buildQueueEjectionInstruction(
   // The removed queue commit was built on the current base tip, so an update would change
   // nothing: the same head on the same base tests the same tree.
   const update = onBaseTip
-    ? "The removed queue commit was built on the current base tip, so no branch update is needed or possible; updating from the base would change nothing."
+    ? "The removed queue commit was built on the current base tip, so no branch update is needed: requeueing this head rebuilds the same queue commit on the same base."
     : recovery === "none"
       ? `If the \`**queue removal**\` reason shows GitHub removed the entry itself, ${updateClause} If a person may have dequeued the PR, skip that update unless a conflict step above requires it.`
       : `${updateClause.charAt(0).toUpperCase()}${updateClause.slice(1)}`;
