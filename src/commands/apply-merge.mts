@@ -14,6 +14,7 @@ import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
 import { acknowledgedQueueRemoval, supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
 import { claimMergeRequestLocked } from "../state/merge-request-claim.mts";
+import { refreshStalePending, staleRequestMessage } from "./apply-merge-stale.mts";
 import { stackHeadDrift } from "./stack-lower-heads.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
@@ -73,7 +74,7 @@ async function submitApplyMerge(
     ...(input.expectedStack && { expectedStack: input.expectedStack }),
   };
   const { failed, project } = mergeResultFactory(pr, repo, options);
-  const existing = await readMergeRequest(key);
+  let existing = await readMergeRequest(key);
   const pull = await readPull(repo, pr);
   if (pull.merged === true) return project(mergedResponse(pull, "Pull request is merged."));
   if (pull.head?.sha !== input.requireSha)
@@ -81,6 +82,12 @@ async function submitApplyMerge(
   if (pull.state !== "open" || pull.draft !== false)
     return failed("Pull request must be open and ready for review.");
   const supersede = supersedesUnreadableDefault(existing, options);
+  let staleReason: string | undefined;
+  if (!supersede) {
+    const refreshed = await refreshStalePending(repo, key, existing, options);
+    existing = refreshed.record;
+    staleReason = refreshed.blockedReason;
+  }
   const removalAcknowledged = await acknowledgedQueueRemoval(key, existing, options);
   const replaceFailed =
     existing &&
@@ -91,7 +98,9 @@ async function submitApplyMerge(
   if (existing && !replaceFailed && !supersede) {
     if (!sameMergeOptions(existing.options, options))
       return failed(
-        "A persisted asynchronous merge request has different options; reconcile its outcome before requesting another merge.",
+        staleReason
+          ? staleRequestMessage(repo, pr, existing, staleReason)
+          : "A persisted asynchronous merge request has different options; reconcile its outcome before requesting another merge.",
         true,
       );
     if (existing.response?.status !== undefined && existing.response.status !== "pending")
