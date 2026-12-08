@@ -39,7 +39,13 @@ function tidyConnection(
   connection.nodes = kept;
   // Consumers already treat an unread suite page as unverified. The ready delay reads a dropped
   // force-push the same way: the missing one may be the push that dates the head.
-  if (key === "checkSuites" || key === "headRefForcePushes")
+  // A dropped removal or parent could be the one that makes a later removal look like the first.
+  if (
+    key === "checkSuites" ||
+    key === "headRefForcePushes" ||
+    key === "mergeQueueRemovalTimes" ||
+    key === "parents"
+  )
     connection.pageInfo = { ...connection.pageInfo, hasNextPage: true };
   if (!INFORMATIONAL.has(key)) found[inChecks ? "checks" : "feedback"] = true;
 }

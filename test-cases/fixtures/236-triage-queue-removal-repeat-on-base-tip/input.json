@@ -4,7 +4,7 @@
     "exitCode": 10,
     "why": "REST cannot read merge-queue removal history, so the removed merge-group failure is invisible and the head looks READY; 133/134 cover REST with carried-over removal evidence."
   },
-  "description": "A required merge-group check failed and GitHub removed the queue entry, but the base branch has not moved since the queue commit: its parent is still the base tip. Requeueing this head rebuilds the same queue commit on the same base, so an update would test nothing new: the instructions demand no update and the requeue stays printed. The failing job stays in the output so the agent still looks at the cause.",
+  "description": "GitHub removed this head from the merge queue a second time on the same base tip, after the caller requeued the first removal. The removal is no longer a first, so the PR stays in TRIAGE with the failed job and no requeue command, and an unchanged repeat escalates through the stall timeout instead of looping.",
   "args": [
     "--merge"
   ],
@@ -37,7 +37,28 @@
         "jobName": "tests"
       }
     ],
-    "isMergeQueueEnabled": true
+    "isMergeQueueEnabled": true,
+    "headPushedAtUnix": 1715790000,
+    "mergeQueueRemovalTimesUnix": [
+      1715795000,
+      1715799000
+    ],
+    "mergeQueueRemovalHistory": [
+      {
+        "createdAtUnix": 1715795000,
+        "parentOids": [
+          "613cd20e",
+          "abc123"
+        ]
+      },
+      {
+        "createdAtUnix": 1715799000,
+        "parentOids": [
+          "613cd20e",
+          "abc123"
+        ]
+      }
+    ]
   },
   "workflowElsewhere": {
     "defaultBranch": "main",

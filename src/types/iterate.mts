@@ -214,6 +214,8 @@ interface IterateResultMarkReady extends IterateResultBase {
 export interface IterateResultMerge extends IterateResultBase {
   action: "merge";
   merge: MergeCommandPlan;
+  /** Failed checks of the removed queue commit; present for a requeue on the same base tip. */
+  removedQueueChecks?: AgentCheck[];
 }
 
 interface IterateResultEscalate extends IterateResultBase {

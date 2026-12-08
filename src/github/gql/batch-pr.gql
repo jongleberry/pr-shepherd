@@ -99,6 +99,14 @@ query BatchPr($owner: String!, $repo: String!, $pr: Int!) {
         nodes {
           ... on RemovedFromMergeQueueEvent {
             createdAt
+            beforeCommit {
+              oid
+              parents(first: 100) {
+                nodes {
+                  oid
+                }
+              }
+            }
           }
         }
       }

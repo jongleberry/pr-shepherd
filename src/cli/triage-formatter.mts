@@ -13,10 +13,10 @@ import {
 } from "./list-formatters.mts";
 import { BODY_TRUNCATE_MAX_CHARS } from "./body-truncate.mts";
 import { numberInstructions } from "./iterate-instructions.mts";
-import { renderCheckAnnotation } from "./triage-formatter-extra.mts";
-import { renderRelatedJobLines } from "./related-jobs-format.mts";
-import { renderPendingDeploymentLines } from "./pending-deployments-format.mts";
-import { renderWorkflowElsewhereLines } from "./workflow-elsewhere-format.mts";
+import {
+  renderCheckAnnotationSections,
+  renderFailingCheckBullets,
+} from "./failing-check-bullets.mts";
 import { renderStalledCheckLines } from "./stalled-check-format.mts";
 import { renderInProgressRun } from "./in-progress-run-format.mts";
 import { isFailingAgentCheck } from "../checks/conclusions.mts";
@@ -115,72 +115,10 @@ export function formatTriageResult(
   const failingChecks = result.triage.checks.filter((ch) => isFailingAgentCheck(ch));
   if (failingChecks.length > 0) {
     sections.push("## Failing checks");
-    // Multiple failing CheckRuns (matrix jobs, etc.) can share one runId; the rerun command is
-    // identical for all of them, so print it once — after the first bullet for that runId —
-    // instead of repeating the same shell command on every row.
-    const seenRerunRunIds = new Set<string>();
-    const bullets = failingChecks.map((ch) => {
-      const workflowPrefix = ch.workflowName ? `${ch.workflowName} › ` : "";
-      const jobLabel = ch.jobName ? ch.jobName : ch.name;
-      const locator = ch.runId
-        ? `\`${ch.runId}\``
-        : ch.detailsUrl
-          ? `external \`${ch.detailsUrl}\``
-          : "(no runId)";
-      const conclusionTag =
-        ch.status !== undefined
-          ? ` [status: ${ch.status}, suite: ${ch.suiteStatus}]`
-          : ch.conclusion !== null
-            ? ` [conclusion: ${ch.conclusion}]`
-            : "";
-      const attemptTag = ch.runAttempt !== undefined ? ` [attempt: ${ch.runAttempt}]` : "";
-      const blockerTag = ch.releasedBlocker ? ` [blocker released: ${ch.releasedBlocker}]` : "";
-      const scopeTag = ch.scope
-        ? ` [scope: ${ch.scope}${ch.commitOid ? `, commit: ${ch.commitOid}` : ""}]`
-        : "";
-      const lines = [
-        `- ${locator} — \`${workflowPrefix}${jobLabel}\`${conclusionTag}${attemptTag}${blockerTag}${scopeTag}`,
-      ];
-      if (ch.workflowPath) lines.push(`  workflow file: \`${ch.workflowPath}\``);
-      if (ch.conclusion !== "CANCELLED") {
-        if (ch.failedStep) lines.push(`  > ${ch.failedStep}`);
-        if (ch.summary) lines.push(`  > ${ch.summary}`);
-        if (ch.logExcerpt) lines.push(indentBlockquote(ch.logExcerpt, "  "));
-        lines.push(...renderRelatedJobLines(ch.relatedJobs));
-      }
-      lines.push(...renderPendingDeploymentLines(ch.pendingDeployments));
-      lines.push(...renderWorkflowElsewhereLines(ch));
-      if (ch.rerunCommand && ch.runId && !seenRerunRunIds.has(ch.runId)) {
-        seenRerunRunIds.add(ch.runId);
-        lines.push(`  rerun: \`${ch.rerunCommand}\``);
-      }
-      return lines.join("\n");
-    });
-    sections.push(bullets.join("\n\n"));
+    sections.push(renderFailingCheckBullets(failingChecks));
   }
 
-  const annotatedChecks = result.triage.checks
-    .map((ch) => ({
-      ch,
-      rendered: (ch.annotations ?? [])
-        .map((a) => renderCheckAnnotation(a, ch.logExcerpt))
-        .filter((s): s is string => s !== null),
-    }))
-    .filter(({ rendered }) => rendered.length > 0);
-  if (annotatedChecks.length > 0) {
-    sections.push("## Check annotations");
-    for (const { ch, rendered } of annotatedChecks) {
-      const workflowPrefix = ch.workflowName ? `${ch.workflowName} › ` : "";
-      const jobLabel = ch.jobName ? ch.jobName : ch.name;
-      const locator = ch.runId
-        ? `\`${ch.runId}\``
-        : ch.detailsUrl
-          ? `external \`${ch.detailsUrl}\``
-          : "(no runId)";
-      sections.push(`### ${locator} — \`${workflowPrefix}${jobLabel}\``);
-      sections.push(rendered.join("\n\n"));
-    }
-  }
+  sections.push(...renderCheckAnnotationSections(result.triage.checks));
 
   if (result.triage.stalledChecks) {
     sections.push("## Unstarted checks");
@@ -307,10 +245,4 @@ export function formatTriageResult(
   sections.push("## Instructions");
   sections.push(numberInstructions(result.triage.instructions));
   return joinSections(sections);
-}
-function indentBlockquote(body: string, indent: string): string {
-  return blockquote(body)
-    .split("\n")
-    .map((line) => `${indent}${line}`)
-    .join("\n");
 }

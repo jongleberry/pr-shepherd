@@ -166,6 +166,12 @@ export interface ShepherdReport {
   allowedMergeMethods?: import("../config/merge-method.mts").MergeMethod[];
   activity?: PrActivitySummary;
   mergeQueue?: MergeQueueReport;
+  /**
+   * The failed checks of the removed queue commit, set aside from readiness because this is the
+   * head's first removal on the current base tip: requeueing rebuilds the same queue commit, so a
+   * failure that does not come from this PR is not a blocker. Omitted otherwise.
+   */
+  removedQueueChecks?: TriagedCheck[];
   /** Required merge-target contexts with no check run and no status context. Omitted when empty. */
   unreportedRequiredChecks?: string[];
   /** Commits on the stack trunk that the bottom open layer does not contain. Omitted when zero. */

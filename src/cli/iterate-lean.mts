@@ -163,6 +163,7 @@ export function projectIterateLean(
       return {
         ...base,
         merge: result.merge,
+        ...(result.removedQueueChecks && { removedQueueChecks: result.removedQueueChecks }),
         instructions: simpleInstructions(result),
       };
     case "triage":

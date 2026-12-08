@@ -98,8 +98,21 @@ export interface RawPrMergeFields {
   autoMergeRequest?: RawAutoMergeRequest | null;
   mergeQueueRemovals?: { nodes: RawMergeQueueRemoval[] } | null;
   mergeQueueAdditions?: { nodes: Array<{ createdAt: string }> } | null;
-  /** Timestamps of the last 10 queue removals; counts repeat ejections of one head. */
-  mergeQueueRemovalTimes?: { nodes: Array<{ createdAt: string }> } | null;
+  /**
+   * The last 10 queue removals with the parents of each queue commit; counts repeat ejections of
+   * one head on one base tip.
+   */
+  mergeQueueRemovalTimes?: {
+    nodes: Array<{
+      createdAt: string;
+      beforeCommit?: {
+        oid?: string;
+        parents?: { nodes: Array<{ oid: string }>; pageInfo?: { hasNextPage: boolean } } | null;
+      } | null;
+    }>;
+    /** Set by `dropNullNodes` when it dropped an unreadable event. */
+    pageInfo?: { hasNextPage: boolean };
+  } | null;
   /** The latest force-push, which dates a head whose commit time predates its push. */
   headRefForcePushes?: {
     nodes: Array<{ createdAt: string }>;

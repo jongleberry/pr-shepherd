@@ -55,6 +55,37 @@ export function queueCommitOnBaseTip(
   return baseTipOid !== undefined && baseTipOid !== "" && (parentOids ?? []).includes(baseTipOid);
 }
 
+/** One queue removal from the PR's timeline: when it happened and the parents of its queue commit. */
+export interface QueueRemovalHistoryEntry {
+  createdAtUnix: number;
+  /** Absent when GitHub omitted the queue commit or its parents were not fully read. */
+  parentOids?: readonly string[];
+}
+
+/**
+ * Whether the latest removal is the only removal of the current head that sat on the base tip.
+ * Removals since the head reached the PR count, except those whose queue commit provably sat on an
+ * older tip. An entry with unknown parents counts, so unknown history never reads as "first". An
+ * unknown head arrival, an unread or missing history, an incomplete read, or a latest removal
+ * absent from the history answers false.
+ */
+export function isFirstRemovalOnBaseTip(input: {
+  history: readonly QueueRemovalHistoryEntry[] | undefined;
+  incomplete: boolean | undefined;
+  headSinceUnix: number | undefined;
+  baseTipOid: string | undefined;
+  latestRemovalAtUnix: number;
+}): boolean {
+  if (input.history === undefined || input.incomplete || input.headSinceUnix === undefined)
+    return false;
+  const sinceHead = input.history.filter((entry) => entry.createdAtUnix >= input.headSinceUnix!);
+  const onThisTip = sinceHead.filter(
+    (entry) =>
+      !entry.parentOids?.length || queueCommitOnBaseTip(entry.parentOids, input.baseTipOid),
+  );
+  return onThisTip.length === 1 && onThisTip[0]!.createdAtUnix === input.latestRemovalAtUnix;
+}
+
 type HeadTimes = {
   headCommittedAtUnix?: number | null;
   headPushedAtUnix?: number;

@@ -39,7 +39,10 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 > Outcome scenario `89-queue-ejection-head-on-base-tip` was added on 2026-12-08
 > for #923 and has only a targeted run (see [HISTORY.md](HISTORY.md)); it is
 > not in these figures. Fixture cases 35, 36 and 49 changed with it and were
-> not re-measured.
+> not re-measured. Scenario 89 was then changed for #932: its recorded tick is
+> now a `[MERGE]` that requeues the head, with a failed-job report. That
+> wording is not re-measured, so the targeted run above belongs to the earlier
+> `[TRIAGE]` wording.
 >
 > Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
 > and 4 scenarios). Each scenario's latest figure is in [EVALS.md](EVALS.md).

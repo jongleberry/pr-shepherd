@@ -2,6 +2,7 @@ import { fetchPrBatch } from "../github/batch.mts";
 import { capReviewBody } from "../cli/review-body-cap.mts";
 import {
   headArrivalUnix,
+  isFirstRemovalOnBaseTip,
   queueCommitOnBaseTip,
   queueRemovalAppliesToHead,
 } from "../github/queue-removal-freshness.mts";
@@ -17,6 +18,7 @@ import { fingerprintReuser, tryReuseRestSnapshotReport } from "./check-fingerpri
 import { readWaitDetectors, recordWaitDetectors } from "./check-wait-detectors.mts";
 import { withTrunkRequiredContexts } from "../merge-status/required-check-requirements.mts";
 import { collectUnreportedRequired, refreshCachedUnreported } from "./check-unreported.mts";
+import { setAsideRemovedQueueChecks } from "./check-queue-set-aside.mts";
 import { getRepoInfo, getCurrentPrNumber, type RepoInfo } from "../github/client.mts";
 import { classifyChecks, getCiVerdict } from "../checks/classify.mts";
 import { mergeStartupFailureChecks } from "../checks/startup-failures.mts";
@@ -124,6 +126,13 @@ type CheckOptions = GlobalOptions & {
   autoResolve?: boolean;
   autoMinimizeSuppressed?: boolean;
   skipTriage?: boolean;
+  /** Internal: a fresh read found the set-aside conditions no longer hold; keep queue failures blocking. */
+  keepQueueFailures?: boolean;
+  /** Internal: the READY refresh's blocker (conflict or BEHIND), added to the rerun when its head and base tip match. */
+  carriedMergeability?: Pick<
+    BatchPrData,
+    "mergeable" | "mergeStateStatus" | "headRefOid" | "baseTipOid"
+  >;
   persistSeen?: boolean;
   fingerprintCache?: boolean;
   merge?: boolean;
@@ -150,6 +159,12 @@ export async function runCheck(
   return withRestConditionalScope(stateKey, () =>
     runScopedCheck(opts, context, repo, prNumber, stateKey),
   );
+}
+
+/** Conflict outranks BEHIND; every other status (UNKNOWN, CLEAN, ...) adds no blocker. */
+function mergeBlockerSeverity(status: string | undefined): number {
+  if (status === "CONFLICTS" || status === "DIRTY") return 2;
+  return status === "BEHIND" ? 1 : 0;
 }
 
 async function runScopedCheck(
@@ -210,7 +225,26 @@ async function runScopedCheck(
   let batchData = result.data;
   const unknownRefresh = await refreshUnknownMergeability(prNumber, repo, batchData);
   batchData = unknownRefresh.batchData;
-  const didRefreshMergeability = unknownRefresh.didRefresh;
+  // A rerun after the READY refresh adds that REST read's blocker while the head and base are
+  // unchanged: GraphQL can still say CLEAN for the same commits. The carried state applies only
+  // when strictly more severe (conflict, then BEHIND, then anything else) than the reread's own,
+  // so the reread never loses a blocker; its PR state is never replaced.
+  const carried = opts.carriedMergeability;
+  const carriesBlocker =
+    carried !== undefined &&
+    carried.headRefOid === batchData.headRefOid &&
+    carried.baseTipOid === batchData.baseTipOid &&
+    mergeBlockerSeverity(
+      carried.mergeable === "CONFLICTING" ? "CONFLICTS" : carried.mergeStateStatus,
+    ) > mergeBlockerSeverity(deriveMergeStatus(batchData).status);
+  if (carriesBlocker) {
+    batchData = {
+      ...batchData,
+      mergeable: carried.mergeable,
+      mergeStateStatus: carried.mergeStateStatus,
+    };
+  }
+  const didRefreshMergeability = unknownRefresh.didRefresh || carriesBlocker;
   let mergeStatus = deriveMergeStatus(batchData);
   if (mergeStatus.state === "MERGED" || mergeStatus.state === "CLOSED") {
     const terminal = buildTerminalReport(prNumber, repo, batchData, mergeStatus, mergeStatus.state);
@@ -302,6 +336,20 @@ async function runScopedCheck(
     isCiQueueRemovalReason(latestRemoval.reason) &&
     queueCommitOnBaseTip(latestRemoval.beforeCommitParentOids, batchData.baseTipOid),
   );
+  // The head's first removal on this base tip: requeueing rebuilds the same queue commit, so the
+  // removal's failed checks are evidence to report, not a blocker. The removal history comes from
+  // GitHub, so a read-only status check reaches the same answer as a full iterate.
+  const firstRemovalOnBaseTip = Boolean(
+    removalOnBaseTip &&
+    latestRemoval &&
+    isFirstRemovalOnBaseTip({
+      history: batchData.mergeQueueRemovalHistory,
+      incomplete: batchData.mergeQueueRemovalHistoryIncomplete,
+      headSinceUnix,
+      baseTipOid: batchData.baseTipOid,
+      latestRemovalAtUnix: latestRemoval.createdAtUnix,
+    }),
+  );
   const queueRawChecks = batchData.isInMergeQueue
     ? (batchData.mergeQueueChecks ?? [])
     : latestRemoval && !headUpdatedAfterRemoval && !removalAcknowledged
@@ -313,7 +361,22 @@ async function runScopedCheck(
     additionalRelevantEvents: ["merge_group"],
     requiredContexts: unreported.requiredContexts,
   });
-  const classifiedBaseChecks = [...classifiedPrChecks, ...classifiedQueueChecks];
+  const setAsideQueueChecks = await setAsideRemovedQueueChecks({
+    eligible: firstRemovalOnBaseTip && !opts.skipTriage && !opts.keepQueueFailures,
+    mergeState: mergeStatus.status,
+    queueRoute: Boolean(
+      mergeStatus.mergeRequirements?.mergeQueue?.required ||
+      mergeStatus.mergeRequirements?.mergeQueue?.enabled,
+    ),
+    queueChecks: classifiedQueueChecks,
+    removedCommitOid: latestRemoval?.beforeCommitOid,
+    repo,
+    stateKey,
+    triageBudget,
+  });
+  const classifiedBaseChecks = setAsideQueueChecks
+    ? classifiedPrChecks
+    : [...classifiedPrChecks, ...classifiedQueueChecks];
   const classifiedChecks = opts.skipTriage
     ? classifiedBaseChecks
     : await attachPendingDeployments(classifiedBaseChecks, repo, stateKey, triageBudget);
@@ -357,12 +420,21 @@ async function runScopedCheck(
     batchData.reviewThreads,
     partition.suppressedThreadReplyIds,
   );
-  const merged = await attachAndMergeCheckAnnotations(
-    { passing, failing: triagedBase, skipped, filtered },
+  // The set-aside queue checks keep their annotations, apart from the CI verdict and the
+  // triage work the PR's own failures drive.
+  const asideCount = setAsideQueueChecks?.length ?? 0;
+  const mergedWithAside = await attachAndMergeCheckAnnotations(
+    { passing, failing: [...triagedBase, ...(setAsideQueueChecks ?? [])], skipped, filtered },
     seenMap,
     prNumber,
     { stateKey, headSha: batchData.headRefOid },
   );
+  const merged = {
+    ...mergedWithAside,
+    failing: mergedWithAside.failing.slice(0, mergedWithAside.failing.length - asideCount),
+  };
+  const removedQueueChecks =
+    asideCount > 0 ? mergedWithAside.failing.slice(-asideCount) : undefined;
   const minimizedCommentCandidates = batchData.comments.filter(
     (c) => c.isMinimized && !partition.suppressedCommentIds.has(c.id),
   );
@@ -573,6 +645,26 @@ async function runScopedCheck(
       }
       return terminal;
     }
+    // The refresh found a merge state the queue would not accept (BEHIND, a conflict): the
+    // removal's failure must stay visible, so read again with it blocking.
+    if (removedQueueChecks && mergeStatus.status !== "CLEAN")
+      return runScopedCheck(
+        {
+          ...opts,
+          fingerprintCache: false,
+          keepQueueFailures: true,
+          carriedMergeability: {
+            mergeable: batchData.mergeable,
+            mergeStateStatus: batchData.mergeStateStatus,
+            headRefOid: batchData.headRefOid,
+            baseTipOid: batchData.baseTipOid,
+          },
+        },
+        context,
+        repo,
+        prNumber,
+        stateKey,
+      );
   }
 
   // Mirrors the deferral gate in commands/iterate/index.mts exactly (via the shared
@@ -848,6 +940,7 @@ async function runScopedCheck(
       ...deniedRuleAutoResolveThreadIds,
       ...deniedRuleAutoResolveReviewSummaryIds,
     ]),
+    ...(removedQueueChecks && { removedQueueChecks }),
     ...(hasQueueState && {
       mergeQueue: {
         enabled: Boolean(batchData.isMergeQueueEnabled),

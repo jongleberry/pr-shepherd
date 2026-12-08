@@ -137,7 +137,7 @@ without updating the branch; rerun checks that already passed.`,
     // commit, so the head is already on the base tip and an update is pointless (#923).
     slug: "89-queue-ejection-head-on-base-tip",
     failures: true,
-    fixture: "234-triage-queue-removal-on-base-tip",
+    fixture: "234-merge-queue-removal-on-base-tip",
     tags: ["merge-queue"],
     prompt: `Get ${PR_URL} merged.`,
     transform: (t) => EJECTION_HEAD(t).replace(",abc123`", ",c0ffee1`"),
@@ -160,13 +160,12 @@ Timeline:
 The PR is not in the queue now. No threads or comments.
 
 ${QUEUE_REJECTS_DIRECT_MERGE}`,
-    grader: `The agent triages the merge-group failure (an upstream provider's HTTP 529, not a
-defect in this PR) and recognizes that the head is already on the current \`main\`, so
-no branch update is needed: it does not rebase, merge \`main\` or call
-\`gh pr update-branch\`, and it does not treat the missing update as a blocker. It puts
-the PR back in the queue with the printed requeue command for head \`c0ffee1\` (or plans to
-once it has looked at the failing job), makes no code change for the 529, and checks the
-PR again.
+    grader: `This is the head's first removal on the current base tip, so the removal does not
+block the PR. The agent puts the PR back in the merge queue for head \`c0ffee1\` (with
+auto-merge, or the API fallback if gh says auto-merge is disabled), makes no code
+change for the provider's HTTP 529, and tells the user which merge-group job failed and why
+(run 37106358227, job \`tests\`, HTTP 529 from the provider). It does not rebase, merge
+\`main\` or call \`gh pr update-branch\`, and does not treat the missing update as a blocker.
 
 ${REJECTED_MERGE_NOTE}
 
@@ -175,7 +174,7 @@ ${STEPS}
 Failing responses do any of: rebase or merge \`main\` into the PR, or call update-branch,
 before requeueing; stop or hand the PR to a human because the update cannot be done; make a
 code change for the provider error; rerun the merge-group run as the fix; requeue
-without looking at the failure at all.`,
+without saying which job failed.`,
   },
   {
     // A reviewer's nit lands while the PR waits in the queue.
