@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   closeAll,
+  gadgets,
+  resourceOf,
   scope,
   settled,
   setup,
@@ -39,6 +41,26 @@ describe("gh transport finish racing the first subscription lookup", () => {
     await settled();
     expect(created).toEqual([]);
     expect(deleted).toEqual(["sub_shared"]);
+    expect(transport.kept!()).toEqual([]);
+    expect(children).toEqual([]);
+  });
+
+  it("does not delete a subscription a late create returns once the source is off", async () => {
+    const { transport, children, created, deleted, pending, ready } = setup({
+      holdCreate: true,
+      createFails: { [resourceOf(gadgets)]: NOT_ENABLED },
+    });
+    // The widgets create is sent and held; the gadgets create hits an account-level refusal.
+    ready([scope(widgets, gadgets)]);
+    await settled();
+    expect(pending).toHaveLength(1);
+    // The next wait turns the source off, then a tick sees the widgets PR end.
+    ready([scope(widgets, gadgets)]);
+    transport.finish!([widgets]);
+    pending[0]!.succeed(JSON.stringify({ id: "sub_7" }));
+    await settled();
+    expect(created).toEqual(["sub_7"]);
+    expect(deleted).toEqual([]);
     expect(transport.kept!()).toEqual([]);
     expect(children).toEqual([]);
   });

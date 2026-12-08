@@ -38,11 +38,12 @@ export function createSubscriptionLedger(spawn: GhSpawn) {
      * Record the subscription a listener found for this PR. False when the PR already ended
      * while the lookup was in flight: nothing is recorded, and the caller starts no listener.
      * `finish` has listed and deleted by then, so a subscription this lookup created is deleted
-     * here; one it reused was already deleted by that cleanup.
+     * here when `deleteCreated` (it created one, and the source may still delete); one it reused
+     * was already deleted by that cleanup.
      */
-    use(key: string, subscription: EventSubscription, created: boolean): boolean {
+    use(key: string, subscription: EventSubscription, deleteCreated: boolean): boolean {
       if (finished.has(key)) {
-        if (created) unsubscribe(spawn, subscription.id);
+        if (deleteCreated) unsubscribe(spawn, subscription.id);
         return false;
       }
       used.set(key, subscription);

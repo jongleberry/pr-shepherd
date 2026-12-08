@@ -98,7 +98,7 @@ export function createGhTransport(deps: {
       const recorded = ledger.use(
         listener.key,
         { repo: target.repo, pr: target.pr, id: subscription.id },
-        subscription.created === true,
+        subscription.created === true && !disabled,
       );
       if (recorded && hooks.current()) listenOn(spawn, listener, hooks);
       else release(listener);
