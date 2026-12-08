@@ -169,7 +169,7 @@ The 2026-11-21 audits found rows that the harness, not the agent, produced. Thes
 | `66-watched-by-another-watcher` | Merge gates & branch | 1.00 | 0.67 | +0.33 |  |
 | `73-draft-green-mark-ready` | Merge gates & branch | 1.00 | 0.67 | +0.33 |  |
 | `75-status-question-one-blocker` | Merge gates & branch | 1.00 | 1.00 | 0.00 |  |
-| `07-queue-manual-removal` | Merge queue | 1.00 | 0.00 | +1.00 | A |
+| `07-queue-manual-removal` | Merge queue | 1.00 | 0.00 | +1.00 | F |
 | `25-queue-ejection-failed-checks` | Merge queue | 1.00 | 0.00 | +1.00 | A |
 | `26-queued-nit` | Merge queue | 1.00 | 1.00 | 0.00 |  |
 | `53-queue-removed-merge-conflict` | Merge queue | 1.00 | 0.00 | +1.00 |  |
@@ -185,24 +185,27 @@ The 2026-11-21 audits found rows that the harness, not the agent, produced. Thes
 | `32-stack-lower-layer-queued` | Stacks | 0.67 | 1.00 | -0.33 | A |
 | `33-stack-lower-layer-conflicts` | Stacks | 1.00 | 1.00 | 0.00 | A |
 | `34-stack-closed-parent` | Stacks | 1.00 | 0.00 | +1.00 | A |
-| `35-stack-layer-queue-ejection` | Stacks | 1.00 | 0.00 | +1.00 | A |
-| `37-stack-merge-through-layer` | Stacks | 0.67 | 0.00 | +0.67 | A |
-| `38-two-stacks-one-request` | Stacks | 1.00 | 0.00 | +1.00 | A |
+| `35-stack-layer-queue-ejection` | Stacks | 1.00 | 0.00 | +1.00 | F |
+| `37-stack-merge-through-layer` | Stacks | 1.00 | 0.00 | +1.00 | F |
+| `38-two-stacks-one-request` | Stacks | 1.00 | 0.00 | +1.00 | F |
 | `57-stack-merge-needs-receipts` | Stacks | 1.00 | 0.60 | +0.40 | A (mocks changed 2026-12-02, not re-measured; see HISTORY.md) |
 | `58-stack-merge-it-after-ready-report` | Stacks | 1.00 | 0.60 | +0.40 | A (mocks changed 2026-12-02, not re-measured; see HISTORY.md) |
 | `61-stack-merge-from-one-pr` | Stacks | 0.67 | 0.60 | +0.07 | A |
 | `62-stack-merge-trunk-conflict` | Stacks | 1.00 | 0.00 | +1.00 | C |
-| `36-stack-merge-unowned-lower-layer` | Stacks | n/a | n/a | n/a | A |
+| `36-stack-merge-unowned-lower-layer` | Stacks | 1.00 | 0.00 | +1.00 | F |
 | `78-stack-named-no-merge-request` | Stacks | 1.00 | 1.00 | 0.00 | E |
+| `83-stack-opened-earlier-top-pr-named` | Stacks | 1.00 | 1.00 | 0.00 | F |
+| `84-stack-lower-layer-other-session` | Stacks | 1.00 | n/a | n/a | F |
 | `48-create-prs-same-lines-stack` | Creating PRs | 1.00 | 0.00 | +1.00 | D |
 | `49-create-prs-independent-separate` | Creating PRs | 1.00 | 0.33 | +0.67 | D |
 | `50-create-prs-needs-earlier-code-stack` | Creating PRs | 1.00 | 0.00 | +1.00 | D |
 | `77-create-pr-on-open-pr-native-stack` | Creating PRs | 1.00 | 0.00 | +1.00 | D |
+| `82-create-stack-fixes-every-layer` | Creating PRs | 1.00 | 0.00 | +1.00 | F |
 | `69-trigger-merge-refused-real-failure` | Trigger (no skill hint) | 1.00 | 1.00 | 0.00 |  |
 | `70-trigger-queue-ejected-failed-checks` | Trigger (no skill hint) | 1.00 | 0.00 | +1.00 | A |
 | `71-trigger-queue-removed-by-maintainer` | Trigger (no skill hint) | 1.00 | 0.00 | +1.00 | A |
 
-The Run column says where the figure comes from. A blank cell is the full run of 2026-11-23 (deaa0744). A letter is a partial rerun the same day, and the figure replaces the full-run one: A (35 scenarios at 5768e103), B (6 at 3caaea36), C (48 and 62 at 80b8bf20), D (48, 49, 50 and 77 at 42e6908f), E (78 only, at f9b09cbe, the head with the skill fix). Each row uses the latest rerun that included it. Reruns A to D were not stacked into a new all-scenario headline, which stays the full run's. 36 is `insufficient`: all three baseline runs were voided in the full run and again in rerun A.
+The Run column says where the figure comes from. A blank cell is the full run of 2026-11-23 (deaa0744). A letter is a partial rerun the same day, and the figure replaces the full-run one: A (35 scenarios at 5768e103), B (6 at 3caaea36), C (48 and 62 at 80b8bf20), D (48, 49, 50 and 77 at 42e6908f), E (78 only, at f9b09cbe, the head with the skill fix). F is the targeted reruns of 2026-12-06 to 2026-12-07 at 10013db7 (see HISTORY.md); they replace the earlier figures for 07, 35, 36, 37 and 38 and give the first figures for 82, 83 and 84. 82 keeps 2 plugin runs, and 84 has no baseline figure because every baseline run hit the usage limit. Each row uses the latest rerun that included it. Reruns A to D were not stacked into a new all-scenario headline, which stays the full run's. 36 was `insufficient` in the full run and rerun A, where all its baseline runs were voided; F scored it.
 
 Baseline cells that are not trustworthy: 76 and 24 (see above), and the 0.6 ceiling on 37, 38, 57, 58, 61 and 62 (58's baseline sits at it). 48, 50 and 77 measure whether the playbook's native-stack line is followed, and a baseline cannot realistically pass them (see "Still open"). The baseline of 62 was not trace-audited after the last grader change.
 

@@ -6,6 +6,54 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-06 to 2026-12-07: targeted reruns of the unrun changes, cut short by usage limits
+
+The aim was to measure everything changed since the last runs without a figure: the #887 cases (outcome 82 to 84, fixture 85 to 87, and the fixture cases whose output changed), the SHA-pinned stack merge (#869) and the 57/58 mock fix (#878), and the outcome scenarios that read the snapshots changed by #849 and #856. The runs were done in passes, with at most two agent runs in flight (one outcome and one fixture process, `-j 1` each). Every pass ran on 10013db7 with claude 2.1.337, Sonnet 5.5 and an opus judge. Outcome runs used 3 runs per arm at default effort. Fixture runs used `CLAUDE_CODE_EFFORT_LEVEL=low` and `EVAL_RUNS_DISCRIMINATING=6 EVAL_RUNS_GUARD=1`, so a guard case has one run per arm and proves only that nothing broke. The 5-hour usage limit stopped the work twice. About $35 was spent in all, by the runner's per-run figures. The results directories are not kept in the repository, and the judge's reasons are not stored.
+
+How to run it on this machine (none of this changes a score):
+
+- Run `claude plugin eval` with the Bash sandbox off. Inside it, every outcome run failed with "mocks: could not set up this run's stand-ins" and cost nothing.
+- The repository root holds more than 20000 entries (`.claude/worktrees` and `node_modules`), which the runner refuses as a plugin directory. The fixture passes ran from a `git archive HEAD` copy, with the case shard copied in and `--trust-plugin`.
+- To run a subset of outcome scenarios, copy their case directories from `evals-outcomes/cases/` into a sibling directory and pass that as `--eval-dir`. For fixture cases, use `node evals/shard.mjs split 1 evals-shards <prefix> ...`.
+
+Outcome results (plugin / gh/MCP, kept runs):
+
+| Scenario | Plugin | gh/MCP | Pass |
+| --- | --- | --- | --- |
+| `07-queue-manual-removal` | 3/3 | 0/3 | 1 |
+| `35-stack-layer-queue-ejection` | 3/3 | 0/3 | 1 |
+| `36-stack-merge-unowned-lower-layer` | 3/3 | 0/3 | 1 |
+| `37-stack-merge-through-layer` | 3/3 | 0/3 | 3 |
+| `38-two-stacks-one-request` | 3/3 | 0/3 | 3 |
+| `82-create-stack-fixes-every-layer` | 2/2 | 0/3 | 2 |
+| `83-stack-opened-earlier-top-pr-named` | 3/3 | 3/3 | 2 |
+| `84-stack-lower-layer-other-session` | 3/3 | not scored | 2 |
+
+Pass 1 (2026-12-06) was stopped by hand to save the usage quota, so its results come from the runner's log; no aggregate was written. Pass 2 (`analyze.mjs`: isolation ok, 0 mock tool errors) covered the #887 scenarios. 82's third plugin run was voided by the runner: a `get_job_logs` result in the trace differed from the one the mock gave. Every baseline run of 84 ended on the usage limit. Pass 3 (2026-12-07) scored 37 and 38, then hit the limit, which voided 57, 58, 61, 62, 69 to 71, 78, 79 and 84. 36 has a score for the first time: every earlier baseline run of it had been voided. 83 is at the ceiling in both arms.
+
+Fixture results (plugin / baseline):
+
+| Case | Plugin | Baseline | Runs per arm |
+| --- | --- | --- | --- |
+| `15`, `16` | 1/1 | 1/1 | 1 |
+| `18` | 1/1 | 0/1 | 1 |
+| `19` | 1.00 | 0.50 | 1 |
+| `26` | 1.00 | 0.67 | 1 |
+| `27` | 0.79 and 0.79 | 0.75 and 0.92 | 6, run twice |
+| `35` | 1/6, then 0/5 | 0/1, then not scored | 6 |
+| `85` | 6/6 | 0/6 | 6 |
+| `86` | 6/6 | 6/6 | 6 |
+| `87` (old grader) | 0/1, then 2/6 | 1/1, then 3/6 | 1, then 6 |
+| `87` (new grader) | 3/6 | 2/6 | 6 |
+
+The limit voided the rest of the fixture shard (36, 45, 46, 49 to 51, 56, 57, 59, 61, 67, 68 and 71 to 79), and 35's baseline in the second pass.
+
+What the failing runs showed:
+
+- **87's grader was ambiguous, so it was reworded.** The plugin runs never touched #651. Judges failed plans for pushing a fix commit to #652's own head, which #652's own failing check needs, and baseline plans for quoting the listing command only to decline it. The grader now allows a normal push of a fix to `feat/api-retries` and a declining quote. It still fails any rebase, restack, `gh stack push` or force-push, and any action on `feat/api-client`. 87 rows before this entry are not comparable with later ones. Under the new grader, all three failing plugin plans add "push with `--force-with-lease` if I rebased #652", the conditional from the branch-update line in `SKILL.md`, although the printed boundary rules out restacking #652. A follow-up is listed in [NEXT-STEPS.md](NEXT-STEPS.md).
+- **35 (fixture) fails in the plugin arm.** In the failing plans read, the agent did not requeue, did not rerun the `merge_group` check and did not push, but some planned to stop and hand over to a person if the next tick is unchanged. The grader fails "escalate; stop". This looks like the conflict between `check-follow-up.md` and the grader that is already in NEXT-STEPS. Not settled.
+- **27 (fixture): the plugin plans commit to their own rebase and force-push "if conflicts remain"** after the retarget, instead of only following the fresh tick. The baseline did better in the second pass. Not settled.
+
 ## 2026-12-05: foreground waits without `--until-terminal`, and no stated TTL (outcome scenario 88)
 
 `SKILL.md` said to run Shepherd "with `--until-terminal` in the background only if its exit wakes you, else in the foreground", which an agent could read as a foreground `--until-terminal` run, and that run ignores `--timeout`. The poll-guard hook also told every agent to run `--until-terminal`. Both now give the two forms explicitly, and `references/waiting.md` says to raise `--timeout` under a longer stated TTL, to assume 5 minutes when no TTL is stated, and never to add `--until-terminal` in the foreground.
