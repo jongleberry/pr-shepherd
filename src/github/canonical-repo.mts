@@ -8,10 +8,6 @@ interface Repo {
 
 const canonical = new Map<string, Promise<Repo>>();
 
-export function _resetCanonicalRepos(): void {
-  canonical.clear();
-}
-
 async function lookup(repo: Repo, remote: string): Promise<Repo> {
   let fullName: unknown;
   try {

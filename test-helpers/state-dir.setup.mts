@@ -27,7 +27,6 @@ vi.mock("../src/events/gh-spawn.mts", async () => {
 // tests in canonical-repo.test.mts import the real module.
 vi.mock("../src/github/canonical-repo.mts", () => ({
   canonicalRepo: async (repo: { owner: string; name: string }) => repo,
-  _resetCanonicalRepos: () => {},
 }));
 
 // Each test file gets its own state directory, so derived caches one file writes (such as a

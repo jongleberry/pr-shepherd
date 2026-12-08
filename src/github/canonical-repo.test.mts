@@ -7,11 +7,13 @@ vi.mock("./rest-http.mts", () => ({ restWithRateLimit }));
 const { canonicalRepo, _resetCanonicalRepos } =
   await vi.importActual<typeof import("./canonical-repo.mts")>("./canonical-repo.mts");
 
-const old = { owner: "vouchington", name: "vouchington-machines" };
+// Lookups are memoized for the process, so each test asks about its own repository name.
+let n = 0;
+let old: { owner: string; name: string };
 let stderr: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  _resetCanonicalRepos();
+  old = { owner: "vouchington", name: `machines-${++n}` };
   restWithRateLimit.mockReset();
   stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
 });
@@ -23,7 +25,7 @@ describe("canonicalRepo", () => {
     expect(await canonicalRepo(old)).toEqual({ owner: "jonathanong", name: "machines" });
     expect(restWithRateLimit).toHaveBeenCalledWith(
       "GET",
-      "/repos/vouchington/vouchington-machines",
+      `/repos/vouchington/${old.name}`,
       undefined,
       { userToken: true },
     );
@@ -36,32 +38,39 @@ describe("canonicalRepo", () => {
 
   it("keeps the remote's name silently when GitHub agrees", async () => {
     restWithRateLimit.mockResolvedValue({
-      data: { full_name: "vouchington/vouchington-machines" },
+      data: { full_name: `vouchington/${old.name}` },
     });
     expect(await canonicalRepo(old)).toEqual(old);
     expect(stderr).not.toHaveBeenCalled();
   });
 
   it("keeps the remote's name when the lookup fails or answers no usable name", async () => {
-    restWithRateLimit.mockRejectedValueOnce(new GitHubRequestError("Not Found", { status: 404 }));
-    expect(await canonicalRepo(old)).toEqual(old);
-    _resetCanonicalRepos();
-    restWithRateLimit.mockResolvedValueOnce({ data: {} });
-    expect(await canonicalRepo(old)).toEqual(old);
-    _resetCanonicalRepos();
-    restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "a/b/c" } });
-    expect(await canonicalRepo(old)).toEqual(old);
+    const answers = [
+      () =>
+        restWithRateLimit.mockRejectedValueOnce(
+          new GitHubRequestError("Not Found", { status: 404 }),
+        ),
+      () => restWithRateLimit.mockResolvedValueOnce({ data: {} }),
+      () => restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "a/b/c" } }),
+    ];
+    for (const [i, answer] of answers.entries()) {
+      answer();
+      const repo = { owner: "vouchington", name: `${old.name}-${i}` };
+      expect(await canonicalRepo(repo)).toEqual(repo);
+    }
   });
 
-  it("propagates an error that is not a GitHub response, such as a missing token", async () => {
-    restWithRateLimit.mockRejectedValue(new Error("No GitHub token found"));
+  it("propagates an error that is not a GitHub response, and asks again on the next call", async () => {
+    restWithRateLimit.mockRejectedValueOnce(new Error("No GitHub token found"));
     await expect(canonicalRepo(old)).rejects.toThrow("No GitHub token found");
+    restWithRateLimit.mockResolvedValueOnce({ data: { full_name: "jonathanong/machines" } });
+    expect(await canonicalRepo(old)).toEqual({ owner: "jonathanong", name: "machines" });
   });
 
   it("looks each name up once per process, whatever its case", async () => {
     restWithRateLimit.mockResolvedValue({ data: { full_name: "jonathanong/machines" } });
     await canonicalRepo(old);
-    await canonicalRepo({ owner: "Vouchington", name: "Vouchington-Machines" });
+    await canonicalRepo({ owner: "Vouchington", name: old.name.toUpperCase() });
     expect(restWithRateLimit).toHaveBeenCalledTimes(1);
   });
 });
