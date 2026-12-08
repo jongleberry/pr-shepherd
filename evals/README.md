@@ -26,12 +26,13 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 > `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` were
 > added after the full run and have only a targeted run (2026-12-01, see
 > [HISTORY.md](HISTORY.md)); they are not in these figures. Outcome scenario
-> `81-merge-unconfirmed-no-resend` was added after that and has not been run; it is not in these
-> figures either.
+> `81-merge-unconfirmed-no-resend` was added after that and has only targeted
+> runs (2026-12-02, see [HISTORY.md](HISTORY.md)); it is not in these figures.
 > Outcome scenarios `82-create-stack-fixes-every-layer`,
 > `83-stack-opened-earlier-top-pr-named` and `84-stack-lower-layer-other-session`,
-> and fixture cases `85` to `87`, were added for #887 (2026-12-04) and have not
-> been run; they are not in these figures.
+> and fixture cases `85` to `87`, were added for #887 (2026-12-04) and have only
+> the targeted reruns of 2026-12-06 to 2026-12-07 (see [HISTORY.md](HISTORY.md)),
+> which usage limits cut short; they are not in these figures.
 > Outcome scenario `88-foreground-poll-no-cache-ttl-stated` was added on
 > 2026-12-05 and has only targeted runs (see [HISTORY.md](HISTORY.md)); it is
 > not in these figures.

@@ -3,6 +3,13 @@
 Open work for the eval suite, most recent findings first. Current results are in
 [EVALS.md](EVALS.md).
 
+## From the 2026-12-06 to 2026-12-07 targeted reruns
+
+1. Finish the reruns that usage limits voided (details in [HISTORY.md](HISTORY.md)). Outcome: 57, 58, 61, 62, 69, 70, 71, 78, 79 and 84's baseline arm. Fixture: 35's baseline arm, 36, 45, 46, 49 to 51, 56, 57, 59, 61, 67, 68 and 71 to 79. Run them in batches small enough to fit one usage window.
+2. Fixture 87: three of six plugin plans add "push with `--force-with-lease` if I rebased #652" from the branch-update line in `SKILL.md`, though the printed boundary rules out restacking #652. Decide whether that line should defer to a printed "do not rebase or push" boundary.
+3. Fixture 35 scored 1 of 6, then 0 of 5, in the plugin arm. Read the kept traces against `does-not-requeue` and `check-follow-up.md` (the plans did not requeue, but some planned to stop and hand over if the next tick is unchanged).
+4. Fixture 27: plugin plans commit to their own rebase and force-push "if conflicts remain" after the retarget. Decide whether that is a skill problem or a grader problem.
+
 ## From the 2026-11-23 reruns
 
 1. Run the full suite once on the final heads of the stack (#812, #817, #819). Today's reruns A to D were partial and the composite in [EVALS.md](EVALS.md) mixes runs, so there is no single-run figure that includes 76, 77 and the fixes made after the morning run.
