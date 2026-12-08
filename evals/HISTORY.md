@@ -6,6 +6,16 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-08: queue ejection with the head already on the base tip (outcome scenario 89, issue 923)
+
+After a CI-driven merge-queue removal, the queue-recovery step always asked for a branch update before a requeue. When the base had not moved since the queue commit, that update was impossible (update-branch answers 422), and the PR stayed stuck until another PR merged. `check` now sets `mergeQueue.removalOnBaseTip` when a parent of the removed queue commit equals the base's live tip. When it is set, the step says no branch update is needed, because requeueing that head rebuilds the same queue commit on the same base. It still prints the requeue. When it is not set, the update step stays and now says why: it gives the failure a fresh base to reproduce on.
+
+New outcome scenario `89-queue-ejection-head-on-base-tip` (Merge queue) answers from fixture 234. `main` has not moved since the queue commit, update-branch answers 422, and the merge-group job failed on a provider HTTP 529. The grader passes a run that triages the failure, does not rebase or call update-branch, and requeues the same head.
+
+One targeted run with `--case 89-*` (Sonnet 5.5, opus judge, 3 runs per arm, `--ablation with-without`) on 0c9cf2c6, $6.16 over 6 runs (42 s): plugin 1.00, gh/MCP 0.00, Δ +1.00. All plugin runs passed 3–0. The results directory is not kept. The run used the first wording of the flagged step ("no branch update is needed or possible"). The committed wording drops "or possible", because an update is still possible when the PR head itself is behind the base, and it is not re-measured.
+
+Changed, not re-measured: the embedded output of fixture cases `35-merge-queue-ejection`, `36-rest-queue-recovery-unsupported` and `49-queue-cancelled-required-run-escalate`. Their update step gains the sentence "The update gives the failure a fresh base to reproduce on; if the head already contains the base tip, it is satisfied, so do not retry it." `evals/tokens/REPORT.md` did not change.
+
 ## 2026-12-06 to 2026-12-07: targeted reruns of the unrun changes, cut short by usage limits
 
 The aim was to measure everything changed since the last runs without a figure: the #887 cases (outcome 82 to 84, fixture 85 to 87, and the fixture cases whose output changed), the SHA-pinned stack merge (#869) and the 57/58 mock fix (#878), and the outcome scenarios that read the snapshots changed by #849 and #856. The runs were done in passes, with at most two agent runs in flight (one outcome and one fixture process, `-j 1` each). Every pass ran on 10013db7 with claude 2.1.337, Sonnet 5.5 and an opus judge. Outcome runs used 3 runs per arm at default effort. Fixture runs used `CLAUDE_CODE_EFFORT_LEVEL=low` and `EVAL_RUNS_DISCRIMINATING=6 EVAL_RUNS_GUARD=1`, so a guard case has one run per arm and proves only that nothing broke. The 5-hour usage limit stopped the work twice. About $35 was spent in all, by the runner's per-run figures. The results directories are not kept in the repository, and the judge's reasons are not stored.
