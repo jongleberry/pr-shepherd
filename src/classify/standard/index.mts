@@ -7,6 +7,7 @@ import codexNotices from "./codex-notices.mts";
 import dependabotNotices from "./dependabot-notices.mts";
 import dependencyReviewNoIssues from "./dependency-review-no-issues.mts";
 import devinNoIssues from "./devin-no-issues.mts";
+import devinSupersededReviews from "./devin-superseded-reviews.mts";
 import geminiNotices from "./gemini-notices.mts";
 import kiloNoIssues from "./kilo-no-issues.mts";
 import snykNoIssues from "./snyk-no-issues.mts";
@@ -19,7 +20,8 @@ import sourceryReviewGuide from "./sourcery-review-guide.mts";
  * Bundled classification rules that `classify.standard` can enable by name.
  * Rules match conversation comments (`pr-comment`) only, except `coderabbit-notices` also
  * suppresses CodeRabbit's chat rate-limit notice on review-thread replies (`review-thread-reply`),
- * and `devin-no-issues` also matches Devin's no-issues review (`review-summary`).
+ * `devin-no-issues` also matches Devin's no-issues review (`review-summary`), and
+ * `devin-superseded-reviews` matches only Devin's superseded findings reviews (`review-summary`).
  */
 export const STANDARD_RULES: Readonly<Record<string, ClassifyRule>> = {
   "claude-notices": claudeNotices,
@@ -30,6 +32,7 @@ export const STANDARD_RULES: Readonly<Record<string, ClassifyRule>> = {
   "dependabot-notices": dependabotNotices,
   "dependency-review-no-issues": dependencyReviewNoIssues,
   "devin-no-issues": devinNoIssues,
+  "devin-superseded-reviews": devinSupersededReviews,
   "gemini-notices": geminiNotices,
   "kilo-no-issues": kiloNoIssues,
   "snyk-no-issues": snykNoIssues,
