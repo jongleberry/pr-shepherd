@@ -42,6 +42,19 @@ export function queueRemovalAppliesToHead(
   return arrivedAt === undefined || arrivedAt <= removedAt;
 }
 
+/**
+ * Whether the removed queue commit was built on the base branch's current tip. The queue commit
+ * is the head combined with the base, so a parent equal to the live tip means the same head on
+ * the same base would test the same tree: updating the head from the base changes nothing. An
+ * unknown tip or missing parents are unverifiable, so the answer is false.
+ */
+export function queueCommitOnBaseTip(
+  parentOids: readonly string[] | null | undefined,
+  baseTipOid: string | undefined,
+): boolean {
+  return baseTipOid !== undefined && baseTipOid !== "" && (parentOids ?? []).includes(baseTipOid);
+}
+
 type HeadTimes = {
   headCommittedAtUnix?: number | null;
   headPushedAtUnix?: number;

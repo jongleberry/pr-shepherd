@@ -17,6 +17,12 @@ export interface MergeQueueReport {
   headUpdatedAfterRemoval?: true;
   /** Queue removals since the current head reached the PR; emitted only when above 1. */
   removalsOnHead?: number;
+  /**
+   * The removed queue commit was built on the base branch's current tip (one of its parents is
+   * that tip), so updating the head from the base changes nothing. Omitted when unknown, when the
+   * base moved, and for a native stack.
+   */
+  removalOnBaseTip?: true;
   /** The caller acknowledged this exact native-stack removal on the current head. */
   removalAcknowledged?: true;
 }
