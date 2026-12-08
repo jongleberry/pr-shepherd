@@ -128,6 +128,11 @@ type CheckOptions = GlobalOptions & {
   skipTriage?: boolean;
   /** Internal: a fresh read found the set-aside conditions no longer hold; keep queue failures blocking. */
   keepQueueFailures?: boolean;
+  /** Internal: the READY refresh's merge state, applied to the rerun when its head and base tip match. */
+  carriedMergeability?: Pick<
+    BatchPrData,
+    "state" | "mergeable" | "mergeStateStatus" | "headRefOid" | "baseTipOid"
+  >;
   persistSeen?: boolean;
   fingerprintCache?: boolean;
   merge?: boolean;
@@ -214,7 +219,22 @@ async function runScopedCheck(
   let batchData = result.data;
   const unknownRefresh = await refreshUnknownMergeability(prNumber, repo, batchData);
   batchData = unknownRefresh.batchData;
-  const didRefreshMergeability = unknownRefresh.didRefresh;
+  // A rerun after the READY refresh keeps that REST read while the head and base are unchanged:
+  // GraphQL can still say CLEAN for the same commits, and the conflict must not be lost.
+  const carried = opts.carriedMergeability;
+  const carriesRefresh =
+    carried !== undefined &&
+    carried.headRefOid === batchData.headRefOid &&
+    carried.baseTipOid === batchData.baseTipOid;
+  if (carriesRefresh) {
+    batchData = {
+      ...batchData,
+      state: carried.state,
+      mergeable: carried.mergeable,
+      mergeStateStatus: carried.mergeStateStatus,
+    };
+  }
+  const didRefreshMergeability = unknownRefresh.didRefresh || carriesRefresh;
   let mergeStatus = deriveMergeStatus(batchData);
   if (mergeStatus.state === "MERGED" || mergeStatus.state === "CLOSED") {
     const terminal = buildTerminalReport(prNumber, repo, batchData, mergeStatus, mergeStatus.state);
@@ -619,7 +639,18 @@ async function runScopedCheck(
     // removal's failure must stay visible, so read again with it blocking.
     if (removedQueueChecks && mergeStatus.status !== "CLEAN")
       return runScopedCheck(
-        { ...opts, fingerprintCache: false, keepQueueFailures: true },
+        {
+          ...opts,
+          fingerprintCache: false,
+          keepQueueFailures: true,
+          carriedMergeability: {
+            state: batchData.state,
+            mergeable: batchData.mergeable,
+            mergeStateStatus: batchData.mergeStateStatus,
+            headRefOid: batchData.headRefOid,
+            baseTipOid: batchData.baseTipOid,
+          },
+        },
         context,
         repo,
         prNumber,
