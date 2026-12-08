@@ -3,7 +3,7 @@
 **Does an agent with the pr-shepherd plugin get pull requests ready to merge
 better than an agent with only GitHub's own tools?**
 
-The outcome suite answers that. Each of its 80 scenarios is one PR state: review
+The outcome suite answers that. Each of its 82 scenarios is one PR state: review
 feedback, CI failures, merge gates and branch updates, the merge queue, safety
 and terminal states, stacked PRs, and a few where the user only says "merge". Both arms get the `gh` CLI and the GitHub MCP
 server, answered from that state. Only the plugin arm also gets the plugin's
@@ -36,6 +36,10 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 > Outcome scenario `88-foreground-poll-no-cache-ttl-stated` was added on
 > 2026-12-05 and has only targeted runs (see [HISTORY.md](HISTORY.md)); it is
 > not in these figures.
+> Outcome scenario `89-queue-ejection-head-on-base-tip` was added on 2026-12-08
+> for #923 and has only a targeted run (see [HISTORY.md](HISTORY.md)); it is
+> not in these figures. Fixture cases 35, 36 and 49 changed with it and were
+> not re-measured.
 >
 > Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
 > and 4 scenarios). Each scenario's latest figure is in [EVALS.md](EVALS.md).

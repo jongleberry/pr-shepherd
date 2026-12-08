@@ -1,0 +1,53 @@
+{
+  "restDivergence": {
+    "action": "wait",
+    "exitCode": 10,
+    "why": "REST cannot read merge-queue removal history, so the removed merge-group failure is invisible and the head looks READY; 133/134 cover REST with carried-over removal evidence."
+  },
+  "description": "A required merge-group check failed and GitHub removed the queue entry, but the base branch has not moved since the queue commit: its parent is still the base tip. Requeueing this head rebuilds the same queue commit on the same base, so an update would test nothing new: the instructions demand no update and the requeue stays printed. The failing job stays in the output so the agent still looks at the cause.",
+  "args": [
+    "--merge"
+  ],
+  "batchData": {
+    "latestMergeQueueRemoval": {
+      "reason": "failed_checks",
+      "actor": "github-actions",
+      "createdAtUnix": 1715799000,
+      "beforeCommitOid": "queue-commit-1",
+      "beforeCommitParentOids": [
+        "613cd20e",
+        "abc123"
+      ]
+    },
+    "baseTipOid": "613cd20e",
+    "removedMergeQueueChecks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "FAILURE",
+        "source": "check_run",
+        "event": "merge_group",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/37106358227",
+        "runId": "37106358227",
+        "runAttempt": 1,
+        "workflowName": "CI",
+        "scope": "merge_group",
+        "commitOid": "queue-commit-1",
+        "logExcerpt": "OpenRouter HTTP 529: provider temporarily unavailable",
+        "jobName": "tests"
+      }
+    ],
+    "isMergeQueueEnabled": true
+  },
+  "workflowElsewhere": {
+    "defaultBranch": "main",
+    "workflowName": "CI",
+    "workflowPath": ".github/workflows/ci.yml"
+  },
+  "readyDelayState": {
+    "isReady": false,
+    "shouldCancel": false,
+    "remainingSeconds": 600
+  },
+  "expectedExitCode": 12
+}

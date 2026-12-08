@@ -64,6 +64,7 @@ export function buildFixInstructions(
   dequeueCommand?: string,
   cancelRunsStep?: string,
   dismissReviewsCommand?: ResolveCommand,
+  queueOnBaseTip = false,
 ): string[] {
   const instructions: string[] = [];
   const { locatedThreads, unlocatedThreads } = partitionFixThreads(
@@ -134,7 +135,7 @@ export function buildFixInstructions(
   instructions.push(
     ...buildFailingCheckInstructions(failingChecks),
     ...repeatedWorkflowBranchRecoveryInstructions.map(pathA),
-    ...queueEjectionSteps(queueEjection, stackRebase, branchRecovery, hasElsewhere),
+    ...queueEjectionSteps(queueEjection, stackRebase, branchRecovery, hasElsewhere, queueOnBaseTip),
   );
 
   if (hasAnnotations)

@@ -4,6 +4,7 @@ import {
   unreportedRequiredContexts,
   type WorkflowSuiteSnapshot,
 } from "../checks/unreported-required.mts";
+import { queueCommitOnBaseTip } from "../github/queue-removal-freshness.mts";
 import { loadBaseBehindBy, loadMergeTargetStatus } from "../github/merge-target-rules.mts";
 import type { BatchPrData, CheckRun, ShepherdReport } from "../types.mts";
 import type { RepoInfo } from "../github/client.mts";
@@ -96,7 +97,8 @@ export async function refreshCachedUnreported(
 ): Promise<ShepherdReport | null> {
   const stack = report.mergeStatus?.mergeRequirements?.stack;
   if (!report.headRefName) return report;
-  if (!stack) return refreshBaseBehind(report, repo, baseTipOid);
+  if (!stack)
+    return refreshBaseBehind(refreshRemovalOnBaseTip(report, baseTipOid), repo, baseTipOid);
   const cached = report.mergeStatus.mergeRequirements?.requiredStatusChecks?.contexts ?? [];
   const target = await loadMergeTargetStatus(
     {
@@ -126,6 +128,21 @@ export async function refreshCachedUnreported(
   if (target.stackBottomPr !== undefined) next.stackBottomPr = target.stackBottomPr;
   if (unreported.length > 0 && next.status === "READY") next.status = "PENDING";
   return next;
+}
+
+/**
+ * A fingerprint hit can keep a stale `removalOnBaseTip` after the base moves. Recompute it from
+ * the live tip; an unknown tip clears it, so the update step is required again.
+ */
+function refreshRemovalOnBaseTip(
+  report: ShepherdReport,
+  baseTipOid: string | undefined,
+): ShepherdReport {
+  const queue = report.mergeQueue;
+  if (!queue?.removalOnBaseTip) return report;
+  if (queueCommitOnBaseTip(queue.latestRemoval?.beforeCommitParentOids, baseTipOid)) return report;
+  const { removalOnBaseTip: _stale, ...rest } = queue;
+  return { ...report, mergeQueue: rest };
 }
 
 /** A fingerprint hit can keep a stale base compare after main moves. */

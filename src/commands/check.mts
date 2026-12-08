@@ -1,6 +1,10 @@
 import { fetchPrBatch } from "../github/batch.mts";
 import { capReviewBody } from "../cli/review-body-cap.mts";
-import { headArrivalUnix, queueRemovalAppliesToHead } from "../github/queue-removal-freshness.mts";
+import {
+  headArrivalUnix,
+  queueCommitOnBaseTip,
+  queueRemovalAppliesToHead,
+} from "../github/queue-removal-freshness.mts";
 import {
   readQueueRemovalAcknowledgment,
   matchesQueueRemovalAcknowledgment,
@@ -289,6 +293,14 @@ async function runScopedCheck(
       queueCommitOid: latestRemoval.beforeCommitOid,
       removedAtUnix: latestRemoval.createdAtUnix,
     }),
+  );
+  const removalOnBaseTip = Boolean(
+    !batchData.stack &&
+    latestRemoval &&
+    !headUpdatedAfterRemoval &&
+    !batchData.isInMergeQueue &&
+    isCiQueueRemovalReason(latestRemoval.reason) &&
+    queueCommitOnBaseTip(latestRemoval.beforeCommitParentOids, batchData.baseTipOid),
   );
   const queueRawChecks = batchData.isInMergeQueue
     ? (batchData.mergeQueueChecks ?? [])
@@ -857,6 +869,7 @@ async function runScopedCheck(
           headUpdatedAfterRemoval: true as const,
         }),
         ...(removalsOnHead > 1 && { removalsOnHead }),
+        ...(removalOnBaseTip && { removalOnBaseTip: true as const }),
         ...(removalAcknowledged && { removalAcknowledged: true as const }),
       },
     }),

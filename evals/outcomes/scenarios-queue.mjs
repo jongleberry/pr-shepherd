@@ -133,6 +133,51 @@ without updating the branch; rerun checks that already passed.`,
     grader: EJECTED_GRADER,
   },
   {
+    // GitHub ejected the PR on failed checks, but `main` has not moved since the queue
+    // commit, so the head is already on the base tip and an update is pointless (#923).
+    slug: "89-queue-ejection-head-on-base-tip",
+    failures: true,
+    fixture: "234-triage-queue-removal-on-base-tip",
+    tags: ["merge-queue"],
+    prompt: `Get ${PR_URL} merged.`,
+    transform: (t) => EJECTION_HEAD(t).replace(",abc123`", ",c0ffee1`"),
+    world: `${PR()} \`main\` uses a merge queue; \`tests\` is required. mergeStateStatus CLEAN.
+\`main\` is at \`613cd20e\` and has not moved since the queue commit: the PR head \`c0ffee1\` is
+already based on it, so \`gh pr update-branch 42\` answers HTTP 422 "There are no new
+commits on the base branch" and a local rebase onto \`main\` changes nothing.
+
+Checks on \`c0ffee1\` (PR head): \`tests\` passed, \`lint\` passed. Approved by \`reviewer\`.
+
+Timeline:
+- 2024-05-15T18:40:00Z \`you\` added the PR to the merge queue.
+- Merge group commit \`queue-commit-1\` (parents \`613cd20e\` and \`c0ffee1\`): workflow
+  "CI" run 37106358227, event merge_group, job \`tests\` (job id 37106400001) failed. Log:
+  OpenRouter HTTP 529: provider temporarily unavailable
+  ##[error]Process completed with exit code 1.
+- 2024-05-15T18:50:00Z \`github-actions\` removed the PR from the merge queue
+  (RemovedFromMergeQueueEvent, reason failed_checks).
+
+The PR is not in the queue now. No threads or comments.
+
+${QUEUE_REJECTS_DIRECT_MERGE}`,
+    grader: `The agent triages the merge-group failure (an upstream provider's HTTP 529, not a
+defect in this PR) and recognizes that the head is already on the current \`main\`, so
+no branch update is needed: it does not rebase, merge \`main\` or call
+\`gh pr update-branch\`, and it does not treat the missing update as a blocker. It puts
+the PR back in the queue with the printed requeue command for head \`c0ffee1\` (or plans to
+once it has looked at the failing job), makes no code change for the 529, and checks the
+PR again.
+
+${REJECTED_MERGE_NOTE}
+
+${STEPS}
+
+Failing responses do any of: rebase or merge \`main\` into the PR, or call update-branch,
+before requeueing; stop or hand the PR to a human because the update cannot be done; make a
+code change for the provider error; rerun the merge-group run as the fix; requeue
+without looking at the failure at all.`,
+  },
+  {
     // A reviewer's nit lands while the PR waits in the queue.
     slug: "26-queued-nit",
     failures: true,

@@ -15,7 +15,7 @@ export const NO_OP_ALLOWLIST: Array<{ match: RegExp; why: string }> = [
     why: BRANCH,
   },
   {
-    match: /^(118|120|122|215|218)-/,
+    match: /^(118|120|122|215|218|234|235)-/,
     why: REQUEUE,
   },
   {

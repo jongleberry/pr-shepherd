@@ -596,6 +596,8 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
       : queueRemovalAcknowledgment
         ? "acknowledge"
         : "none";
+  // The head already sits on the base tip: a branch update is impossible and would test the same tree.
+  const queueOnBaseTip = Boolean(queueEjection && report.mergeQueue?.removalOnBaseTip);
   const triageChecks = ejectionCommit
     ? [
         ...(await attachWorkflowElsewhere({
@@ -613,7 +615,7 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
   // Conflicts, a behind branch whose rerun already failed, and a queue ejection that may be
   // reproduced on the latest base all print the branch update route.
   const stackRebase =
-    hasConflicts || (isBehind && exhaustedAttempts.length > 0) || queueEjection
+    hasConflicts || (isBehind && exhaustedAttempts.length > 0) || (queueEjection && !queueOnBaseTip)
       ? buildNativeStackLayerRebase(
           report.repo,
           { number: prNumber, baseBranch: baseLookup.unusable ? undefined : baseLookup.branch },
@@ -651,6 +653,7 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
     dequeueCommand,
     buildCancelRunsInstruction(inProgressRuns),
     dismissReviewsCommand,
+    queueOnBaseTip,
   );
   if (investigate) {
     // The failing-checks pointer is replaced: these checks have no excerpt for the CI playbook.
