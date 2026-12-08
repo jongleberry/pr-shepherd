@@ -128,10 +128,10 @@ type CheckOptions = GlobalOptions & {
   skipTriage?: boolean;
   /** Internal: a fresh read found the set-aside conditions no longer hold; keep queue failures blocking. */
   keepQueueFailures?: boolean;
-  /** Internal: the READY refresh's merge state, applied to the rerun when its head and base tip match. */
+  /** Internal: the READY refresh's blocker (conflict or BEHIND), added to the rerun when its head and base tip match. */
   carriedMergeability?: Pick<
     BatchPrData,
-    "state" | "mergeable" | "mergeStateStatus" | "headRefOid" | "baseTipOid"
+    "mergeable" | "mergeStateStatus" | "headRefOid" | "baseTipOid"
   >;
   persistSeen?: boolean;
   fingerprintCache?: boolean;
@@ -219,22 +219,26 @@ async function runScopedCheck(
   let batchData = result.data;
   const unknownRefresh = await refreshUnknownMergeability(prNumber, repo, batchData);
   batchData = unknownRefresh.batchData;
-  // A rerun after the READY refresh keeps that REST read while the head and base are unchanged:
-  // GraphQL can still say CLEAN for the same commits, and the conflict must not be lost.
+  // A rerun after the READY refresh adds that REST read's blocker while the head and base are
+  // unchanged: GraphQL can still say CLEAN for the same commits. It only ever adds a blocker;
+  // the fresh read's state and any blocker or UNKNOWN it found stay as read.
   const carried = opts.carriedMergeability;
-  const carriesRefresh =
+  const carriesBlocker =
     carried !== undefined &&
     carried.headRefOid === batchData.headRefOid &&
-    carried.baseTipOid === batchData.baseTipOid;
-  if (carriesRefresh) {
+    carried.baseTipOid === batchData.baseTipOid &&
+    (carried.mergeable === "CONFLICTING" ||
+      carried.mergeStateStatus === "DIRTY" ||
+      carried.mergeStateStatus === "BEHIND") &&
+    !["CONFLICTS", "BEHIND", "UNKNOWN"].includes(deriveMergeStatus(batchData).status);
+  if (carriesBlocker) {
     batchData = {
       ...batchData,
-      state: carried.state,
       mergeable: carried.mergeable,
       mergeStateStatus: carried.mergeStateStatus,
     };
   }
-  const didRefreshMergeability = unknownRefresh.didRefresh || carriesRefresh;
+  const didRefreshMergeability = unknownRefresh.didRefresh || carriesBlocker;
   let mergeStatus = deriveMergeStatus(batchData);
   if (mergeStatus.state === "MERGED" || mergeStatus.state === "CLOSED") {
     const terminal = buildTerminalReport(prNumber, repo, batchData, mergeStatus, mergeStatus.state);
@@ -644,7 +648,6 @@ async function runScopedCheck(
           fingerprintCache: false,
           keepQueueFailures: true,
           carriedMergeability: {
-            state: batchData.state,
             mergeable: batchData.mergeable,
             mergeStateStatus: batchData.mergeStateStatus,
             headRefOid: batchData.headRefOid,

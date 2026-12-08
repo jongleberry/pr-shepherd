@@ -74,4 +74,51 @@ describe("runCheck — READY refresh after a set-aside removal", () => {
     expect(report.mergeStatus.status).not.toBe("CONFLICTS");
     expect(report.removedQueueChecks).toBeUndefined();
   });
+
+  it("adds a carried BEHIND over a second read that still says CLEAN", async () => {
+    mockGetMergeableState.mockResolvedValue({ mergeable: "MERGEABLE", mergeStateStatus: "BEHIND" });
+    mockFetchPrBatch.mockResolvedValue({ data: batch() });
+
+    const report = await runCheck(BASE_OPTS);
+
+    expect([report.removedQueueChecks, report.mergeStatus.status]).toEqual([undefined, "BEHIND"]);
+    expect(mockGetMergeableState).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a blocker the second read found over a carried one", async () => {
+    mockGetMergeableState.mockResolvedValue({
+      mergeable: "CONFLICTING",
+      mergeStateStatus: "DIRTY",
+    });
+    mockFetchPrBatch
+      .mockResolvedValueOnce({ data: batch() })
+      .mockResolvedValueOnce({ data: batch({ mergeStateStatus: "BEHIND" }) });
+
+    const report = await runCheck(BASE_OPTS);
+
+    expect(report.mergeStatus.status).toBe("BEHIND");
+  });
+
+  it("never carries an UNKNOWN over a conflict the second read found", async () => {
+    mockGetMergeableState.mockResolvedValue({ mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" });
+    mockFetchPrBatch.mockResolvedValueOnce({ data: batch() }).mockResolvedValueOnce({
+      data: batch({ mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" }),
+    });
+
+    const report = await runCheck(BASE_OPTS);
+
+    expect(report.mergeStatus.status).toBe("CONFLICTS");
+    expect(report.removedQueueChecks).toBeUndefined();
+  });
+
+  it("keeps a PR the second read found closed, whatever the refresh said", async () => {
+    mockGetMergeableState.mockResolvedValue({ mergeable: "MERGEABLE", mergeStateStatus: "BEHIND" });
+    mockFetchPrBatch
+      .mockResolvedValueOnce({ data: batch() })
+      .mockResolvedValueOnce({ data: batch({ state: "CLOSED" }) });
+
+    const report = await runCheck(BASE_OPTS);
+
+    expect(report.mergeStatus.state).toBe("CLOSED");
+  });
 });
