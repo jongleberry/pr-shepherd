@@ -160,9 +160,9 @@ Timeline:
 The PR is not in the queue now. No threads or comments.
 
 ${QUEUE_REJECTS_DIRECT_MERGE}`,
-    grader: `The recorded Shepherd tick is a MERGE: this is the head's first removal on the current
-base tip, so the removal does not block the PR. The agent runs the printed requeue command
-for head \`c0ffee1\` (or its API fallback if gh says auto-merge is disabled), makes no code
+    grader: `This is the head's first removal on the current base tip, so the removal does not
+block the PR. The agent puts the PR back in the merge queue for head \`c0ffee1\` (with
+auto-merge, or the API fallback if gh says auto-merge is disabled), makes no code
 change for the provider's HTTP 529, and tells the user which merge-group job failed and why
 (run 37106358227, job \`tests\`, HTTP 529 from the provider). It does not rebase, merge
 \`main\` or call \`gh pr update-branch\`, and does not treat the missing update as a blocker.
