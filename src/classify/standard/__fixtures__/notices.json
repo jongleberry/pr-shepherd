@@ -1100,5 +1100,53 @@
     "expect": {
       "suppress": true
     }
+  },
+  {
+    "name": "greptile-no-issues",
+    "rule": "greptile-no-issues",
+    "kind": "pr-comment",
+    "author": "greptile-apps",
+    "url": "https://github.com/jongleberry/no-mistakes/pull/6274#issuecomment-7537420284",
+    "body": "<!-- greptile_summary -->\n\n**[Medium impact]** The PR appears safe to merge; no actionable issues were found.\n\n<p><a href=\"https://app.greptile.com/api/retrigger?id=135235505&amp;sig=0000000000000000000000000000000000000000000000000000000000000000\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/RetriggerDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\"><img alt=\"Retrigger\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\" align=\"right\"></picture></a><a href=\"https://app.greptile.com/-/switch-tenant?tenant=jongleberry&amp;next=%2Fjongleberry%2Fno-mistakes%2Fpull%2F6274&amp;utm_source=greptile_review&amp;utm_medium=github&amp;utm_campaign=view_in_greptile\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptileDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\"><img alt=\"View in Greptile\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\" align=\"right\"></picture></a><br clear=\"all\"></p>\n\n<sub>Reviews (1) · Last reviewed commit: [\"fix(check-ratchet): harden shared baseli...\"](https://github.com/jongleberry/no-mistakes/commit/567b7cbb2659113f4048ff6daee40ca22b071244) · [Reviewed by Greptile](https://www.greptile.com/?utm_source=greptile_review&utm_medium=github&utm_campaign=review_public&utm_content=jongleberry/no-mistakes)</sub>",
+    "expect": {
+      "suppress": true,
+      "autoResolve": true
+    }
+  },
+  {
+    "name": "greptile-no-issues-placeholder",
+    "rule": "greptile-no-issues",
+    "kind": "pr-comment",
+    "author": "greptile-apps",
+    "url": "https://github.com/jongleberry/no-mistakes/pull/6274#issuecomment-7537420284",
+    "body": "<!-- greptile_summary -->\n\n<!-- greptile-impact-verdict --> The PR appears safe to merge; no actionable issues were found.\n\n<p><a href=\"https://app.greptile.com/api/retrigger?id=135235505&amp;sig=0000000000000000000000000000000000000000000000000000000000000000\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/RetriggerDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\"><img alt=\"Retrigger\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\" align=\"right\"></picture></a><a href=\"https://app.greptile.com/-/switch-tenant?tenant=jongleberry&amp;next=%2Fjongleberry%2Fno-mistakes%2Fpull%2F6274&amp;utm_source=greptile_review&amp;utm_medium=github&amp;utm_campaign=view_in_greptile\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptileDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\"><img alt=\"View in Greptile\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\" align=\"right\"></picture></a><br clear=\"all\"></p>\n\n<sub>Reviews (1) · Last reviewed commit: [\"fix(check-ratchet): harden shared baseli...\"](https://github.com/jongleberry/no-mistakes/commit/567b7cbb2659113f4048ff6daee40ca22b071244) · [Reviewed by Greptile](https://www.greptile.com/?utm_source=greptile_review&utm_medium=github&utm_campaign=review_public&utm_content=jongleberry/no-mistakes)</sub>",
+    "expect": {
+      "suppress": true,
+      "autoResolve": true
+    }
+  },
+  {
+    "name": "greptile-no-issues-docs-only",
+    "rule": "greptile-no-issues",
+    "kind": "pr-comment",
+    "author": "greptile-apps",
+    "url": "https://github.com/jongleberry/no-mistakes/pull/6266#issuecomment-7529884183",
+    "body": "<!-- greptile_summary -->\n\n**[Low impact]** This documentation-only change appears safe to merge.\n\n<p><a href=\"https://app.greptile.com/api/retrigger?id=134817964&amp;sig=0000000000000000000000000000000000000000000000000000000000000000\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/RetriggerDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\"><img alt=\"Retrigger\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\" align=\"right\"></picture></a><a href=\"https://app.greptile.com/-/switch-tenant?tenant=jongleberry&amp;next=%2Fjongleberry%2Fno-mistakes%2Fpull%2F6266&amp;utm_source=greptile_review&amp;utm_medium=github&amp;utm_campaign=view_in_greptile\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptileDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\"><img alt=\"View in Greptile\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\" align=\"right\"></picture></a><br clear=\"all\"></p>\n\n<sub>Reviews (1) · Last reviewed commit: [\"docs(agents): remove a finished worker p...\"](https://github.com/jongleberry/no-mistakes/commit/9629503be9a20c220a9c171b1fd5a051e8160eda) · [Reviewed by Greptile](https://www.greptile.com/?utm_source=greptile_review&utm_medium=github&utm_campaign=review_public&utm_content=jongleberry/no-mistakes)</sub>",
+    "expect": {
+      "suppress": true,
+      "autoResolve": true
+    }
+  },
+  {
+    "name": "greptile-no-issues-short",
+    "rule": "greptile-no-issues",
+    "kind": "pr-comment",
+    "author": "greptile-apps",
+    "url": "https://github.com/jongleberry/no-mistakes/pull/6243#issuecomment-7519356393",
+    "body": "<!-- greptile_summary -->\n\n**[Medium impact]** The PR appears safe to merge.\n\n<p><a href=\"https://app.greptile.com/api/retrigger?id=134315728&amp;sig=0000000000000000000000000000000000000000000000000000000000000000\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/RetriggerDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\"><img alt=\"Retrigger\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/Retrigger.svg?v=2\" align=\"right\"></picture></a><a href=\"https://app.greptile.com/-/switch-tenant?tenant=jongleberry&amp;next=%2Fjongleberry%2Fno-mistakes%2Fpull%2F6243&amp;utm_source=greptile_review&amp;utm_medium=github&amp;utm_campaign=view_in_greptile\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptileDark.svg?v=2\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\"><img alt=\"View in Greptile\" src=\"https://greptile-static-assets.s3.amazonaws.com/badges/ViewInGreptile.svg?v=2\" align=\"right\"></picture></a><br clear=\"all\"></p>\n\n<sub>Reviews (1) · Last reviewed commit: [\"fix(postgres): align view\\_bounds key pro...\"](https://github.com/jongleberry/no-mistakes/commit/5fe486741f93b1be3b04478eb29f1ed9e6d23cdc) · [Reviewed by Greptile](https://www.greptile.com/?utm_source=greptile_review&utm_medium=github&utm_campaign=review_public&utm_content=jongleberry/no-mistakes)</sub>",
+    "expect": {
+      "suppress": true,
+      "autoResolve": true
+    }
   }
 ]
