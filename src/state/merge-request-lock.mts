@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { link, mkdir, rename, unlink, writeFile } from "./guarded-fs.mts";
 import { resolvePrStatePath } from "./base.mts";
 import { readProcessStart } from "./process-start.mts";
@@ -109,6 +109,17 @@ async function takeOverIfStale(path: string, mine: Holder): Promise<boolean> {
   }
 }
 
+/** One attempt. `admin clean` may move the PR directory away, so a vanished one is retried. */
+async function attemptLock(path: string, mine: Holder): Promise<boolean> {
+  try {
+    await mkdir(dirname(path), { recursive: true });
+    return (await linkLock(path, mine)) || (await takeOverIfStale(path, mine));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 /**
  * Runs `fn` while this process exclusively owns the PR's merge-request state, so claiming,
  * superseding, and retiring a request are each one step to every other `apply merge`. The lock
@@ -124,9 +135,7 @@ export async function withMergeRequestLock<T>(
   const startedAt = ownStart();
   const mine: Holder = { pid: process.pid, ...(startedAt && { startedAt }), token: randomUUID() };
   for (let attempt = 0; ; attempt += 1) {
-    // Every attempt: `admin clean` may remove the PR directory while this process waits.
-    await mkdir(dirname(path), { recursive: true });
-    if ((await linkLock(path, mine)) || (await takeOverIfStale(path, mine))) break;
+    if (await attemptLock(path, mine)) break;
     if (attempt + 1 >= ATTEMPTS) return onBusy();
     await delay(RETRY_MS);
   }
@@ -139,23 +148,38 @@ export async function withMergeRequestLock<T>(
   }
 }
 
-/** True only when a parseable holder's process is provably alive; a dead or unreadable one is not. */
-async function holderAlive(key: Key): Promise<boolean> {
-  const raw = await readRaw(lockPath(key));
-  const holder = raw === null ? undefined : parseHolder(raw);
-  return holder !== undefined && !isStale(holder);
+/**
+ * Removes the lock's takeover claims whose claimants are dead, so a dead holder that a crashed
+ * takeover left busy can be taken over. Stops at a claim a live process may still use: a live
+ * claimant, or an empty claim still being written.
+ */
+async function clearDeadTakeoverClaims(key: Key): Promise<boolean> {
+  const path = lockPath(key);
+  const prefix = `${basename(path)}.takeover-`;
+  const names = await readdir(dirname(path)).catch(() => []);
+  let cleared = false;
+  for (const name of names.filter((n) => n.startsWith(prefix))) {
+    const claim = join(dirname(path), name);
+    const raw = await readRaw(claim);
+    if (raw === null) continue;
+    const holder = parseHolder(raw);
+    if (holder ? !isStale(holder) : raw === "") return false;
+    await unlink(claim);
+    cleared = true;
+  }
+  return cleared;
 }
 
 /**
  * Runs `fn` while holding the merge-request lock of every listed PR, acquired in order, so no
- * request is mid-way between its generation check and its write. A lock that stays busy blocks
- * only while its holder is alive: a dead holder whose takeover claim crashed keeps the lock busy
- * forever, and removing the PR's state is its documented recovery. Returns the first PR whose lock
- * a live process holds instead of running `fn`.
+ * request is between its generation check and its write. A lock that a dead process's crashed
+ * takeover left busy is recovered once by removing that dead claim and acquiring again. Returns
+ * the first PR whose lock stays busy instead of running `fn`.
  */
 export async function withMergeRequestLocks<T>(
   keys: readonly Key[],
   fn: () => Promise<T>,
+  recovered = false,
 ): Promise<{ ok: true; value: T } | { ok: false; busy: Key }> {
   const [key, ...rest] = keys;
   if (!key) return { ok: true, value: await fn() };
@@ -168,6 +192,7 @@ export async function withMergeRequestLocks<T>(
     () => busy,
   );
   if (held !== busy) return held;
-  if (await holderAlive(key)) return { ok: false, busy: key };
-  return withMergeRequestLocks(rest, fn);
+  if (!recovered && (await clearDeadTakeoverClaims(key)))
+    return withMergeRequestLocks(keys, fn, true);
+  return { ok: false, busy: key };
 }

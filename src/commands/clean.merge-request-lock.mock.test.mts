@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   registerHooks,
@@ -34,6 +34,15 @@ const record = (startedAtUnix: number): MergeRequestRecord => ({
 /** A PID no process holds: above every platform's PID limit. */
 const DEAD_PID = 2 ** 30;
 
+/** A lock held by a dead process, kept busy by a takeover claim with the given content. */
+async function seedStuckLock(claim: string | { pid: number; token: string }) {
+  const stale = JSON.stringify({ pid: DEAD_PID, token: "dead" });
+  await writeFile(lockFile(), stale);
+  const digest = createHash("sha256").update(stale).digest("hex").slice(0, 32);
+  const content = typeof claim === "string" ? claim : JSON.stringify(claim);
+  await writeFile(`${lockFile()}.takeover-${digest}`, content);
+}
+
 describe("clean and the merge-request lock", () => {
   it("refuses, and removes nothing, while a live process holds a PR's lock", async () => {
     await claimMergeRequest(key, record(1));
@@ -65,23 +74,40 @@ describe("clean and the merge-request lock", () => {
     await expect(readMergeRequest(key)).resolves.toEqual(record(1));
   });
 
-  it("still removes a PR whose dead holder left a takeover claim that keeps the lock busy", async () => {
+  it("still removes a PR whose dead holder left a dead takeover claim that keeps the lock busy", async () => {
     await claimMergeRequest(key, record(1));
-    const stale = JSON.stringify({ pid: DEAD_PID, token: "dead" });
-    await writeFile(lockFile(), stale);
-    const digest = createHash("sha256").update(stale).digest("hex").slice(0, 32);
-    await writeFile(`${lockFile()}.takeover-${digest}`, "{}");
-
+    await seedStuckLock({ pid: DEAD_PID, token: "dead-claimant" });
     const result = await runClean({ variant: "pr", value: "42" });
     expect(result.ok).toBe(true);
     expect(await pathExists(prDir())).toBe(false);
   });
 
-  it("leaves no moved-aside copy behind", async () => {
+  it("refuses while a live claimant is taking over a dead holder's lock", async () => {
     await claimMergeRequest(key, record(1));
-    const result = await runClean({ variant: "repo" });
+    await seedStuckLock({ pid: process.pid, token: "live-claimant" });
+    const result = await runClean({ variant: "pr", value: "42" });
+    expect(result.ok).toBe(false);
+    await expect(readMergeRequest(key)).resolves.toEqual(record(1));
+  });
+
+  it("refuses while a takeover claim is still being written", async () => {
+    await claimMergeRequest(key, record(1));
+    await seedStuckLock("");
+    const result = await runClean({ variant: "pr", value: "42" });
+    expect(result.ok).toBe(false);
+    await expect(readMergeRequest(key)).resolves.toEqual(record(1));
+  });
+
+  it("removes PR, stack, worktree, stray and unrecognised entries, leaving no moved-aside copy", async () => {
+    await claimMergeRequest(key, record(1));
+    const repoDir = join(sd(), "acme", "widgets");
+    await mkdir(join(repoDir, "stack-3"), { recursive: true });
+    await mkdir(join(repoDir, "worktrees"), { recursive: true });
+    await writeFile(join(repoDir, "stray.json"), "{}");
+    await mkdir(join(sd(), "bad owner", "widgets", "5"), { recursive: true });
+    const result = await runClean({ variant: "all" });
     expect(result.ok).toBe(true);
-    expect(await readdir(join(sd(), "acme"))).toEqual([]);
+    expect(await pathExists(sd())).toBe(false);
   });
 
   it("never lets a settlement write that races clean bring back the old record", async () => {
