@@ -47,10 +47,14 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 > [HISTORY.md](HISTORY.md).
 >
 > Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
-> and 4 scenarios). Each scenario's latest figure is in [EVALS.md](EVALS.md).
-> Taking those, the 72 scored scenarios average plugin 0.98, gh/MCP 0.55, Δ
-> +0.42. That is a **composite of several runs, not a single run**, so it has no
-> interval. 36 is the unscored one. The category table below is the full run's.
+> and 4 scenarios), then targeted reruns F (2026-12-06 to 07) and G
+> (2026-12-10). Each scenario's latest figure is in [EVALS.md](EVALS.md).
+> **Composite as of 2026-12-10:** taking those, the 77 scenarios in that table
+> average plugin **0.99**, gh/MCP **0.56**, Δ **+0.43**; the 72 of the full run
+> (36 now scored, in F) average 0.99 / 0.57 / +0.42. That is a **composite of
+> several runs, not a single run**, so it has no interval, and 78's G baseline
+> (0.00) is a wording verdict. Scenarios 79 to 81, 88 and 89 have only targeted
+> runs and are not in it. The category table below is the full run's.
 > 77 is a playbook-following check: its baseline cannot realistically pass.
 
 | Category                | Plugin | gh/MCP | Δ     | 95% CI         |
