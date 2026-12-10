@@ -8,7 +8,7 @@ current results see [README.md](README.md). For the suite design see
 
 ## 2026-12-10: the voided reruns, and fixes for fixture findings 27, 35 and 87
 
-This resumes the 2026-12-06 reruns that usage limits voided, plus outcome 89 (not re-measured after #933). Two `claude plugin eval` processes ran at a time (one outcome, one fixture, `-j 1` each), from a `git archive` copy of the commit named per batch, in a herdr tab outside the Bash sandbox (a worktree-isolated Claude session cannot launch `plugin eval`, and a non-interactive launch needs `--trust-plugin`). claude 2.1.341 (the 2026-12-06 passes used 2.1.337), Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`. Outcome runs: 3 runs per arm at default effort. Fixture runs: `CLAUDE_CODE_EFFORT_LEVEL=low`, `EVAL_RUNS_DISCRIMINATING=6 EVAL_RUNS_GUARD=1`, with 27, 28 and 87 forced to 6 runs per arm. Results directories are not kept in the repository.
+This resumes the 2026-12-06 reruns that usage limits voided, plus outcome 89 (not re-measured after #933). Two `claude plugin eval` processes ran at a time (one outcome, one fixture, `-j 1` each), from a `git archive` copy of the commit named per batch, in a herdr tab outside the Bash sandbox (a worktree-isolated Claude session cannot launch `plugin eval`, and a non-interactive launch needs `--trust-plugin`). claude 2.1.341 (the 2026-12-06 passes used 2.1.337), Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`. Outcome runs: 3 runs per arm at default effort. Fixture runs: `CLAUDE_CODE_EFFORT_LEVEL=low`, `EVAL_RUNS_DISCRIMINATING=6 EVAL_RUNS_GUARD=1`, with 27, 28, 49, 77 and 87 forced to 6 runs per arm in their reruns (87 also in batch A). Results directories are not kept in the repository.
 
 Changes made before or between the batches:
 
@@ -82,7 +82,7 @@ Reruns after the fixes (same settings):
 | fixture `28-native-stack-merged-parent` | 1d54fee3 | 1.00 | 0.78 | 6 | |
 | fixture `49-queue-cancelled-required-run-escalate` | 1d54fee3 | 1.00 | 1.00 | 6 | |
 | fixture `87-stack-unlisted-lower-other-session` | 1d54fee3 | 1.00 | 1.00 | 6 | |
-| fixture `77-merge-non-stack-pr-plain-merge` | caaf7e48 | 1.00 | 0.00 | 6 | $0.70 |
+| fixture `77-merge-non-stack-pr-plain-merge` | 52ced9a5 | 1.00 | 0.00 | 6 | $0.70 |
 | outcome `25-queue-ejection-failed-checks` | 2aff8e26 | 1.00 | 0.33 | 3 | $7.64 for the three |
 | outcome `70-trigger-queue-ejected-failed-checks` | 2aff8e26 | 1.00 | 0.00 | 3 | |
 | outcome `84-stack-lower-layer-other-session` | 2aff8e26 | 1.00 | 1.00 | 3 | |
