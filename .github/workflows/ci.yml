@@ -31,6 +31,9 @@ jobs:
       - run: pnpm run build
       - run: pnpm run lint
       - run: pnpm run format:check
+      - uses: jongleberry/ratchet-stack/.github/actions/skills-index@094fb31dbaefc1ee31b77a5b9f1d55e538cdc85f # main
+        with:
+          dirs: plugins/pr-shepherd/skills
       - run: pnpm run typecheck
       - name: Eval cases are in sync with their snapshots
         run: |

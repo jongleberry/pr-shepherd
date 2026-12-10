@@ -1,0 +1,39 @@
+{
+  "skills": [
+    {
+      "name": "mark-files-as-viewed",
+      "files": ["SKILL.md"],
+      "version": "aa0c91960fda7fa3"
+    },
+    {
+      "name": "pr-shepherd",
+      "files": [
+        "SKILL.md",
+        "references/branch-update.md",
+        "references/check-follow-up.md",
+        "references/ci-failure-triage.md",
+        "references/ci-start-stall.md",
+        "references/create-a-pr.md",
+        "references/draft-handoff.md",
+        "references/event-loop.md",
+        "references/merge-queue-ejection.md",
+        "references/required-checks-unreported.md",
+        "references/suggestion-patches.md",
+        "references/triage-loop.md",
+        "references/waiting.md"
+      ],
+      "version": "63b1bd397ac64986"
+    },
+    {
+      "name": "setup-pr-shepherd",
+      "files": [
+        "SKILL.md",
+        "references/classifiers.md",
+        "references/scan-pr-comments.md",
+        "references/settings.md",
+        "references/upstream-standard-rule.md"
+      ],
+      "version": "34c0d93a85a0575b"
+    }
+  ]
+}
