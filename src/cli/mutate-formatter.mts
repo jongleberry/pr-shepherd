@@ -36,6 +36,7 @@ export function formatMutateResult(result: ResolveResult): string {
   pushIds(lines, "Resolved threads", result.resolvedThreads);
   pushIds(lines, "Minimized comments", result.minimizedComments);
   pushIds(lines, "Dismissed reviews", result.dismissedReviews);
+  pushIds(lines, "Published pending reviews", result.publishedPendingReviews);
   const rateLimit = formatRateLimit(result);
   if (rateLimit) lines.push(rateLimit);
   const pendingReason = result.sessionRefusal

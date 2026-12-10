@@ -84,7 +84,9 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
         response.end('{"data":null,"errors":[{"message":"Something went wrong"}]}');
       } else
         send({
-          repository: { pullRequest: { headRefOid: fixture.head } },
+          repository: {
+            pullRequest: { headRefOid: fixture.head, pendingReviews: { totalCount: 0 } },
+          },
           viewer: { login: "agent" },
           nodes: nodes(variables.ids),
         });

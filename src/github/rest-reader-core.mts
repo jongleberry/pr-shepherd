@@ -52,6 +52,8 @@ export async function readRestPages<T>(
    * page. Without it, an unfinished connection still fails at the cycle/limit guard.
    */
   maxPages?: number,
+  /** Read with the user's token, uncached: for data only the caller can see, such as a draft. */
+  userToken?: boolean,
 ): Promise<{ nodes: T[]; rateLimit?: RateLimitInfo; truncated?: true }> {
   let next: string | undefined =
     `${path}${path.includes("?") ? "&" : "?"}per_page=${REST_PAGE_SIZE}`;
@@ -63,7 +65,7 @@ export async function readRestPages<T>(
     if (visited.has(next) || visited.size >= 1_000)
       malformedRest(`pagination cycle or limit at ${next}`);
     visited.add(next);
-    let result = await readRestRequest<unknown>("GET", next);
+    let result = await readRestRequest<unknown>("GET", next, undefined, false, userToken);
     let page = select(result.data);
     if (!Array.isArray(page)) malformedRest(`missing page at ${next}`);
     // A full page's body (and ETag) stays the same when an item is appended past it; only its
@@ -155,10 +157,12 @@ async function readRestRequest<T>(
   path: string,
   body?: unknown,
   revalidate = false,
+  userToken = false,
 ) {
   if (activeRequests >= 4) await new Promise<void>((resolve) => pendingRequests.push(resolve));
   else activeRequests++;
   try {
+    if (userToken) return await restWithRateLimit<T>(method, path, body, { userToken });
     const key = method === "GET" ? currentRestConditionalKey() : undefined;
     if (key === undefined) return await restWithRateLimit<T>(method, path, body);
     const result = await restWithRateLimit<T>(method, path, body, {

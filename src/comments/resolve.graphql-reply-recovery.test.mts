@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFile, unlink } from "node:fs/promises";
 import { wire, serve, repo, comment } from "../../test-helpers/github/rest-read.test-support.mts";
+import { answerViewerReads } from "../../test-helpers/github/rest-read.test-support.mts";
 import { recordThreadIdentity } from "../github/rest-identities.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { applyResolveOptions } from "./resolve.mts";
@@ -33,8 +34,8 @@ async function harness() {
         ? [{ ...comment(13, 11), body, user: { login: fixture.actor, type: "User" } }]
         : []),
     ];
-    if (request.path === "/user") response.end(JSON.stringify({ login: fixture.viewer }));
-    else if (request.path !== "/graphql") {
+    if (answerViewerReads(request, response, fixture.viewer)) return;
+    if (request.path !== "/graphql") {
       if (request.method === "POST") response.end('{"resolved":true}');
       else response.end(JSON.stringify(comments));
     } else if (/ReplyRecoveryEvidence|ReplyThreadTranscripts/.test(String(request.body.query)))

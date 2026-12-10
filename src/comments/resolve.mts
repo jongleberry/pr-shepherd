@@ -10,6 +10,7 @@ import {
   type ResolveRateLimitStop,
 } from "./rate-limit.mts";
 import { setPendingOps, type ResolveMutationOp } from "./pending-ops.mts";
+import { publishShepherdPendingReviews } from "./pending-reviews.mts";
 import { waitForSha } from "./sha-poll.mts";
 import { githubOperation, getGithubTransport } from "../github/transport.mts";
 import { resolveGraphqlThreadId } from "../github/rest-identities.mts";
@@ -39,6 +40,8 @@ export interface ResolveResult {
   instructions?: string[];
   /** IDs GitHub denied (403/404); Shepherd omits them from later commands until edited. */
   deniedIds?: string[];
+  /** This login's pending reviews holding only pr-shepherd replies, submitted so they are visible. */
+  publishedPendingReviews?: string[];
   unrepliedThreads?: string[];
   unresolvedThreads?: string[];
   unminimizedComments?: string[];
@@ -96,7 +99,11 @@ export async function applyResolveOptions(
   pr: number,
   repo: RepoInfo,
   opts: ResolveOptions,
-  preflight?: { headSha?: string; evidence: Map<string, ReplyEvidence> },
+  preflight?: {
+    headSha?: string;
+    pendingReviews?: number;
+    evidence: Map<string, ReplyEvidence>;
+  },
 ): Promise<ResolveResult> {
   const resolveThreadIds = dedupeIds(opts.resolveThreadIds ?? []);
   const replyThreadIds = dedupeIds(opts.replyThreadIds ?? []);
@@ -144,8 +151,29 @@ export async function applyResolveOptions(
   result.repliedThreads.push(...adopted);
   trackAdoptedReplyThreads(result, adopted);
 
+  const replyIds = replyThreadIds.filter((id) => !adopted.includes(id));
+  // A reply that names no review joins this login's pending review when one exists, unseen by
+  // anyone else (issue 943). The preflight counts them; without one, bulkApply flags any reply
+  // GitHub did not report as submitted, and an adopted reply may be a pending one.
+  if (replyIds.length && preflight?.pendingReviews) {
+    const before = await publishShepherdPendingReviews(repo, pr);
+    if (before.published.length) result.publishedPendingReviews = before.published;
+    if (before.foreign.length) {
+      result.errors.push(
+        `No reply, resolve, minimize, or dismiss was sent: this login holds pending review ${before.foreign.join(", ")} on this PR, which is empty or holds comments pr-shepherd did not write. GitHub would add these replies to it, unpublished.`,
+      );
+      result.instructions = [
+        `Ask the user to submit or discard pending review ${before.foreign.join(", ")} on GitHub; do not do either yourself.`,
+        "Then rerun this command unchanged.",
+      ];
+      return result;
+    }
+  }
+  // A preflight count of 0 proves no adopted reply is pending; a missing count proves nothing.
+  const landing = { unconfirmed: adopted.length > 0 && (preflight?.pendingReviews ?? 1) > 0 };
+
   await bulkApply(
-    replyThreadIds.filter((id) => !adopted.includes(id)),
+    replyIds,
     resolveThreadIds,
     minimizeCommentIds,
     dismissReviewIds,
@@ -153,7 +181,19 @@ export async function applyResolveOptions(
     result,
     { repo, pr },
     preloadedEvidence,
+    landing,
   );
+
+  const pendingSteps: string[] = [];
+  if (landing.unconfirmed && (result.rateLimit || result.sessionRefusal)) {
+    if (result.repliedThreads.length) {
+      result.errors.push(
+        "Replies were written, but the run stopped before Shepherd could check whether they joined an unpublished pending review.",
+      );
+      pendingSteps.push(UNKNOWN_PENDING_STEP);
+    }
+  } else if (landing.unconfirmed)
+    pendingSteps.push(...(await publishLandedReplies(repo, pr, result)));
 
   if (result.sessionRefusal)
     result.instructions = [
@@ -165,8 +205,46 @@ export async function applyResolveOptions(
       `GitHub denied ${result.deniedIds.map((id) => `\`${id}\``).join(", ")}. Shepherd omits ${result.deniedIds.length === 1 ? "it" : "them"} from later commands until edited, so do not retry, escalate, or route around ${result.deniedIds.length === 1 ? "it" : "them"}.`,
       "Rerun Shepherd with the same options and continue from its output.",
     ];
+  if (pendingSteps.length) result.instructions = [...(result.instructions ?? []), ...pendingSteps];
 
   return result;
+}
+
+const UNKNOWN_PENDING_STEP =
+  "Do not resend the replies listed above. Tell the user that they may sit in an unpublished pending review of this login on the PR, which they can submit on GitHub.";
+
+/**
+ * After replies that may have joined a pending review (concurrent replies from one login can leave
+ * one behind), publishes pr-shepherd's pending reviews. The replies are written either way, so a
+ * failure here is reported without marking them unreplied, which would resend them.
+ */
+async function publishLandedReplies(
+  repo: RepoInfo,
+  pr: number,
+  result: ResolveResult,
+): Promise<string[]> {
+  try {
+    const after = await publishShepherdPendingReviews(repo, pr);
+    if (after.published.length)
+      result.publishedPendingReviews = [
+        ...(result.publishedPendingReviews ?? []),
+        ...after.published,
+      ];
+    if (!after.foreign.length) return [];
+    const named = after.foreign.join(", ");
+    result.errors.push(
+      `Replies may have joined pending review ${named}, which is empty or holds comments pr-shepherd did not write, so Shepherd left it unpublished.`,
+    );
+    return [
+      `Ask the user to submit or discard pending review ${named} on GitHub; do not do either yourself.`,
+      "Do not resend the replies listed above: they are written.",
+    ];
+  } catch (error) {
+    result.errors.push(
+      `Replies were written, but whether GitHub published them is unknown: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return [UNKNOWN_PENDING_STEP];
+  }
 }
 
 export async function autoResolveThreads(
@@ -216,7 +294,7 @@ function buildBulkMutation(
 
   for (let i = 0; i < replyIds.length; i++) {
     ops.push(
-      `  p${i}: addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: ${JSON.stringify(replyIds[i])}, body: ${JSON.stringify(replyBody)} }) { comment { id } }`,
+      `  p${i}: addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: ${JSON.stringify(replyIds[i])}, body: ${JSON.stringify(replyBody)} }) { comment { id state } }`,
     );
   }
 
@@ -250,6 +328,7 @@ async function bulkApply(
   result: ResolveResult,
   context?: { repo: RepoInfo; pr: number },
   firstChunkEvidence?: Map<string, ReplyEvidence>,
+  landing?: { unconfirmed: boolean },
 ): Promise<void> {
   const allOps: ResolveMutationOp[] = [
     ...replyIds.map((id) => ({ kind: "p" as const, id })),
@@ -271,6 +350,7 @@ async function bulkApply(
       i + BULK_CHUNK_SIZE < allOps.length,
       context,
       i === 0 ? firstChunkEvidence : undefined,
+      landing,
     );
     if (stopped) {
       setPendingOps(result, allOps.slice(i));
@@ -289,6 +369,7 @@ async function bulkApplyChunk(
   hasPendingAfter: boolean,
   context?: { repo: RepoInfo; pr: number },
   preloadedEvidence?: Map<string, ReplyEvidence>,
+  landing?: { unconfirmed: boolean },
 ): Promise<boolean> {
   let data: Record<string, unknown> = {};
   let graphQlErrors: GraphQlErrorLike[] = [];
@@ -385,9 +466,13 @@ async function bulkApplyChunk(
   for (let i = 0; i < replyIds.length; i++) {
     const id = replyIds[i];
     if (id === undefined) continue;
-    const p = data[`p${i}`] as { comment?: { id?: string } } | null | undefined;
-    if (p?.comment?.id) result.repliedThreads.push(id);
-    else if (!suppressCurrentChunkErrors || mutationErrorMessage(graphQlErrors, `p${i}`))
+    const p = data[`p${i}`] as { comment?: { id?: string; state?: string } } | null | undefined;
+    if (p?.comment?.id) {
+      result.repliedThreads.push(id);
+      // GraphQL reports a reply that joined a pending review as PENDING; REST reports no state.
+      if (landing && (p.comment.state === "PENDING" || getGithubTransport() === "rest"))
+        landing.unconfirmed = true;
+    } else if (!suppressCurrentChunkErrors || mutationErrorMessage(graphQlErrors, `p${i}`))
       result.errors.push(
         `${id}: ${mutationErrorMessage(graphQlErrors, `p${i}`) ?? "reply returned null or comment not created"}`,
       );

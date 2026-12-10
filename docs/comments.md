@@ -126,6 +126,20 @@ Review summary IDs (`PRR_…` from `reviewSummaries`), eligible `APPROVED` revie
 
 Operations are sent in batches of 10. On a primary or secondary rate-limit response Shepherd stops instead of continuing through later IDs. The result keeps the successful arrays (`resolvedThreads`, `minimizedComments`, `dismissedReviews`), adds pending arrays for IDs that need another run (`unresolvedThreads`, `unminimizedComments`, `undismissedReviews`), and includes `rateLimit` metadata when GitHub supplied retry or reset details.
 
+## Replies that join a pending review
+
+GitHub files every inline reply under a review. A reply that names no review joins the caller's pending review when one exists, and a pending review is visible only to its author. Concurrent replies from one login can leave pending reviews behind, after which every later reply joins one, unpublished ([#943](https://github.com/jongleberry/pr-shepherd/issues/943)).
+
+Shepherd reads the caller's pending reviews at these points:
+
+- Before replying, when the `apply review` preflight counted at least one. A person's draft there stops the command before any mutation, and its instructions ask the user to submit or discard it.
+- After a GraphQL reply that GitHub reports as `PENDING`, and after every REST reply, since REST reports no state.
+- After adopting an existing reply, unless the preflight counted none, because an adopted reply may itself be pending.
+
+A pending review whose comments all carry the Shepherd marker is submitted as a comment, and its ID is listed in `publishedPendingReviews` ("Published pending reviews" in text output). A pending review that is empty or holds any other comment is a person's draft: Shepherd leaves it alone, reports an error naming it, and its instructions ask the user to submit or discard it. Replies that were written stay in `repliedThreads` either way, because resending them would add duplicates. A submit that fails is settled by re-reading: a review another process already submitted counts as published, and one still pending is reported. When a rate limit or session refusal stops the run before the check, the error and instructions say so instead.
+
+A pending review is visible only to its author, so these reads always use the user's token, never a configured GitHub App. Every pending review this login holds on the PR is published at once, including ones left by earlier runs.
+
 ## Recovering an uncertain reply
 
 A GraphQL reply that loses its response or gets an ambiguous server error is not replayed through REST. Shepherd records the thread/message intent plus any pre-write viewer and comment-ID evidence.

@@ -17,6 +17,8 @@ import { mapPool } from "../util/pool.mts";
  */
 export interface ApplyReviewPreflight {
   headSha?: string;
+  /** This login's pending reviews on the PR; a reply would join one (issue 943). */
+  pendingReviews?: number;
   /** Pre-reply transcripts for threads whose comments fit on the first page. */
   transcripts: Map<string, string>;
   /** Complete recovery evidence per requested thread. */
@@ -27,13 +29,17 @@ const MAX_IDS = 20;
 
 const QUERY = `query ApplyReviewPreflight($owner: String!, $repo: String!, $pr: Int!, $ids: [ID!]!, $cursor: String) {
   _shepherdRateLimit: rateLimit { cost limit nodeCount remaining resetAt used }
-  repository(owner: $owner, name: $repo) { pullRequest(number: $pr) { headRefOid } }
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $pr) { headRefOid pendingReviews: reviews(states: PENDING) { totalCount } }
+  }
   viewer { login }
   nodes(ids: $ids) { __typename ${REPLY_EVIDENCE_THREAD_SELECTION} }
 }`;
 
 interface Response extends ReplyEvidenceResponse {
-  repository: { pullRequest: { headRefOid?: string } | null } | null;
+  repository: {
+    pullRequest: { headRefOid?: string; pendingReviews?: { totalCount?: number } } | null;
+  } | null;
   nodes: Array<(ReplyEvidenceResponse["nodes"][number] & { __typename?: string }) | null>;
 }
 
@@ -60,6 +66,7 @@ export function readApplyReviewPreflight(
         cursor: null,
       });
       const headSha = data.repository?.pullRequest?.headRefOid;
+      const pendingReviews = data.repository?.pullRequest?.pendingReviews?.totalCount;
       const evidence = await mapPool(ids, 4, async (id) => {
         try {
           return [id, await threadReplyEvidence(repo, pr, id, data)] as const;
@@ -69,6 +76,7 @@ export function readApplyReviewPreflight(
       });
       return {
         ...(typeof headSha === "string" && headSha && { headSha }),
+        ...(typeof pendingReviews === "number" && { pendingReviews }),
         transcripts: firstPageTranscripts(data, pr, repo, new Set(ids)),
         evidence: new Map(evidence.filter((entry) => entry !== null)),
       };

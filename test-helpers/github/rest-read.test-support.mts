@@ -75,6 +75,30 @@ export function serveWithEtags(noEtag?: (path: string) => boolean): void {
   conditionalEtags = true;
   withoutEtag = noEtag ?? (() => false);
 }
+/**
+ * Answers the reads whose answer depends on who asks: `/user` with `login`, and the GraphQL
+ * pending-review read with none pending. Returns false for any other request.
+ */
+export function answerViewerReads(
+  request: Parameters<Parameters<typeof githubWire>[0]>[0],
+  response: Parameters<Parameters<typeof githubWire>[0]>[1],
+  login: string,
+): boolean {
+  if (request.path === "/user") response.end(JSON.stringify({ login }));
+  else if (String(request.body?.query ?? "").includes("query PendingReviews"))
+    response.end(
+      JSON.stringify({
+        data: {
+          viewer: { login },
+          repository: {
+            pullRequest: { reviews: { pageInfo: { hasNextPage: false }, nodes: [] } },
+          },
+        },
+      }),
+    );
+  else return false;
+  return true;
+}
 export async function serve(reply: Parameters<typeof githubWire>[0]) {
   wire = await githubWire(conditionalEtags ? withEtags(reply) : reply);
   vi.stubGlobal("fetch", wire.fetch);
