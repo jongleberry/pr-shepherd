@@ -73,6 +73,7 @@ describe("clean and the merge-request lock", () => {
       },
     );
     expect(result.ok).toBe(false);
+    expect(result.error).toContain("`pr-shepherd admin clean pr 42 --force`");
     expect(await pathExists(join(sd(), "acme", "widgets", "7"))).toBe(true);
     await expect(readMergeRequest(key)).resolves.toEqual(record(1));
   });
@@ -82,7 +83,7 @@ describe("clean and the merge-request lock", () => {
     await seedStuckLock({ pid: DEAD_PID, token: "dead-claimant" });
     const refused = await runClean({ variant: "pr", value: "42" });
     expect(refused.ok).toBe(false);
-    expect(refused.error).toMatch(/--force/);
+    expect(refused.error).toContain("`pr-shepherd admin clean pr 42 --force`");
     await expect(readMergeRequest(key)).resolves.toEqual(record(1));
 
     const forced = await runClean({ variant: "pr", value: "42", force: true });

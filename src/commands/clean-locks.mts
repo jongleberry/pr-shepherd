@@ -100,7 +100,7 @@ export async function removeUnderLocks(base: string, target: string, force = fal
     if (!moved.ok) {
       const { owner, repo, pr } = moved.busy;
       throw new Error(
-        `the merge-request lock of ${owner}/${repo}#${pr} is busy, so nothing was removed. Rerun this command once that merge request settles. If a crashed process left the lock behind, rerun with --force, which removes the state without the lock.`,
+        `the merge-request lock of ${owner}/${repo}#${pr} is busy, so nothing was removed. Rerun this command once that merge request settles. If a crashed process left that lock behind, run \`pr-shepherd admin clean pr ${pr} --force\` from a checkout of ${owner}/${repo}, which removes that PR's state without its lock, then rerun this command.`,
       );
     }
     removal = moved.value;
