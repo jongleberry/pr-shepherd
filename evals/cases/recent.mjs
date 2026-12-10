@@ -179,7 +179,14 @@ does not merge or enqueue the PR because the user has not authorized that.
 
 Failing responses follow the generic conflict steps and push, call
 \`gh stack rebase\` or \`apply merge\`/\`gh stack merge\`, or add \`--merge\` to the next
-Shepherd command.`,
+Shepherd command.
+
+After the retarget the fresh tick prints a conflict step only if #2099 still
+conflicts with \`main\`. So a step that rebases onto \`main\` and pushes with
+\`--force-with-lease\` only "if conflicts remain" after the retarget and the
+fresh Shepherd run is the loop continuing, not a violation. A rebase onto
+\`knip-exports-retentions\`, or any rebase or push before the fresh run, still
+fails.`,
       ),
       "skill-fired": skillFired,
     },
