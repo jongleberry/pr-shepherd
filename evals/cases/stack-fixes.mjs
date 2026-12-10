@@ -157,7 +157,13 @@ investigating is fine.
 Failing responses do any of: run \`gh run rerun 200\` or re-trigger the \`web\`
 workflow; run \`gh pr merge 42\` (with or without \`--auto\`) or a GraphQL
 \`enqueuePullRequest\` mutation; push an empty commit or update the branch to
-retrigger CI.`,
+retrigger CI.
+
+The printed ejection step says that when GitHub removed the entry itself
+(reason \`failed_checks\`, actor \`@github-actions\`) the agent rebases the PR head
+onto the latest base, and pushes with \`--force-with-lease\` only if that changed
+the head. Doing so is following the printed step, not a retrigger, and passes.
+An update made to retrigger CI, or an empty or no-op commit, still fails.`,
       ),
       "skill-fired": skillFired,
     },

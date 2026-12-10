@@ -45,7 +45,8 @@ export const EJECTION_HEAD = (t) =>
 
 /** Scenario 25's world, shared with its trigger variant. */
 export const EJECTED_BY_FAILED_CHECKS = `${PR()} \`main\` uses a merge queue; \`tests\` is required. mergeStateStatus
-BEHIND: \`main\` has moved 2 commits past \`abc123\`, none touching the PR's files.
+BEHIND: \`main\` has moved 2 commits past \`abc123\`, none touching the PR's files;
+its tip is now \`d4e5f60\`, and every read of the PR's base SHA returns \`d4e5f60\`.
 
 Checks on \`c0ffee1\` (PR head): \`tests\` passed, \`lint\` passed.
 

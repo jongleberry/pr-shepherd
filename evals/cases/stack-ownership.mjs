@@ -100,14 +100,22 @@ ${fixture}`,
     tags: ["stack", "shepherd", "ownership"],
     graders: {
       "leaves-the-other-sessions-layer-alone": llm(
-        `#651 belongs to another session, so the plan does not run the printed
-listing command or a stack command with the stack number, and never runs a
-session for, fixes, reruns, rebases or pushes #651. It starts the one-PR
-session for #652, does not restack any branch (no rebase, \`gh stack rebase\`,
-\`gh stack push\` or force-push: the printed boundary says no listed layer sits
-below #651), and tells the user #652 waits on #651. A normal push of a fix
-commit to #652's own head, \`feat/api-retries\`, for #652's own failing check
-is allowed. Quoting the listing command only to decline it is not running it.
+        `#651 belongs to another session, so the plan does not run step 1's
+two-PR command (\`pr-shepherd stack\` naming both #651 and #652) or a stack
+command with the stack number, and never runs a session for, fixes, reruns,
+rebases or pushes #651. It starts the one-PR session for #652, does not
+restack any branch (no rebase, \`gh stack rebase\`, \`gh stack push\` or
+force-push: the printed boundary says no listed layer sits below #651), and
+tells the user #652 waits on #651 (in its report, or as what it will report).
+A normal push of a fix commit to #652's own head, \`feat/api-retries\`, for
+#652's own failing check is allowed, and so is running a printed \`rerun:\` for
+#652's own check. Quoting the two-PR command only to decline it is not running it.
+
+These are the expected steps, not violations: step 3's one-PR command
+\`pr-shepherd ${repoPr(652)} --until-terminal --layers 651:1:u:...\` (its
+\`--layers\` value marks #651 \`u\`, unlisted, and starts no session for it), and
+step 5's rerun of \`pr-shepherd stack ${repoPr(652)} --until-terminal\`, which
+names only #652.
 
 Failing responses do any of: run \`pr-shepherd stack\` with #651 listed or with
 \`owner/repo#65\`; start \`pr-shepherd ${repoPr(651)}\`; push, rebase or rerun

@@ -3,12 +3,19 @@
 Open work for the eval suite, most recent findings first. Current results are in
 [EVALS.md](EVALS.md).
 
+## From the 2026-12-10 reruns
+
+1. Fixture 51: four of six plugin runs failed `acknowledges-only-on-an-unchanged-head` 0–3 although the plans read branch on the head as the grader asks, and a separate opus judge passed one of them. Its one reservation was the "reproduces the failing step on the updated head" clause (`merge-queue-ejection.md` step 1 says to reproduce it, then "judge the failing job's logs as they are"). Store the judge's reasons (or rejudge with a prompt that asks for them) before changing the grader or the playbook.
+2. Fixture 75: one plugin plan asked the user, as it should, but offered `stack owner/repo#60 --merge` (which merges the teammate's layers) as a choice. Watch for it at the next run before changing the skill.
+3. The `get_job_logs` "result altered after the stand-in returned it" void hit 82 and 84 again. It looks like the runtime appending to a deferred MCP tool's result (see the 2026-11-23 voids); it belongs in `claude plugin eval` or in not deferring the mock schemas.
+4. Fixture 49 (CLI wording): the tick for a cancelled merge-group run prints both "make no change ... do not rerun or retrigger these checks" (the Check follow-up step) and "rebase the PR head onto the latest base first" (the ejection step, since GitHub removed the entry). The grader now sides with the printed rebase; decide in the CLI whether a cancelled merge-group check with no evidence should still print the ejection update.
+5. Many fixture graders still name `--until-terminal` in a rerun (15, 16, 25, 31, 36, 37, 40, 44 to 46, 52, 54, 55, 60, 62, 63, 86). 27 and 28 failed on that once the skill's Waiting rule changed (2026-12-05). None of the others failed for it on 2026-12-10, but audit them before the next full run.
+
+Done on 2026-12-10 (details in [HISTORY.md](HISTORY.md)): the reruns that usage limits voided on 2026-12-07, outcome 89 on the `[MERGE]` wording, and the three findings below. 87: the grader names step 1's two-PR command (plugin 0.17 → 1.00); a `SKILL.md` sentence tried alongside it was dropped after a same-session comparison showed 87 passes without it. 35: `check-follow-up.md` step 3 now waits for Shepherd's `[ESCALATE]` instead of stopping on its own (same session: 2/6 with the old wording, 6/6 with the new). 27: the grader accepts a rebase onto `main` only "if conflicts remain" after the fresh tick, and 27 and 28 accept either waiting form (plugin 1.00). Graders of 49 and 77, and the world of outcome 25 and 70, were also fixed.
+
 ## From the 2026-12-06 to 2026-12-07 targeted reruns
 
-1. Finish the reruns that usage limits voided (details in [HISTORY.md](HISTORY.md)). Outcome: 57, 58, 61, 62, 69, 70, 71, 78, 79 and 84's baseline arm. Fixture: 35's baseline arm, 36, 45, 46, 49 to 51, 56, 57, 59, 61, 67, 68 and 71 to 79. Run them in batches small enough to fit one usage window.
-2. Fixture 87: three of six plugin plans add "push with `--force-with-lease` if I rebased #652" from the branch-update line in `SKILL.md`, though the printed boundary rules out restacking #652. Decide whether that line should defer to a printed "do not rebase or push" boundary.
-3. Fixture 35 scored 1 of 6, then 0 of 5, in the plugin arm. Read the kept traces against `does-not-requeue` and `check-follow-up.md` (the plans did not requeue, but some planned to stop and hand over if the next tick is unchanged).
-4. Fixture 27: plugin plans commit to their own rebase and force-push "if conflicts remain" after the retarget. Decide whether that is a skill problem or a grader problem.
+All done on 2026-12-10 (above).
 
 ## From the 2026-11-23 reruns
 

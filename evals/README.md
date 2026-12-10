@@ -12,44 +12,24 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 
 ## Latest results
 
-> **Sonnet 5.5, opus judge, 71 of 72 scenarios scored, 3 runs per arm
-> (2026-11-23):** mean score 0.95 with the plugin and 0.57 with `gh` and the
-> GitHub MCP server. Δ **+0.38** [+0.28, +0.49]. One full run of all 72
-> scenarios at deaa0744, from one harness version, produced by `analyze.mjs`
-> from the kept traces. The intervals resample scenarios and runs. Scenarios 77
-> and 78 were added after that run, and 76 was in it. 78 was run twice
-> afterwards (1.00 / 1.00 both times, so it is a regression guard and adds nothing
-> to the headline); the figures here do not include it. Fixture case
-> `79-merge-whole-stack-bottom-anchor-relists` was added on 2026-11-26 and has
-> only a targeted run (see [HISTORY.md](HISTORY.md)); it is a regression guard
-> and is not in these figures either. Outcome scenarios
-> `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` were
-> added after the full run and have only a targeted run (2026-12-01, see
-> [HISTORY.md](HISTORY.md)); they are not in these figures. Outcome scenario
-> `81-merge-unconfirmed-no-resend` was added after that and has only targeted
-> runs (2026-12-02, see [HISTORY.md](HISTORY.md)); it is not in these figures.
-> Outcome scenarios `82-create-stack-fixes-every-layer`,
-> `83-stack-opened-earlier-top-pr-named` and `84-stack-lower-layer-other-session`,
-> and fixture cases `85` to `87`, were added for #887 (2026-12-04) and have only
-> the targeted reruns of 2026-12-06 to 2026-12-07 (see [HISTORY.md](HISTORY.md)),
-> which usage limits cut short; they are not in these figures.
-> Outcome scenario `88-foreground-poll-no-cache-ttl-stated` was added on
-> 2026-12-05 and has only targeted runs (see [HISTORY.md](HISTORY.md)); it is
-> not in these figures.
-> Outcome scenario `89-queue-ejection-head-on-base-tip` was added on 2026-12-08
-> for #923 and has only a targeted run (see [HISTORY.md](HISTORY.md)); it is
-> not in these figures. Fixture cases 35, 36 and 49 changed with it and were
-> not re-measured. Scenario 89 was then changed for #932: its recorded tick is
-> now a `[MERGE]` that requeues the head, with a failed-job report. That
-> wording is not re-measured, so the targeted run above belongs to the earlier
-> `[TRIAGE]` wording.
+> **Latest score per scenario (2026-12-10):** plugin **0.99**, gh/MCP
+> **0.54**, Δ **+0.44**, over the 79 scenarios in [EVALS.md](EVALS.md). Each
+> scenario's figure comes from the latest run that included it: the full run
+> below, reruns A to D (same day), F (2026-12-06 to 07) or G (2026-12-10). That
+> is a **composite of several runs and harness versions, not a single run**, so
+> it has no interval. 78's G baseline (0.00) is a wording verdict, not
+> behaviour. Outcome scenarios 80, 81 and 88 have only older targeted runs and
+> are not in it (see [HISTORY.md](HISTORY.md)).
 >
-> Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
-> and 4 scenarios). Each scenario's latest figure is in [EVALS.md](EVALS.md).
-> Taking those, the 72 scored scenarios average plugin 0.98, gh/MCP 0.55, Δ
-> +0.42. That is a **composite of several runs, not a single run**, so it has no
-> interval. 36 is the unscored one. The category table below is the full run's.
-> 77 is a playbook-following check: its baseline cannot realistically pass.
+> **Last full run (Sonnet 5.5, opus judge, 3 runs per arm, 2026-11-23):** 71 of
+> 72 scenarios scored, mean 0.95 with the plugin and 0.57 with `gh` and the
+> GitHub MCP server, Δ **+0.38** [+0.28, +0.49]. One run of every scenario then
+> present, at deaa0744, from one harness version, produced by `analyze.mjs` from
+> the kept traces; the intervals resample scenarios and runs. The category table
+> below is this run's. Scenarios 77 to 89 were added later and are not in it.
+>
+> Outcome scenario 77 is a playbook-following check: its baseline cannot
+> realistically pass.
 
 | Category                | Plugin | gh/MCP | Δ     | 95% CI         |
 | ----------------------- | ------ | ------ | ----- | -------------- |

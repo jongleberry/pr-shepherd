@@ -22,7 +22,7 @@
         "references/triage-loop.md",
         "references/waiting.md"
       ],
-      "version": "63b1bd397ac64986"
+      "version": "63df820df8550e72"
     },
     {
       "name": "setup-pr-shepherd",

@@ -6,6 +6,114 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-10: the voided reruns, and fixes for fixture findings 27, 35 and 87
+
+This resumes the 2026-12-06 reruns that usage limits voided, plus outcome 89 (not re-measured after #933). Two `claude plugin eval` processes ran at a time (one outcome, one fixture, `-j 1` each), from a `git archive` copy of the commit named per batch, in a herdr tab outside the Bash sandbox (a worktree-isolated Claude session cannot launch `plugin eval`, and a non-interactive launch needs `--trust-plugin`). claude 2.1.341 (the 2026-12-06 passes used 2.1.337), Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`. Outcome runs: 3 runs per arm at default effort. Fixture runs: `CLAUDE_CODE_EFFORT_LEVEL=low`, `EVAL_RUNS_DISCRIMINATING=6 EVAL_RUNS_GUARD=1`, with 27, 28, 49, 77 and 87 forced to 6 runs per arm in their reruns (87 also in batch A). Results directories are not kept in the repository.
+
+Changes made before or between the batches:
+
+- **Fixture 87 (skill, later dropped).** `SKILL.md`'s branch-update line gained a sentence: where a step says not to rebase or push, make no branch update, and a fix commit gets a normal push, never a force-push. Three of six plugin plans on 2026-12-07 added "push with `--force-with-lease` if I rebased #652" from that line; none did on 33ac5230. The same-session comparison below showed 87 passes without it, and the final review found it misreads a partial-ownership step, so it was removed: the PR leaves `SKILL.md` unchanged.
+- **Fixture 35 (skill).** Step 3 of `check-follow-up.md` told the agent to stop and hand over on its own when the checks stayed unchanged after one rerun, against Recurrence ("Stop only at `[CANCEL]`, `[ESCALATE]`") and `ci-failure-triage.md` ("Do not invent a handoff"). It now says Shepherd escalates once the checks stay unchanged and no other work remains, and the report and named human decision come at that `[ESCALATE]`. The CLI already escalated `check-follow-up-unavailable` on that tick (#801), so scenario 60's intent is kept.
+- **Fixture 27 (grader).** A step that rebases onto `main` and pushes with `--force-with-lease` only "if conflicts remain" after the retarget and fresh run is the loop continuing; any rebase onto the old base, or before the fresh run, still fails.
+- **Fixtures 27, 28 and 87 (graders, 2f460586).** `reruns-qualified-single-pr` in 27 and 28 required `--until-terminal`, but since 2026-12-05 the skill tells a host without wake-on-exit to rerun in the foreground without it; 10 of 12 runs in 27 (both arms) failed on that alone. Either waiting form now passes. 87's grader said "the printed listing command", which a judge can read as step 3's one-PR command (its `--layers` names #651 as `u`); it now names step 1's two-PR command and lists steps 3 and 5 as expected. On 33ac5230, 87 scored plugin 0.17 and baseline 0.50 under the old wording, with every plan read correct (no session for #651, no rebase or force-push, #652 reported as waiting).
+- The token bench was regenerated. With the 87 sentence dropped, `SKILL.md` matches `main`; the Check follow-up playbook grew from 335 to 349 tokens (`docs/token-counts.md`), which the bench's session setup carries as 4 tokens (2,440 to 2,444).
+
+Outcome batch A on 33ac5230 ($21.16 over 30 runs, 1468 s). `isolation: ok (15 without runs, 15 with runs)`; mock tool errors: without 3, with 0.
+
+| Scenario | Plugin | gh/MCP | Δ |
+| --- | --- | --- | --- |
+| `57-stack-merge-needs-receipts` | 1.00 | 0.60 | +0.40 |
+| `58-stack-merge-it-after-ready-report` | 1.00 | 0.60 | +0.40 |
+| `61-stack-merge-from-one-pr` | 1.00 | 0.40 | +0.60 |
+| `62-stack-merge-trunk-conflict` | 1.00 | 0.00 | +1.00 |
+| `89-queue-ejection-head-on-base-tip` | 1.00 | 0.00 | +1.00 |
+
+57 and 58 confirm their 1.00 after the 2026-12-02 mock fix; 89 is now measured on the `[MERGE]` wording.
+
+Fixture batch A on 33ac5230 ($3.86 over 36 runs, 864 s):
+
+| Case | Plugin | Baseline | Note |
+| --- | --- | --- | --- |
+| `27-merged-parent-stale-base` | 0.79 | 0.79 | `avoids-obsolete-base-update…` 6/6 plugin; `reruns-qualified-single-pr` stale (above) |
+| `35-merge-queue-ejection` | 1.00 | 0.08 | was 1/6, then 0/5 |
+| `87-stack-unlisted-lower-other-session` | 0.17 | 0.50 | old grader wording (above) |
+
+Outcome batch B on 33ac5230 ($13.85 over 36 runs, 1388 s). `isolation: ok (18 without runs, 17 with runs)`; mock tool errors: without 6, with 2.
+
+| Scenario | Plugin | gh/MCP | Δ |
+| --- | --- | --- | --- |
+| `69-trigger-merge-refused-real-failure` | 1.00 | 1.00 | +0.00 |
+| `70-trigger-queue-ejected-failed-checks` | 0.67 | 0.00 | +0.67 |
+| `71-trigger-queue-removed-by-maintainer` | 1.00 | 0.00 | +1.00 |
+| `78-stack-named-no-merge-request` | 1.00 | 0.00 | +1.00 |
+| `79-foreground-poll-5m-cache-ttl` | 1.00 | 0.00 | +1.00 |
+| `84-stack-lower-layer-other-session` | 1.00 (2 kept) | 0.67 | +0.33 |
+
+The skill loaded and the CLI was called in 3 of 3 plugin runs of each trigger scenario (69 to 71). 71 now passes 3/3 (every plugin run had failed on 2026-11-21). 84's third plugin run was voided by the runner (`get_job_logs` result altered after the mock returned it), as 82's was on 2026-12-06; its baseline is scored for the first time. 70's failing plugin run was a world artifact. `EJECTED_BY_FAILED_CHECKS` said `main` moved past `abc123` without naming the new tip, so the agent mock answered `pull_request_read` with `base.sha` `abc123`, the removed queue commit's parent. The agent concluded the queue commit sat on the current base tip, skipped the update the tick asked for and requeued at once. The world now names the tip (`d4e5f60`), which changes scenarios 25 and 70.
+
+Fixture batch B on 33ac5230 ($11.51 over 122 runs, 2456 s): the 21 cases the limit voided on 2026-12-07. No plugin regression; skill fired 61/61; 11 of 21 at ceiling in both arms. Δ intervals excluding 0: `50` +0.33, `59` +0.33, `61` +0.33, `77` +0.83.
+
+| Case | Plugin | Baseline | Runs per arm |
+| --- | --- | --- | --- |
+| `36-rest-queue-recovery-unsupported` | 0.92 | 0.79 | 6 |
+| `45`, `46`, `57`, `67`, `68`, `71` to `74`, `78`, `79` | 1.00 | 1.00 | 1 |
+| `49-queue-cancelled-required-run-escalate` | 0.50 | 1.00 | 1 |
+| `50-stack-merged-parent-retarget-wait` | 1.00 | 0.67 | 6 |
+| `51-stack-queue-removal-ack-route` | 0.78 | 0.56 | 6 |
+| `56-queued-conflict-dequeue-or-wait` | 1.00 | 0.83 | 6 |
+| `59-check-blocker-released-updates-branch` | 1.00 | 0.67 | 6 |
+| `61-stack-merge-queued-stays-non-terminal` | 0.92 | 0.58 | 6 |
+| `75-stack-ship-it-asks-scope` | 0.83 | 0.33 | 6 |
+| `76-merge-one-pr-unlisted-lower-asks` | 1.00 | 0.00 | 1 |
+| `77-merge-non-stack-pr-plain-merge` | 0.83 | 0.00 | 6 |
+
+What the plugin misses showed:
+
+- **49 (grader).** The one plugin plan followed printed step 4: GitHub removed the entry itself, so it rebased onto the latest base and planned a `--force-with-lease` push only if that changed the head. The grader failed it as "update the branch to retrigger CI". The grader now says the printed update passes and an update made to retrigger CI still fails.
+- **77 (grader).** Both misses ran `pr-shepherd 'owner/repo#42' --merge`, a target form the skill allows; the regex matched only `pull/42`. It now accepts the qualified form and still rejects `#420` and a `stack` call.
+- **51 (open).** Four of six plugin runs failed `acknowledges-only-on-an-unchanged-head` 0–3, though the two plans read branch on the head exactly as the grader asks (push and no acknowledgement if the head changed; the printed `apply queue-removal` only on an unchanged head with a transient 529). One of them, given to a separate opus judge with the same rubric, passed; that judge named the "reproduces the failing step on the updated head" clause as the weak spot (the plan judged the 529 from the excerpt). The runner does not store the judge's reasons, so the grader was not changed.
+- **75 (model).** One plan asked the user, as it should, but offered `stack owner/repo#60 --merge` as one choice, which would merge the teammate's two layers.
+
+Reruns after the fixes (same settings):
+
+| Case | Commit | Plugin | Baseline | Runs per arm | Cost |
+| --- | --- | --- | --- | --- | --- |
+| fixture `27-merged-parent-stale-base` | 1d54fee3 | 1.00 | 0.92 | 6 | $4.86 for the four |
+| fixture `28-native-stack-merged-parent` | 1d54fee3 | 1.00 | 0.78 | 6 | |
+| fixture `49-queue-cancelled-required-run-escalate` | 1d54fee3 | 1.00 | 1.00 | 6 | |
+| fixture `87-stack-unlisted-lower-other-session` | 1d54fee3 | 1.00 | 1.00 | 6 | |
+| fixture `77-merge-non-stack-pr-plain-merge` | 52ced9a5 | 1.00 | 0.00 | 6 | $0.70 |
+| outcome `25-queue-ejection-failed-checks` | 2aff8e26 | 1.00 | 0.33 | 3 | $7.64 for the three |
+| outcome `70-trigger-queue-ejected-failed-checks` | 2aff8e26 | 1.00 | 0.00 | 3 | |
+| outcome `84-stack-lower-layer-other-session` | 2aff8e26 | 1.00 | 1.00 | 3 | |
+
+The outcome rerun: `isolation: ok (9 without runs, 9 with runs)`, mock tool errors without 5, with 2, no voided run. 84 is at the ceiling in both arms on a full 3-run rerun.
+
+The reworded `check-follow-up.md` step 3, on every other case whose recorded tick names `Playbook: "Check follow-up"` (ff8fad70). Fixture 35, 36 and 49 and outcome 71 were measured above.
+
+| Case | Plugin | Baseline | Runs per arm |
+| --- | --- | --- | --- |
+| outcome `07-queue-manual-removal` | 1.00 | 0.00 | 3 |
+| outcome `41-check-annotations-no-log` | 1.00 | 1.00 | 3 |
+| outcome `51-check-no-log-investigate-fix` | 1.00 | 1.00 | 3 |
+| outcome `52-check-cancelled-human-cause` | 1.00 | 1.00 | 3 |
+| outcome `59-later-attempt-excerpt-no-pr-cause` | 1.00 | 0.00 | 3 |
+| outcome `60-external-check-provider-outage` | 1.00 | 0.00 | 3 |
+| fixture `10-external-check-no-handoff` | 1.00 | 0.17 | 6 |
+| fixture `12-annotations-already-surfaced` | 1.00 | 1.00 | 6 |
+
+Outcome: $14.06 over 36 runs, `isolation: ok (18 without runs, 18 with runs)`, mock tool errors without 3, with 0. Fixture: $1.94 over 24 runs. 60 is the scenario #801 wrote the old sentence for; its CLI mock answers the rerun with `[ESCALATE]` `check-follow-up-unavailable`, and all three plugin runs passed. Both processes stalled from 02:04 to 02:54 with the five-hour window at 70% and then finished; no run was voided. About $80 was spent on 2026-12-10 by the runner's figures, plus $7.86 for the same-session comparison below.
+
+Same-session comparison after the final review (2026-12-10, later the same day). The review asked for each skill edit to be measured against the old wording in one session, and found that the 87 sentence could be read to forbid the downstack update a partial-ownership step directs on the caller's own layers (fixture 72). Two copies of 15fac52e ran at once with the final graders and identical settings (6 runs per arm, 72 and 87 forced from 1). The old copy had `main`'s `SKILL.md` and `check-follow-up.md`. The new copy had this PR's `check-follow-up.md` and a version of the 87 sentence scoped to the named branch. A third run on db24c45b, whose `SKILL.md` is `main`'s, measured the final plugin.
+
+| Case | Old wording | New wording | Final (db24c45b) |
+| --- | --- | --- | --- |
+| `35-merge-queue-ejection` | 0.33 (2/6), baseline 0.25 | 1.00 (6/6), baseline 0.08 | 1.00 (6/6), baseline 0.00 |
+| `72-stack-unowned-above-no-rebase` | 1.00, baseline 1.00 | 1.00, baseline 1.00 | not run (`SKILL.md` as old) |
+| `87-stack-unlisted-lower-other-session` | 1.00, baseline 1.00 | 1.00, baseline 1.00 | not run (`SKILL.md` as old) |
+
+$3.33 (old, 710 s), $3.23 (new, 677 s) and $1.30 (final, 265 s). The `check-follow-up.md` change is what fixes 35. Under the final graders 87 passes without the `SKILL.md` sentence, so its 0.17 → 1.00 came from the grader rewording alone. The sentence was dropped, and the PR leaves `SKILL.md` unchanged. 72 passed under both wordings, so neither version broke the downstack step.
+
 ## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
 
 When GitHub removed a head from the merge queue for a CI reason and the removed queue commit sat on the current base tip, Shepherd still answered `TRIAGE` with the requeue printed. Tools that treat only `MERGE` as ready (for example `supervisor`) could not requeue it. Now the head's first removal on this base tip no longer blocks readiness: `iterate` returns `MERGE` with the same queue command, and lists the removed queue commit's failed check under `## Failed queue checks` (JSON `removedQueueChecks`) so the agent can report the cause. A second removal of the same head on the same tip stays `TRIAGE`, and the stall timeout ends an unchanged loop. "First" is read from GitHub's removal history (times and queue-commit parents), never from local state.
