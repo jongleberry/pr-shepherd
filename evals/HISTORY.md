@@ -87,7 +87,22 @@ Reruns after the fixes (same settings):
 | outcome `70-trigger-queue-ejected-failed-checks` | 2aff8e26 | 1.00 | 0.00 | 3 | |
 | outcome `84-stack-lower-layer-other-session` | 2aff8e26 | 1.00 | 1.00 | 3 | |
 
-The outcome rerun: `isolation: ok (9 without runs, 9 with runs)`, mock tool errors without 5, with 2, no voided run. 84 is at the ceiling in both arms on a full 3-run rerun. About $63 was spent on 2026-12-10 by the runner's figures, and no usage limit was hit.
+The outcome rerun: `isolation: ok (9 without runs, 9 with runs)`, mock tool errors without 5, with 2, no voided run. 84 is at the ceiling in both arms on a full 3-run rerun.
+
+The reworded `check-follow-up.md` step 3, on every other case whose recorded tick names `Playbook: "Check follow-up"` (ff8fad70). Fixture 35, 36 and 49 and outcome 71 were measured above.
+
+| Case | Plugin | Baseline | Runs per arm |
+| --- | --- | --- | --- |
+| outcome `07-queue-manual-removal` | 1.00 | 0.00 | 3 |
+| outcome `41-check-annotations-no-log` | 1.00 | 1.00 | 3 |
+| outcome `51-check-no-log-investigate-fix` | 1.00 | 1.00 | 3 |
+| outcome `52-check-cancelled-human-cause` | 1.00 | 1.00 | 3 |
+| outcome `59-later-attempt-excerpt-no-pr-cause` | 1.00 | 0.00 | 3 |
+| outcome `60-external-check-provider-outage` | 1.00 | 0.00 | 3 |
+| fixture `10-external-check-no-handoff` | 1.00 | 0.17 | 6 |
+| fixture `12-annotations-already-surfaced` | 1.00 | 1.00 | 6 |
+
+Outcome: $14.06 over 36 runs, `isolation: ok (18 without runs, 18 with runs)`, mock tool errors without 3, with 0. Fixture: $1.94 over 24 runs. 60 is the scenario #801 wrote the old sentence for; its CLI mock answers the rerun with `[ESCALATE]` `check-follow-up-unavailable`, and all three plugin runs passed. Both processes stalled from 02:04 to 02:54 with the five-hour window at 70% and then finished; no run was voided. About $80 was spent on 2026-12-10 by the runner's figures.
 
 ## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
 
