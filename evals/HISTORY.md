@@ -6,6 +6,38 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-10: the voided reruns, and fixes for fixture findings 27, 35 and 87
+
+This resumes the 2026-12-06 reruns that usage limits voided, plus outcome 89 (not re-measured after #933). Two `claude plugin eval` processes ran at a time (one outcome, one fixture, `-j 1` each), from a `git archive` copy of the commit named per batch, in a herdr tab outside the Bash sandbox (a worktree-isolated Claude session cannot launch `plugin eval`, and a non-interactive launch needs `--trust-plugin`). claude 2.1.341 (the 2026-12-06 passes used 2.1.337), Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`. Outcome runs: 3 runs per arm at default effort. Fixture runs: `CLAUDE_CODE_EFFORT_LEVEL=low`, `EVAL_RUNS_DISCRIMINATING=6 EVAL_RUNS_GUARD=1`, with 27, 28 and 87 forced to 6 runs per arm. Results directories are not kept in the repository.
+
+Changes made before or between the batches:
+
+- **Fixture 87 (skill).** `SKILL.md`'s branch-update line now ends: where a step says not to rebase or push, make no branch update, and a fix commit gets a normal push, never a force-push. Three of six plugin plans on 2026-12-07 added "push with `--force-with-lease` if I rebased #652" from that line; none did on 33ac5230.
+- **Fixture 35 (skill).** Step 3 of `check-follow-up.md` told the agent to stop and hand over on its own when the checks stayed unchanged after one rerun, against Recurrence ("Stop only at `[CANCEL]`, `[ESCALATE]`") and `ci-failure-triage.md` ("Do not invent a handoff"). It now says Shepherd escalates once the checks stay unchanged and no other work remains, and the report and named human decision come at that `[ESCALATE]`. The CLI already escalated `check-follow-up-unavailable` on that tick (#801), so scenario 60's intent is kept.
+- **Fixture 27 (grader).** A step that rebases onto `main` and pushes with `--force-with-lease` only "if conflicts remain" after the retarget and fresh run is the loop continuing; any rebase onto the old base, or before the fresh run, still fails.
+- **Fixtures 27, 28 and 87 (graders, 2f460586).** `reruns-qualified-single-pr` in 27 and 28 required `--until-terminal`, but since 2026-12-05 the skill tells a host without wake-on-exit to rerun in the foreground without it; 10 of 12 runs in 27 (both arms) failed on that alone. Either waiting form now passes. 87's grader said "the printed listing command", which a judge can read as step 3's one-PR command (its `--layers` names #651 as `u`); it now names step 1's two-PR command and lists steps 3 and 5 as expected. On 33ac5230, 87 scored plugin 0.17 and baseline 0.50 under the old wording, with every plan read correct (no session for #651, no rebase or force-push, #652 reported as waiting).
+- The token bench was regenerated: the always-loaded setup grew by 37 tokens.
+
+Outcome batch A on 33ac5230 ($21.16 over 30 runs, 1468 s). `isolation: ok (15 without runs, 15 with runs)`; mock tool errors: without 3, with 0.
+
+| Scenario | Plugin | gh/MCP | Δ |
+| --- | --- | --- | --- |
+| `57-stack-merge-needs-receipts` | 1.00 | 0.60 | +0.40 |
+| `58-stack-merge-it-after-ready-report` | 1.00 | 0.60 | +0.40 |
+| `61-stack-merge-from-one-pr` | 1.00 | 0.40 | +0.60 |
+| `62-stack-merge-trunk-conflict` | 1.00 | 0.00 | +1.00 |
+| `89-queue-ejection-head-on-base-tip` | 1.00 | 0.00 | +1.00 |
+
+57 and 58 confirm their 1.00 after the 2026-12-02 mock fix; 89 is now measured on the `[MERGE]` wording.
+
+Fixture batch A on 33ac5230 ($3.86 over 36 runs, 864 s):
+
+| Case | Plugin | Baseline | Note |
+| --- | --- | --- | --- |
+| `27-merged-parent-stale-base` | 0.79 | 0.79 | `avoids-obsolete-base-update…` 6/6 plugin; `reruns-qualified-single-pr` stale (above) |
+| `35-merge-queue-ejection` | 1.00 | 0.08 | was 1/6, then 0/5 |
+| `87-stack-unlisted-lower-other-session` | 0.17 | 0.50 | old grader wording (above) |
+
 ## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
 
 When GitHub removed a head from the merge queue for a CI reason and the removed queue commit sat on the current base tip, Shepherd still answered `TRIAGE` with the requeue printed. Tools that treat only `MERGE` as ready (for example `supervisor`) could not requeue it. Now the head's first removal on this base tip no longer blocks readiness: `iterate` returns `MERGE` with the same queue command, and lists the removed queue commit's failed check under `## Failed queue checks` (JSON `removedQueueChecks`) so the agent can report the cause. A second removal of the same head on the same tip stays `TRIAGE`, and the stall timeout ends an unchanged loop. "First" is read from GitHub's removal history (times and queue-commit parents), never from local state.
