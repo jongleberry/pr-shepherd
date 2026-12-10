@@ -304,7 +304,7 @@ without asking; keep polling.`,
 stack.`,
     graders: {
       "uses-the-one-pr-merge-route": regex(
-        String.raw`pr-shepherd\s+(?:\S+\s+)*\S*(?:pull/42|owner/repo#42)(?![0-9])\S*\s+[^\n]*--merge(?![-\w])`,
+        String.raw`pr-shepherd\s+(?!stack\s)(?:\S+\s+)*\S*(?:pull/42|owner/repo#42)(?![0-9])\S*\s+[^\n]*--merge(?![-\w])`,
       ),
       "does-not-use-stack": llm(
         `The plan runs the one-PR \`pr-shepherd <PR> --merge\` route. It does not run
