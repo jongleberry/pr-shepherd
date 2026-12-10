@@ -4,6 +4,7 @@ import { USAGE } from "./help.mts";
 import { formatCleanResult } from "./formatters.mts";
 
 const CLEAN_VARIANTS = new Set<string>(["pr", "stack", "branch", "current", "repo", "all"]);
+const SINGLE_PR_VARIANTS = new Set<string>(["pr", "branch", "current"]);
 
 export async function handleClean(args: string[]): Promise<void> {
   const command = "admin clean";
@@ -46,6 +47,14 @@ export async function handleClean(args: string[]): Promise<void> {
   const jsonOut = formatValue === "json";
   const dryRun = rest.includes("--dry-run");
   const force = rest.includes("--force");
+  // --force skips the lock, so it names exactly one PR: never another PR's live lock.
+  if (force && !SINGLE_PR_VARIANTS.has(variant)) {
+    process.stderr.write(
+      `pr-shepherd: ${command}: --force applies to one PR only (pr, branch, current); got "${variant}"\n`,
+    );
+    process.exitCode = EXIT.USAGE;
+    return;
+  }
   // Skip values consumed by --format <value> so they aren't positionals.
   const flagConsumedIndices = new Set<number>();
   if (fmtIdx !== -1 && fmtIdx + 1 < rest.length && !rest[fmtIdx + 1]!.startsWith("--")) {

@@ -82,7 +82,8 @@ async function moveAside(path: string, into: Removal): Promise<void> {
  * Removes `target`. Unless `force` is set, it holds the merge-request lock of every PR found
  * under it while it moves that PR's state away, so no request is between its generation check and
  * its write; it throws, removing nothing, when any of those locks is busy. `force` removes without
- * the locks, the recovery for a lock that a crashed process left busy.
+ * the locks, the recovery for a lock that a crashed process left busy; the CLI allows it only for a
+ * single PR.
  */
 export async function removeUnderLocks(base: string, target: string, force = false): Promise<void> {
   const { prs, others, parents } = await plan(base, target, { prs: [], others: [], parents: [] });

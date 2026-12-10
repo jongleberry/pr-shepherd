@@ -101,6 +101,12 @@ describe("main — clean dispatch", () => {
     expect(mockRunClean).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }));
   });
 
+  it("refuses --force for a variant that covers more than one PR", async () => {
+    await main(["node", "shepherd", "admin", "clean", "repo", "--force"]);
+    expect(getStderr()).toContain("--force applies to one PR only");
+    expect(mockRunClean).not.toHaveBeenCalled();
+  });
+
   it("passes --force flag to runClean", async () => {
     mockRunClean.mockResolvedValue(OK_RESULT);
     await main(["node", "shepherd", "admin", "clean", "pr", "42", "--force"]);
