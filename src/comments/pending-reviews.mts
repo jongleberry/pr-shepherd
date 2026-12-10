@@ -1,7 +1,9 @@
 import type { RepoInfo } from "../github/client.mts";
 import {
   readGraphqlPending,
+  readGraphqlReviewStates,
   readRestPending,
+  readRestReviewStates,
   submitGraphql,
   submitRest,
   type PendingReview,
@@ -22,8 +24,10 @@ export interface PendingReviewOutcome {
   published: string[];
   /** Pending reviews that are empty or hold text pr-shepherd did not write: a person's draft. */
   foreign: string[];
-  /** pr-shepherd's pending reviews that are still pending after a failed submit. */
+  /** pr-shepherd's pending reviews that are still pending, or unverified, after a failed submit. */
   stuck: string[];
+  /** pr-shepherd's pending reviews that are gone after a failed submit: discarded, replies deleted. */
+  missing: string[];
   /** The failure that stopped the submits, when one did. */
   error?: unknown;
 }
@@ -43,14 +47,18 @@ function stopsTheRun(error: unknown): boolean {
   return isRestSessionRefusal(error) || rateLimitFromError(error, message) !== null;
 }
 
-/** One transport's reads and submit, with the pending reviews its first read found. */
+/** One transport's state read and submit, with the pending reviews its first read found. */
 interface PendingPlan {
   pending: PendingReview[];
-  read: () => Promise<PendingReview[]>;
+  states: (ids: string[]) => Promise<Map<string, string>>;
   submit: (id: string) => Promise<void>;
 }
 
-async function publishWith({ pending, read, submit }: PendingPlan): Promise<PendingReviewOutcome> {
+async function publishWith({
+  pending,
+  states,
+  submit,
+}: PendingPlan): Promise<PendingReviewOutcome> {
   const foreign = pending.filter((review) => !isShepherds(review)).map((review) => review.id);
   const ours = pending.map((review) => review.id).filter((id) => !foreign.includes(id));
   const published: string[] = [];
@@ -61,19 +69,30 @@ async function publishWith({ pending, read, submit }: PendingPlan): Promise<Pend
       published.push(id);
     } catch (error) {
       const left = ours.filter((other) => !published.includes(other));
-      if (stopsTheRun(error)) return { published, foreign, stuck: left, error };
-      // Another process may have submitted it first; a re-read settles that.
-      const still = new Set((await read()).map((review) => review.id));
-      const stuck = left.filter((other) => still.has(other));
+      if (stopsTheRun(error)) return { published, foreign, stuck: left, missing: [], error };
+      // Another process may have submitted it first; each review's state settles that.
+      let now: Map<string, string>;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        now = await states(left);
+      } catch {
+        return { published, foreign, stuck: left, missing: [], error };
+      }
+      const stuck = left.filter((other) => now.get(other) === "PENDING");
+      const missing = left.filter((other) => !now.has(other));
       return {
-        published: [...published, ...left.filter((other) => !still.has(other))],
+        published: [
+          ...published,
+          ...left.filter((other) => now.has(other) && !stuck.includes(other)),
+        ],
         foreign,
         stuck,
-        ...(stuck.length > 0 && { error }),
+        missing,
+        ...(stuck.length + missing.length > 0 && { error }),
       };
     }
   }
-  return { published, foreign, stuck: [] };
+  return { published, foreign, stuck: [], missing: [] };
 }
 
 /**
@@ -87,14 +106,16 @@ export async function publishShepherdPendingReviews(
   repo: RepoInfo,
   pr: number,
 ): Promise<PendingReviewOutcome> {
-  const graphqlRead = () => readGraphqlPending(repo, pr);
-  const restRead = () => readRestPending(repo, pr);
   const plan = await githubOperation<PendingPlan>(
     "ReadPendingReviews",
-    async () => ({ pending: await graphqlRead(), read: graphqlRead, submit: submitGraphql }),
     async () => ({
-      pending: await restRead(),
-      read: restRead,
+      pending: await readGraphqlPending(repo, pr),
+      states: readGraphqlReviewStates,
+      submit: submitGraphql,
+    }),
+    async () => ({
+      pending: await readRestPending(repo, pr),
+      states: () => readRestReviewStates(repo, pr),
       submit: (id) => submitRest(repo, pr, id),
     }),
   );

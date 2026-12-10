@@ -139,3 +139,36 @@ export async function submitRest(repo: RepoInfo, pr: number, id: string): Promis
     event: "COMMENT",
   });
 }
+
+const REVIEW_STATES_QUERY = `query PendingReviewStates($ids: [ID!]!) {
+  viewer { login }
+  nodes(ids: $ids) { ... on PullRequestReview { id state } }
+}`;
+
+/**
+ * The state of each named review, by ID. A review GitHub no longer has (the author discarded it)
+ * is absent. Root `nodes(ids:)` returns null for a missing ID, so this read skips
+ * `dropNullNodes`; it selects `viewer` so a pending review stays visible to its author.
+ */
+export async function readGraphqlReviewStates(ids: string[]): Promise<Map<string, string>> {
+  const { data } = await graphql<{ nodes: Array<{ id?: string; state?: string } | null> }>(
+    REVIEW_STATES_QUERY,
+    { ids },
+  );
+  const states = new Map<string, string>();
+  for (const node of data.nodes) if (node?.id && node.state) states.set(node.id, node.state);
+  return states;
+}
+
+export async function readRestReviewStates(
+  repo: RepoInfo,
+  pr: number,
+): Promise<Map<string, string>> {
+  const reviews = await readRestPages<{ id: number; state: string }>(
+    `${restRepoPath(repo)}/pulls/${pr}/reviews`,
+    undefined,
+    undefined,
+    true,
+  );
+  return new Map(reviews.nodes.map((review) => [String(review.id), review.state]));
+}

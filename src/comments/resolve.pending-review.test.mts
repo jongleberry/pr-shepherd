@@ -41,7 +41,7 @@ describe("replies that join a pending review", () => {
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]).toContain("PRR_draft, PRR_empty");
     expect(result.instructions?.[0]).toContain("PRR_draft, PRR_empty");
-    expect(result.instructions?.[1]).toContain("discards it instead");
+    expect(result.instructions?.[1]).toContain("--reply-thread-ids PRRT_11 ");
     expect(submits()).toHaveLength(0);
   });
 

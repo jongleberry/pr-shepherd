@@ -48,6 +48,10 @@ export async function graphqlHarness(options: {
   pending: PendingReview[];
   submit?: () => string;
   pendingAfterSubmit?: PendingReview[];
+  /** Reviews GitHub no longer has after a submit: the author discarded them. */
+  discarded?: string[];
+  /** A raw answer to the state query that follows a failed submit. */
+  states?: string;
   bulkErrors?: unknown[];
 }) {
   let submitted = false;
@@ -63,6 +67,17 @@ export async function graphqlHarness(options: {
           ...(options.bulkErrors && { errors: options.bulkErrors }),
         }),
       );
+    if (query.includes("query PendingReviewStates")) {
+      if (options.states) return response.end(options.states);
+      const { ids = [] } = (request.body.variables ?? {}) as { ids?: string[] };
+      const still = new Set((options.pendingAfterSubmit ?? []).map((review) => review?.id));
+      const nodes = ids.map((id) =>
+        options.discarded?.includes(id)
+          ? null
+          : { id, state: still.has(id) ? "PENDING" : "COMMENTED" },
+      );
+      return response.end(JSON.stringify({ data: { viewer: { login: "agent" }, nodes } }));
+    }
     if (query.includes("query PendingReviewComments")) {
       const { id } = (request.body.variables ?? {}) as { id?: string };
       const review = options.pending.find((r) => r?.id === id);
