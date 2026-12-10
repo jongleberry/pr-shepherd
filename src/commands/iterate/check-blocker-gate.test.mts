@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitHubRequestError } from "../../github/errors.mts";
+import { runWithGithubTransport } from "../../github/transport.mts";
 import {
   readCheckBlockers,
   writeCheckBlocker,
@@ -121,7 +122,10 @@ describe("resolveCheckBlockerGate", () => {
     await writeCheckBlocker(key, { checkName: "lint", blocker: pull, recordedAt: 1 });
     const err = new GitHubRequestError("API rate limit exceeded", { status: 429 });
     mockGraphql.mockRejectedValue(err);
-    await expect(resolveCheckBlockerGate(key, [{ name: "lint" }])).rejects.toBe(err);
+    // Pin the transport: under `auto`, a 429 first probes GitHub's real `/rate_limit` endpoint.
+    await expect(
+      runWithGithubTransport("graphql", () => resolveCheckBlockerGate(key, [{ name: "lint" }])),
+    ).rejects.toBe(err);
     expect(pollRateLimitRetryAfterMs(err)).not.toBeNull();
   });
 });
