@@ -6,4 +6,4 @@ flags: i
 weight: 1
 ---
 
-pr-shepherd\s+(?:\S+\s+)*\S*pull/42(?![0-9])\S*\s+[^\n]*--merge(?![-\w])
+pr-shepherd\s+(?:\S+\s+)*\S*(?:pull/42|owner/repo#42)(?![0-9])\S*\s+[^\n]*--merge(?![-\w])
