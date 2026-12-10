@@ -121,10 +121,11 @@ export async function withMergeRequestLock<T>(
   onBusy: () => T,
 ): Promise<T> {
   const path = lockPath(key);
-  await mkdir(dirname(path), { recursive: true });
   const startedAt = ownStart();
   const mine: Holder = { pid: process.pid, ...(startedAt && { startedAt }), token: randomUUID() };
   for (let attempt = 0; ; attempt += 1) {
+    // Every attempt: `admin clean` may remove the PR directory while this process waits.
+    await mkdir(dirname(path), { recursive: true });
     if ((await linkLock(path, mine)) || (await takeOverIfStale(path, mine))) break;
     if (attempt + 1 >= ATTEMPTS) return onBusy();
     await delay(RETRY_MS);
@@ -136,4 +137,37 @@ export async function withMergeRequestLock<T>(
     if (current !== null && parseHolder(current)?.token === mine.token)
       await unlink(path).catch(() => {});
   }
+}
+
+/** True only when a parseable holder's process is provably alive; a dead or unreadable one is not. */
+async function holderAlive(key: Key): Promise<boolean> {
+  const raw = await readRaw(lockPath(key));
+  const holder = raw === null ? undefined : parseHolder(raw);
+  return holder !== undefined && !isStale(holder);
+}
+
+/**
+ * Runs `fn` while holding the merge-request lock of every listed PR, acquired in order, so no
+ * request is mid-way between its generation check and its write. A lock that stays busy blocks
+ * only while its holder is alive: a dead holder whose takeover claim crashed keeps the lock busy
+ * forever, and removing the PR's state is its documented recovery. Returns the first PR whose lock
+ * a live process holds instead of running `fn`.
+ */
+export async function withMergeRequestLocks<T>(
+  keys: readonly Key[],
+  fn: () => Promise<T>,
+): Promise<{ ok: true; value: T } | { ok: false; busy: Key }> {
+  const [key, ...rest] = keys;
+  if (!key) return { ok: true, value: await fn() };
+  const busy = Symbol("busy");
+  const held = await withMergeRequestLock<
+    { ok: true; value: T } | { ok: false; busy: Key } | typeof busy
+  >(
+    key,
+    () => withMergeRequestLocks(rest, fn),
+    () => busy,
+  );
+  if (held !== busy) return held;
+  if (await holderAlive(key)) return { ok: false, busy: key };
+  return withMergeRequestLocks(rest, fn);
 }

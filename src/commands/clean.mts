@@ -1,6 +1,7 @@
-import { rm, readdir, realpath, stat } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRepoStateDir, resolveStateBase } from "../state/base.mts";
+import { removeUnderLocks } from "./clean-locks.mts";
 import {
   getRepoInfo,
   getCurrentPrNumber,
@@ -103,7 +104,7 @@ export async function runClean(opts: CleanOptions): Promise<CleanResult> {
   }
 
   try {
-    await rm(target, { recursive: true, force: true });
+    await removeUnderLocks(base, target);
   } catch (e) {
     return {
       ok: false,

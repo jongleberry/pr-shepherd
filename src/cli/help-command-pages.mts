@@ -173,6 +173,8 @@ Usage:
 
 Variants remove state for one PR, branch, current branch, repository, or all repositories.
 Use --dry-run to preview paths without removing them.
+A PR whose merge request a live process is writing is not removed: clean exits with an
+error and removes nothing; rerun it once that request settles.
 When CLAUDE_CODE_REMOTE=true, state is the durable copy under the git common directory.
 --help, -h                      Print this help and exit before any cleanup.`,
 
