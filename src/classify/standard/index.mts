@@ -9,6 +9,7 @@ import dependencyReviewNoIssues from "./dependency-review-no-issues.mts";
 import devinNoIssues from "./devin-no-issues.mts";
 import devinSupersededReviews from "./devin-superseded-reviews.mts";
 import geminiNotices from "./gemini-notices.mts";
+import greptileNoIssues from "./greptile-no-issues.mts";
 import kiloNoIssues from "./kilo-no-issues.mts";
 import snykNoIssues from "./snyk-no-issues.mts";
 import socketReports from "./socket-reports.mts";
@@ -34,6 +35,7 @@ export const STANDARD_RULES: Readonly<Record<string, ClassifyRule>> = {
   "devin-no-issues": devinNoIssues,
   "devin-superseded-reviews": devinSupersededReviews,
   "gemini-notices": geminiNotices,
+  "greptile-no-issues": greptileNoIssues,
   "kilo-no-issues": kiloNoIssues,
   "snyk-no-issues": snykNoIssues,
   "socket-reports": socketReports,
