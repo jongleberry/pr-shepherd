@@ -170,7 +170,10 @@ export async function applyResolveOptions(
     }
   }
   // A preflight count of 0 proves no adopted reply is pending; a missing count proves nothing.
-  const landing = { unconfirmed: adopted.length > 0 && (preflight?.pendingReviews ?? 1) > 0 };
+  const landing: Landing = {
+    unconfirmed: adopted.length > 0 && (preflight?.pendingReviews ?? 1) > 0,
+    blocked: false,
+  };
 
   await bulkApply(
     replyIds,
@@ -192,8 +195,13 @@ export async function applyResolveOptions(
       );
       pendingSteps.push(UNKNOWN_PENDING_STEP);
     }
-  } else if (landing.unconfirmed)
+  } else if (landing.unconfirmed || landing.blocked) {
     pendingSteps.push(...(await publishLandedReplies(repo, pr, result)));
+    if (landing.blocked)
+      pendingSteps.push(
+        "Rerun this command with only the reply IDs that GitHub refused because of a pending review, once no such review is left.",
+      );
+  }
 
   if (result.sessionRefusal)
     result.instructions = [
@@ -210,8 +218,18 @@ export async function applyResolveOptions(
   return result;
 }
 
+/** Whether replies may sit in, or were refused because of, this login's pending review. */
+interface Landing {
+  /** A reply GitHub reported as PENDING, or an adopted reply that may be one. */
+  unconfirmed: boolean;
+  /** REST refused a reply because the login holds a pending review on the PR. */
+  blocked: boolean;
+}
+
+const PENDING_REVIEW_REFUSAL = /can only have one pending review/i;
+
 const UNKNOWN_PENDING_STEP =
-  "Do not resend the replies listed above. Tell the user that they may sit in an unpublished pending review of this login on the PR, which they can submit on GitHub.";
+  "Do not resend the replied threads listed above. Tell the user that they may sit in an unpublished pending review of this login on the PR, which they can submit on GitHub.";
 
 /**
  * After replies that may have joined a pending review (concurrent replies from one login can leave
@@ -237,7 +255,7 @@ async function publishLandedReplies(
     );
     return [
       `Ask the user to submit or discard pending review ${named} on GitHub; do not do either yourself.`,
-      "Do not resend the replies listed above: they are written.",
+      "Do not resend the replied threads listed above: those replies are written.",
     ];
   } catch (error) {
     result.errors.push(
@@ -328,7 +346,7 @@ async function bulkApply(
   result: ResolveResult,
   context?: { repo: RepoInfo; pr: number },
   firstChunkEvidence?: Map<string, ReplyEvidence>,
-  landing?: { unconfirmed: boolean },
+  landing?: Landing,
 ): Promise<void> {
   const allOps: ResolveMutationOp[] = [
     ...replyIds.map((id) => ({ kind: "p" as const, id })),
@@ -369,7 +387,7 @@ async function bulkApplyChunk(
   hasPendingAfter: boolean,
   context?: { repo: RepoInfo; pr: number },
   preloadedEvidence?: Map<string, ReplyEvidence>,
-  landing?: { unconfirmed: boolean },
+  landing?: Landing,
 ): Promise<boolean> {
   let data: Record<string, unknown> = {};
   let graphQlErrors: GraphQlErrorLike[] = [];
@@ -467,15 +485,16 @@ async function bulkApplyChunk(
     const id = replyIds[i];
     if (id === undefined) continue;
     const p = data[`p${i}`] as { comment?: { id?: string; state?: string } } | null | undefined;
+    const error = mutationErrorMessage(graphQlErrors, `p${i}`);
     if (p?.comment?.id) {
       result.repliedThreads.push(id);
-      // GraphQL reports a reply that joined a pending review as PENDING; REST reports no state.
-      if (landing && (p.comment.state === "PENDING" || getGithubTransport() === "rest"))
-        landing.unconfirmed = true;
-    } else if (!suppressCurrentChunkErrors || mutationErrorMessage(graphQlErrors, `p${i}`))
-      result.errors.push(
-        `${id}: ${mutationErrorMessage(graphQlErrors, `p${i}`) ?? "reply returned null or comment not created"}`,
-      );
+      // GraphQL adds a reply to the login's pending review and reports it as PENDING.
+      if (landing && p.comment.state === "PENDING") landing.unconfirmed = true;
+    } else if (!suppressCurrentChunkErrors || error) {
+      result.errors.push(`${id}: ${error ?? "reply returned null or comment not created"}`);
+      // REST refuses a reply while the login holds a pending review on the PR.
+      if (landing && error && PENDING_REVIEW_REFUSAL.test(error)) landing.blocked = true;
+    }
   }
 
   for (let i = 0; i < resolveIds.length; i++) {

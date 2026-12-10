@@ -78,11 +78,17 @@ describe("replies that join a pending review", () => {
     expect(result.instructions?.some((step) => step.includes("Do not resend"))).toBe(true);
   });
 
-  it("checks for pending reviews after a REST reply and publishes pr-shepherd's", async () => {
+  it("publishes pr-shepherd's pending review when REST refuses a reply because of it", async () => {
     vi.stubEnv("CLAUDE_CODE_REMOTE", "true");
     await serve((request, response) => {
       if (request.path === "/user") return response.end('{"login":"agent"}');
-      if (request.method === "POST") return response.end('{"id":14}');
+      if (request.path.endsWith("/replies")) {
+        response.statusCode = 422;
+        return response.end(
+          '{"message":"Validation Failed","errors":[{"resource":"PullRequestReview","field":"user_id","message":"user_id can only have one pending review per pull request"}]}',
+        );
+      }
+      if (request.method === "POST") return response.end('{"state":"COMMENTED"}');
       if (request.path.startsWith(`${prefix}/pulls/101/reviews/77/comments`))
         return response.end(JSON.stringify([{ body: ours }]));
       if (request.path.startsWith(`${prefix}/pulls/101/reviews`))
@@ -95,13 +101,25 @@ describe("replies that join a pending review", () => {
       return response.end("[]");
     });
     const result = await apply("rest", "rest-thread-11");
-    expect(result.repliedThreads).toEqual(["rest-thread-11"]);
+    expect(result.repliedThreads).toEqual([]);
     expect(result.publishedPendingReviews).toEqual(["77"]);
-    expect(result.errors).toEqual([]);
+    expect(result.instructions?.at(-1)).toContain("Rerun this command");
     expect(
       wire.requests.filter(({ method, path }) => method === "POST" && path.includes("/reviews/")),
     ).toMatchObject([
       { path: `${prefix}/pulls/101/reviews/77/events`, body: { event: "COMMENT" } },
     ]);
+  });
+
+  it("reads no pending reviews after a REST reply that GitHub accepted", async () => {
+    vi.stubEnv("CLAUDE_CODE_REMOTE", "true");
+    await serve((request, response) => {
+      if (request.path === "/user") return response.end('{"login":"agent"}');
+      if (request.method === "POST") return response.end('{"id":14}');
+      return response.end("[]");
+    });
+    const result = await apply("rest", "rest-thread-11");
+    expect(result.repliedThreads).toEqual(["rest-thread-11"]);
+    expect(wire.requests.filter(({ path }) => path.includes("/reviews"))).toHaveLength(0);
   });
 });

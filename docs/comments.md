@@ -133,7 +133,8 @@ GitHub files every inline reply under a review. A reply that names no review joi
 Shepherd reads the caller's pending reviews at these points:
 
 - Before replying, when the `apply review` preflight counted at least one. A person's draft there stops the command before any mutation, and its instructions ask the user to submit or discard it.
-- After a GraphQL reply that GitHub reports as `PENDING`, and after every REST reply, since REST reports no state.
+- After a GraphQL reply that GitHub reports as `PENDING`. GraphQL adds a reply to the login's pending review.
+- After a REST reply that GitHub refuses with `user_id can only have one pending review per pull request`. REST never adds a reply to a pending review; it refuses the reply instead, so its instructions say to rerun the refused IDs once no such review is left.
 - After adopting an existing reply, unless the preflight counted none, because an adopted reply may itself be pending.
 
 A pending review whose comments all carry the Shepherd marker is submitted as a comment, and its ID is listed in `publishedPendingReviews` ("Published pending reviews" in text output). A pending review that is empty or holds any other comment is a person's draft: Shepherd leaves it alone, reports an error naming it, and its instructions ask the user to submit or discard it. Replies that were written stay in `repliedThreads` either way, because resending them would add duplicates. A submit that fails is settled by re-reading: a review another process already submitted counts as published, and one still pending is reported. When a rate limit or session refusal stops the run before the check, the error and instructions say so instead.
