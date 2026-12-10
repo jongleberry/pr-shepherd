@@ -112,7 +112,12 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
         const replies = [...query.matchAll(/p(\d+): addPullRequestReviewThreadReply/g)];
         send(Object.fromEntries(replies.map(([, i]) => [`p${i}`, { comment: { id: `C${i}` } }])));
       }
-    } else response.end("[]");
+    } else if (name === "PendingReviews")
+      send({
+        viewer: { login: "agent" },
+        repository: { pullRequest: { reviews: { pageInfo: { hasNextPage: false }, nodes: [] } } },
+      });
+    else response.end("[]");
   });
   return fixture;
 }

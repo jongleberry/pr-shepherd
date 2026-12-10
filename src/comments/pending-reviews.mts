@@ -10,6 +10,7 @@ import {
 } from "../github/pending-review-reads.mts";
 import { isRestSessionRefusal } from "../github/rest-session-refusal.mts";
 import { githubOperation } from "../github/transport.mts";
+import { withoutLoggedBodies } from "../log/session.mts";
 import { hasPrShepherdMarker } from "./marker.mts";
 import { rateLimitFromError } from "./rate-limit.mts";
 
@@ -34,11 +35,17 @@ export interface PendingReviewOutcome {
 
 /**
  * pr-shepherd writes no review summary and never leaves an empty pending review, so a review is
- * its own only when the summary is empty and every comment carries the marker.
+ * its own only when the summary is empty, every comment carries the marker, and at least one
+ * comment predates this run. A review holding only replies `written` in this run was a person's
+ * empty draft before they joined it.
  */
-function isShepherds(review: PendingReview): boolean {
+function isShepherds(review: PendingReview, written: ReadonlySet<string>): boolean {
   const [summary, ...comments] = review.bodies;
-  return !summary?.trim() && comments.length > 0 && comments.every(hasPrShepherdMarker);
+  return (
+    !summary?.trim() &&
+    comments.every(hasPrShepherdMarker) &&
+    review.commentIds.some((id) => !written.has(id))
+  );
 }
 
 /** A failure that must stop the run, not just this review: a quota stop or a session refusal. */
@@ -54,12 +61,13 @@ interface PendingPlan {
   submit: (id: string) => Promise<void>;
 }
 
-async function publishWith({
-  pending,
-  states,
-  submit,
-}: PendingPlan): Promise<PendingReviewOutcome> {
-  const foreign = pending.filter((review) => !isShepherds(review)).map((review) => review.id);
+async function publishWith(
+  { pending, states, submit }: PendingPlan,
+  written: ReadonlySet<string>,
+): Promise<PendingReviewOutcome> {
+  const foreign = pending
+    .filter((review) => !isShepherds(review, written))
+    .map((review) => review.id);
   const ours = pending.map((review) => review.id).filter((id) => !foreign.includes(id));
   const published: string[] = [];
   for (const id of ours) {
@@ -102,9 +110,19 @@ async function publishWith({
  * IDs never mix GraphQL node IDs with REST numbers. The submits stop at the first failure; the
  * outcome keeps the reviews already published.
  */
-export async function publishShepherdPendingReviews(
+export function publishShepherdPendingReviews(
   repo: RepoInfo,
   pr: number,
+  written: readonly string[] = [],
+): Promise<PendingReviewOutcome> {
+  // A pending review is visible only to its author: keep its text out of the debug log.
+  return withoutLoggedBodies(() => publishPending(repo, pr, new Set(written)));
+}
+
+async function publishPending(
+  repo: RepoInfo,
+  pr: number,
+  written: ReadonlySet<string>,
 ): Promise<PendingReviewOutcome> {
   const plan = await githubOperation<PendingPlan>(
     "ReadPendingReviews",
@@ -119,5 +137,5 @@ export async function publishShepherdPendingReviews(
       submit: (id) => submitRest(repo, pr, id),
     }),
   );
-  return publishWith(plan);
+  return publishWith(plan, written);
 }

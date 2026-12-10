@@ -10,9 +10,20 @@ export const ours = addPrShepherdMarker("An earlier reply");
 
 /**
  * A pending review: its inline comment bodies, a summary when a person wrote one, and `later`
- * comments GitHub serves on a second page.
+ * comments GitHub serves on a second page. `joined` adds this run's first reply (`PRRC_p0`).
  */
-type PendingReview = { id: string; bodies: string[]; summary?: string; later?: string[] } | null;
+type PendingReview = {
+  id: string;
+  bodies: string[];
+  summary?: string;
+  later?: string[];
+  joined?: true;
+} | null;
+
+const commentsOf = (review: NonNullable<PendingReview>) => [
+  ...review.bodies.map((body, index) => ({ id: `${review.id}_c${index}`, body })),
+  ...(review.joined ? [{ id: "PRRC_p0", body: addPrShepherdMarker(message) }] : []),
+];
 
 const queryOf = (body: Record<string, unknown>) => String(body.query ?? "");
 const requestsNamed = (text: string) =>
@@ -30,7 +41,7 @@ function pendingPage(reviews: PendingReview[]) {
           body: review.summary ?? "",
           comments: {
             pageInfo: { hasNextPage: !!review.later, endCursor: review.later ? "page2" : null },
-            nodes: review.bodies.map((body) => ({ body })),
+            nodes: commentsOf(review),
           },
         },
   );
@@ -42,9 +53,12 @@ function pendingPage(reviews: PendingReview[]) {
   });
 }
 
-/** A GraphQL GitHub whose reply lands in `replyState` and whose caller holds `pending`. */
+/**
+ * A GraphQL GitHub whose replies land in `replyState` (one state per reply, in order) and whose
+ * caller holds `pending`. Reply `pN` gets comment ID `PRRC_pN`.
+ */
 export async function graphqlHarness(options: {
-  replyState: string;
+  replyState: string | string[];
   pending: PendingReview[];
   submit?: () => string;
   pendingAfterSubmit?: PendingReview[];
@@ -63,7 +77,11 @@ export async function graphqlHarness(options: {
     if (query.includes("mutation BulkApply"))
       return response.end(
         JSON.stringify({
-          data: { p0: { comment: { id: "PRRC_new", state: options.replyState } } },
+          data: Object.fromEntries(
+            [options.replyState]
+              .flat()
+              .map((state, index) => [`p${index}`, { comment: { id: `PRRC_p${index}`, state } }]),
+          ),
           ...(options.bulkErrors && { errors: options.bulkErrors }),
         }),
       );
@@ -76,7 +94,21 @@ export async function graphqlHarness(options: {
           ? null
           : { id, state: still.has(id) ? "PENDING" : "COMMENTED" },
       );
-      return response.end(JSON.stringify({ data: { viewer: { login: "agent" }, nodes } }));
+      // GitHub answers a discarded review's ID with null beside a NOT_FOUND error (seen live).
+      const errors = ids
+        .map((id, index) => ({ id, index }))
+        .filter(({ id }) => options.discarded?.includes(id))
+        .map(({ id, index }) => ({
+          type: "NOT_FOUND",
+          path: ["nodes", index],
+          message: `Could not resolve to a node with the global id of '${id}'.`,
+        }));
+      return response.end(
+        JSON.stringify({
+          data: { viewer: { login: "agent" }, nodes },
+          ...(errors.length && { errors }),
+        }),
+      );
     }
     if (query.includes("query PendingReviewComments")) {
       const { id } = (request.body.variables ?? {}) as { id?: string };
@@ -88,7 +120,10 @@ export async function graphqlHarness(options: {
             node: {
               comments: {
                 pageInfo: { hasNextPage: false, endCursor: null },
-                nodes: (review?.later ?? []).map((body) => ({ body })),
+                nodes: (review?.later ?? []).map((body, index) => ({
+                  id: `${id}_later${index}`,
+                  body,
+                })),
               },
             },
           },

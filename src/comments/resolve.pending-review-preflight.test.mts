@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { repo } from "../../test-helpers/github/rest-read.test-support.mts";
+import { repo, wire } from "../../test-helpers/github/rest-read.test-support.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { applyResolveOptions } from "./resolve.mts";
 import {
@@ -36,6 +36,9 @@ describe("pending reviews found before replying", () => {
     expect(result.repliedThreads).toEqual(["PRRT_11"]);
     expect(result.errors).toEqual([]);
     expect(bulkApplies()).toHaveLength(1);
+    expect(wire.requests.indexOf(submits()[0]!)).toBeLessThan(
+      wire.requests.indexOf(bulkApplies()[0]!),
+    );
   });
 
   it("still refuses before replying when a head wait followed the preflight's count", async () => {

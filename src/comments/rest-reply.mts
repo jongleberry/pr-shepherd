@@ -27,6 +27,18 @@ interface ReplyResult {
   rateLimit?: RateLimitInfo;
 }
 
+/**
+ * GitHub's REST reply endpoint never adds a reply to a pending review: while the login holds one
+ * on the PR, it refuses the reply with this 422. Matched here, on the reply POST's own error.
+ */
+export function isPendingReviewRefusal(error: unknown): boolean {
+  return (
+    error instanceof GitHubRequestError &&
+    error.status === 422 &&
+    /can only have one pending review/i.test(error.responseMessage ?? error.message)
+  );
+}
+
 export function isAmbiguousMutationError(error: unknown): boolean {
   return isTransportError(error) || (error instanceof GitHubRequestError && error.status >= 500);
 }

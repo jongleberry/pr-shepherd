@@ -1,4 +1,4 @@
-import { replyToThread, isAmbiguousMutationError } from "./rest-reply.mts";
+import { replyToThread, isAmbiguousMutationError, isPendingReviewRefusal } from "./rest-reply.mts";
 import { restWithRateLimit } from "../github/http.mts";
 import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
@@ -84,6 +84,8 @@ export async function applyRestReviewChunk(input: {
   restStopped?: true;
   sessionRefusal?: string;
   deniedIds?: string[];
+  /** Threads whose reply GitHub refused because the login holds a pending review on the PR. */
+  pendingReviewRefused?: string[];
 }> {
   const result: Awaited<ReturnType<typeof applyRestReviewChunk>> = { data: {}, errors: [] };
   const ops = [
@@ -151,6 +153,8 @@ export async function applyRestReviewChunk(input: {
       }
       const message = error instanceof Error ? error.message : String(error);
       result.errors.push({ message, path: [op.alias] });
+      if (op.kind === "reply" && isPendingReviewRefusal(error))
+        (result.pendingReviewRefused ??= []).push(op.id);
       const stop = rateLimitFromError(error, message);
       if (!stop && error instanceof GitHubRequestError && [403, 404].includes(error.status)) {
         await rememberDenied(input, op.id, op.kind);

@@ -75,7 +75,8 @@ describe("a pending review whose submit fails", () => {
         { id: "PRR_second", bodies: [ours] },
       ],
       submit: () => (++calls === 1 ? accepted : refused),
-      states: '{"data":null,"errors":[{"message":"Something went wrong"}]}',
+      states:
+        '{"data":{"viewer":{"login":"agent"},"nodes":[null]},"errors":[{"type":"INTERNAL","message":"Something went wrong"}]}',
     });
     const result = await apply("graphql");
     expect(submits()).toHaveLength(2);

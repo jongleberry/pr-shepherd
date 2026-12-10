@@ -14,6 +14,8 @@ export interface PendingReview {
   id: string;
   /** The review's own summary, then each inline comment. */
   bodies: string[];
+  /** Each inline comment's GraphQL node ID, in the order of `bodies` after the summary. */
+  commentIds: string[];
 }
 
 const PAGE = 100;
@@ -26,7 +28,7 @@ const PENDING_QUERY = `query PendingReviews($owner: String!, $repo: String!, $pr
         pageInfo { hasNextPage }
         nodes {
           id body
-          comments(first: ${PAGE}) { pageInfo { hasNextPage endCursor } nodes { body } }
+          comments(first: ${PAGE}) { pageInfo { hasNextPage endCursor } nodes { id body } }
         }
       }
     }
@@ -37,7 +39,10 @@ const MORE_COMMENTS_QUERY = `query PendingReviewComments($id: ID!, $cursor: Stri
   viewer { login }
   node(id: $id) {
     ... on PullRequestReview {
-      comments(first: ${PAGE}, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { body } }
+      comments(first: ${PAGE}, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id body }
+      }
     }
   }
 }`;
@@ -50,7 +55,7 @@ const SUBMIT_MUTATION = `mutation SubmitPendingReview($id: ID!) {
 
 interface CommentPage {
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
-  nodes: Array<{ body: string }>;
+  nodes: Array<{ id: string; body: string }>;
 }
 
 interface PendingResponse {
@@ -82,6 +87,7 @@ export async function readGraphqlPending(repo: RepoInfo, pr: number): Promise<Pe
   const pending: PendingReview[] = [];
   for (const review of reviews.nodes) {
     const bodies = [review.body, ...review.comments.nodes.map((comment) => comment.body)];
+    const commentIds = review.comments.nodes.map((comment) => comment.id);
     let page = review.comments.pageInfo;
     while (page.hasNextPage) {
       // eslint-disable-next-line no-await-in-loop
@@ -93,9 +99,10 @@ export async function readGraphqlPending(repo: RepoInfo, pr: number): Promise<Pe
       const comments = more.data.node?.comments;
       if (!comments) incomplete(`comments of ${review.id}`);
       bodies.push(...comments.nodes.map((comment) => comment.body));
+      commentIds.push(...comments.nodes.map((comment) => comment.id));
       page = comments.pageInfo;
     }
-    pending.push({ id: review.id, bodies });
+    pending.push({ id: review.id, bodies, commentIds });
   }
   return pending;
 }
@@ -111,7 +118,7 @@ export async function readRestPending(repo: RepoInfo, pr: number): Promise<Pendi
   const pending: PendingReview[] = [];
   for (const review of reviews.nodes.filter((r) => r.state === "PENDING")) {
     // eslint-disable-next-line no-await-in-loop
-    const comments = await readRestPages<{ body: string }>(
+    const comments = await readRestPages<{ node_id: string; body: string }>(
       `${base}/${review.id}/comments`,
       undefined,
       undefined,
@@ -120,6 +127,7 @@ export async function readRestPending(repo: RepoInfo, pr: number): Promise<Pendi
     pending.push({
       id: String(review.id),
       bodies: [review.body ?? "", ...comments.nodes.map((c) => c.body)],
+      commentIds: comments.nodes.map((c) => c.node_id),
     });
   }
   return pending;
@@ -147,14 +155,19 @@ const REVIEW_STATES_QUERY = `query PendingReviewStates($ids: [ID!]!) {
 
 /**
  * The state of each named review, by ID. A review GitHub no longer has (the author discarded it)
- * is absent. Root `nodes(ids:)` returns null for a missing ID, so this read skips
+ * is absent: GitHub answers its ID with null beside a NOT_FOUND error, so this read accepts that
+ * error and no other. Root `nodes(ids:)` uses null for "not found", so it skips
  * `dropNullNodes`; it selects `viewer` so a pending review stays visible to its author.
  */
 export async function readGraphqlReviewStates(ids: string[]): Promise<Map<string, string>> {
-  const { data } = await graphql<{ nodes: Array<{ id?: string; state?: string } | null> }>(
-    REVIEW_STATES_QUERY,
-    { ids },
-  );
+  const { data, errors } = await graphql<{
+    nodes: Array<{ id?: string; state?: string } | null>;
+  } | null>(REVIEW_STATES_QUERY, { ids }, { allowPartialData: true });
+  const other = (errors ?? []).filter((error) => error.type !== "NOT_FOUND");
+  if (other.length || !data?.nodes)
+    throw new Error(
+      `Cannot read the state of review ${ids.join(", ")}: ${other.map((e) => e.message).join("; ")}`,
+    );
   const states = new Map<string, string>();
   for (const node of data.nodes) if (node?.id && node.state) states.set(node.id, node.state);
   return states;

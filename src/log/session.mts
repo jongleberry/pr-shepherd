@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -106,6 +107,16 @@ export function formatRequestEntry(entry: HttpRequestEntry): string {
   return out + "\n";
 }
 
+const privateResponses = new AsyncLocalStorage<true>();
+
+/**
+ * Runs `fn` with every response body left out of the debug log: for data only the caller may
+ * see, such as a draft review, which must not outlive the draft in a log file.
+ */
+export function withoutLoggedBodies<T>(fn: () => Promise<T>): Promise<T> {
+  return privateResponses.run(true, fn);
+}
+
 export function formatResponseEntry(entry: HttpResponseEntry): string {
   const ts = new Date().toISOString();
   const attempt = entry.attempt !== undefined ? ` (attempt ${entry.attempt}/2 after 401)` : "";
@@ -141,6 +152,8 @@ export function formatResponseEntry(entry: HttpResponseEntry): string {
   ) {
     out += "\n";
   }
+
+  if (privateResponses.getStore()) return `${out}(private body not logged)\n\n`;
 
   if (entry.kind === "restText") {
     if (entry.contentLength !== undefined) {

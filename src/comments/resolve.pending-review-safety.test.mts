@@ -91,6 +91,9 @@ describe("pending reviews Shepherd must not publish", () => {
     expect(result.unrepliedThreads).toEqual(["rest-thread-11", "rest-thread-12"]);
     expect(result.instructions?.some((step) => step.includes("--reply-thread-ids"))).toBe(false);
     expect(wire.requests.some(({ path }) => path.includes("/reviews"))).toBe(false);
+    expect(
+      result.errors.some((error) => error.includes("before Shepherd could check or publish")),
+    ).toBe(true);
   });
 
   it("stops submitting and reports the rate limit when a submit hits one", async () => {
