@@ -29,23 +29,28 @@ export interface PendingReviewOutcome {
   stuck: string[];
   /** pr-shepherd's pending reviews that are gone after a failed submit: discarded, replies deleted. */
   missing: string[];
+  /** The comment IDs each pending review held when read, by review ID. */
+  held: Record<string, string[]>;
   /** The failure that stopped the submits, when one did. */
   error?: unknown;
 }
 
+/** GitHub's timestamps have one-second resolution; this allows a second boundary between them. */
+const SAME_MOMENT_MS = 1000;
+
 /**
- * pr-shepherd writes no review summary and never leaves an empty pending review, so a review is
- * its own only when the summary is empty, every comment carries the marker, and at least one
- * comment predates this run. A review holding only replies `written` in this run was a person's
- * empty draft before they joined it.
+ * pr-shepherd writes no review summary and never starts a review, so a review is its own only
+ * when the summary is empty, every comment carries the marker, and, where GitHub says when the
+ * review was created (GraphQL), a reply created it: its first comment is no later than the
+ * review itself. A review created before any reply joined it was a person's draft, even an
+ * empty one. REST omits the review's creation time, so there the marker rule alone decides.
  */
-function isShepherds(review: PendingReview, written: ReadonlySet<string>): boolean {
+function isShepherds(review: PendingReview): boolean {
   const [summary, ...comments] = review.bodies;
-  return (
-    !summary?.trim() &&
-    comments.every(hasPrShepherdMarker) &&
-    review.commentIds.some((id) => !written.has(id))
-  );
+  if (summary?.trim() || !comments.length || !comments.every(hasPrShepherdMarker)) return false;
+  if (review.createdAt === undefined) return true;
+  if (review.firstCommentAt === undefined) return false;
+  return Date.parse(review.firstCommentAt) - Date.parse(review.createdAt) <= SAME_MOMENT_MS;
 }
 
 /** A failure that must stop the run, not just this review: a quota stop or a session refusal. */
@@ -61,13 +66,13 @@ interface PendingPlan {
   submit: (id: string) => Promise<void>;
 }
 
-async function publishWith(
-  { pending, states, submit }: PendingPlan,
-  written: ReadonlySet<string>,
-): Promise<PendingReviewOutcome> {
-  const foreign = pending
-    .filter((review) => !isShepherds(review, written))
-    .map((review) => review.id);
+async function publishWith({
+  pending,
+  states,
+  submit,
+}: PendingPlan): Promise<PendingReviewOutcome> {
+  const held = Object.fromEntries(pending.map((review) => [review.id, review.commentIds]));
+  const foreign = pending.filter((review) => !isShepherds(review)).map((review) => review.id);
   const ours = pending.map((review) => review.id).filter((id) => !foreign.includes(id));
   const published: string[] = [];
   for (const id of ours) {
@@ -77,14 +82,16 @@ async function publishWith(
       published.push(id);
     } catch (error) {
       const left = ours.filter((other) => !published.includes(other));
-      if (stopsTheRun(error)) return { published, foreign, stuck: left, missing: [], error };
+      if (stopsTheRun(error)) return { published, foreign, stuck: left, missing: [], held, error };
       // Another process may have submitted it first; each review's state settles that.
       let now: Map<string, string>;
       try {
         // eslint-disable-next-line no-await-in-loop
         now = await states(left);
-      } catch {
-        return { published, foreign, stuck: left, missing: [], error };
+      } catch (readError) {
+        // A stop met by the re-read outranks the submit's own failure.
+        const reported = stopsTheRun(readError) ? readError : error;
+        return { published, foreign, stuck: left, missing: [], held, error: reported };
       }
       const stuck = left.filter((other) => now.get(other) === "PENDING");
       const missing = left.filter((other) => !now.has(other));
@@ -96,11 +103,12 @@ async function publishWith(
         foreign,
         stuck,
         missing,
+        held,
         ...(stuck.length + missing.length > 0 && { error }),
       };
     }
   }
-  return { published, foreign, stuck: [], missing: [] };
+  return { published, foreign, stuck: [], missing: [], held };
 }
 
 /**
@@ -113,17 +121,12 @@ async function publishWith(
 export function publishShepherdPendingReviews(
   repo: RepoInfo,
   pr: number,
-  written: readonly string[] = [],
 ): Promise<PendingReviewOutcome> {
   // A pending review is visible only to its author: keep its text out of the debug log.
-  return withoutLoggedBodies(() => publishPending(repo, pr, new Set(written)));
+  return withoutLoggedBodies(() => publishPending(repo, pr));
 }
 
-async function publishPending(
-  repo: RepoInfo,
-  pr: number,
-  written: ReadonlySet<string>,
-): Promise<PendingReviewOutcome> {
+async function publishPending(repo: RepoInfo, pr: number): Promise<PendingReviewOutcome> {
   const plan = await githubOperation<PendingPlan>(
     "ReadPendingReviews",
     async () => ({
@@ -137,5 +140,5 @@ async function publishPending(
       submit: (id) => submitRest(repo, pr, id),
     }),
   );
-  return publishWith(plan, written);
+  return publishWith(plan);
 }

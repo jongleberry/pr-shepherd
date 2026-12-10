@@ -169,7 +169,6 @@ export async function applyResolveOptions(
     unconfirmed: known.length > 0 || (adopted.length > 0 && (pendingCount ?? 1) > 0),
     refused: [],
     pending: [],
-    written: [],
   };
 
   if (stopped)
@@ -200,7 +199,7 @@ export async function applyResolveOptions(
       result.errors.push(
         "Replies were written, but the run stopped before Shepherd could check whether they joined an unpublished pending review.",
       );
-      pendingSteps.push(UNKNOWN_PENDING_STEP);
+      pendingSteps.push(unknownPendingStep(false));
     }
     if (landing.refused.length)
       result.errors.push(
@@ -248,18 +247,14 @@ function recordPendingFailure(result: ResolveResult, error: unknown): void {
   result.errors.push(`Publishing this login's pending reviews failed: ${message}`);
 }
 
-async function settlePendingReviews(
-  repo: RepoInfo,
-  pr: number,
-  result: ResolveResult,
-  written: string[] = [],
-) {
-  const outcome = await publishShepherdPendingReviews(repo, pr, written).catch(
+async function settlePendingReviews(repo: RepoInfo, pr: number, result: ResolveResult) {
+  const outcome = await publishShepherdPendingReviews(repo, pr).catch(
     (error: unknown): PendingReviewOutcome => ({
       published: [],
       foreign: [],
       stuck: [],
       missing: [],
+      held: {},
       error,
     }),
   );
@@ -312,16 +307,15 @@ async function publishBeforeReplying(
 interface Landing {
   /** A reply GitHub reported as PENDING, or an adopted reply that may be one. */
   unconfirmed: boolean;
-  /** Threads whose reply GitHub reported as PENDING in this run. */
-  pending: string[];
-  /** Comment IDs of those replies: a review holding only these was a person's empty draft. */
-  written: string[];
+  /** Replies GitHub reported as PENDING in this run: the thread, and the reply's comment ID. */
+  pending: Array<{ thread: string; comment: string }>;
   /** Threads whose reply REST refused because the login holds a pending review on the PR. */
   refused: string[];
 }
 
-const UNKNOWN_PENDING_STEP =
-  "Do not resend the replied threads listed above. Tell the user that they may sit in an unpublished pending review of this login on the PR, which they can submit on GitHub.";
+/** For replies that may sit in a review Shepherd could not publish or read; `others` after a resend step. */
+const unknownPendingStep = (others: boolean) =>
+  `Do not resend ${others ? "any other replied thread" : "the replied threads listed above"}. Tell the user that they may sit in an unpublished pending review of this login on the PR, which they can submit on GitHub.`;
 
 /**
  * After replies that may have joined a pending review (concurrent replies from one login can leave
@@ -332,14 +326,19 @@ async function publishLandedReplies(
   repo: RepoInfo,
   pr: number,
   result: ResolveResult,
-  { pending, written }: Landing,
+  { pending }: Landing,
 ): Promise<string[]> {
-  const after = await settlePendingReviews(repo, pr, result, written);
+  const after = await settlePendingReviews(repo, pr, result);
   const steps: string[] = [];
-  // Only replies GitHub reported as pending joined the review; an adopted one cannot be told apart.
-  const resend = pending.length
-    ? `rerun this command with only --reply-thread-ids ${pending.join(",")} and the same --message`
-    : "check each replied thread listed above on GitHub and resend only the replies that are gone";
+  // Name the replies these reviews held when read. An adopted reply, or one GitHub reported as
+  // pending but not found in them, cannot be placed, so the caller checks GitHub instead.
+  const resend = (reviews: string[]) => {
+    const held = new Set(reviews.flatMap((id) => after.held[id] ?? []));
+    const threads = pending.filter((reply) => held.has(reply.comment)).map((r) => r.thread);
+    return threads.length
+      ? `rerun this command with only --reply-thread-ids ${threads.join(",")} and the same --message`
+      : "check each replied thread listed above on GitHub and resend only the replies that are gone";
+  };
   if (after.foreign.length) {
     const named = after.foreign.join(", ");
     result.errors.push(
@@ -347,19 +346,25 @@ async function publishLandedReplies(
     );
     steps.push(
       `Ask the user to submit pending review ${named} on GitHub, which publishes the replies in it; do not submit or discard it yourself.`,
-      `If the user submits it, do not resend any replied thread. If the user discards it instead, the replies in it are deleted: ${resend}.`,
+      `If the user submits it, do not resend any replied thread. If the user discards it instead, the replies in it are deleted: ${resend(after.foreign)}.`,
     );
   }
   if (after.missing.length) {
     result.errors.push(
       `Pending review ${after.missing.join(", ")} was discarded, which deleted the replies it held.`,
     );
-    steps.push(`Do not resend any other replied thread; ${resend}.`);
+    steps.push(`Do not resend any other replied thread; ${resend(after.missing)}.`);
   }
-  if (after.stuck.length || (after.error !== undefined && !after.published.length)) {
+  // A review still pending, or none read at all: the replies may sit unpublished.
+  const unread =
+    after.error !== undefined &&
+    !after.published.length &&
+    !after.foreign.length &&
+    !after.missing.length;
+  if (after.stuck.length || unread) {
     if (after.stuck.length)
       result.errors.push(`Pending review ${after.stuck.join(", ")} is still unpublished.`);
-    steps.push(UNKNOWN_PENDING_STEP);
+    steps.push(unknownPendingStep(steps.length > 0));
   }
   return steps;
 }
@@ -592,8 +597,7 @@ async function bulkApplyChunk(
       // GraphQL adds a reply to the login's pending review and reports it as PENDING.
       if (landing && p.comment.state === "PENDING") {
         landing.unconfirmed = true;
-        landing.pending.push(id);
-        landing.written.push(p.comment.id);
+        landing.pending.push({ thread: id, comment: p.comment.id });
       }
     } else if (!suppressCurrentChunkErrors || error) {
       result.errors.push(`${id}: ${error ?? "reply returned null or comment not created"}`);

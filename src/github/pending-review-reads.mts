@@ -16,6 +16,9 @@ export interface PendingReview {
   bodies: string[];
   /** Each inline comment's GraphQL node ID, in the order of `bodies` after the summary. */
   commentIds: string[];
+  /** GraphQL only: when the review and its earliest comment were created (same second if a reply made it). */
+  createdAt?: string;
+  firstCommentAt?: string;
 }
 
 const PAGE = 100;
@@ -27,8 +30,8 @@ const PENDING_QUERY = `query PendingReviews($owner: String!, $repo: String!, $pr
       reviews(states: PENDING, first: ${PAGE}) {
         pageInfo { hasNextPage }
         nodes {
-          id body
-          comments(first: ${PAGE}) { pageInfo { hasNextPage endCursor } nodes { id body } }
+          id body createdAt
+          comments(first: ${PAGE}) { pageInfo { hasNextPage endCursor } nodes { id body createdAt } }
         }
       }
     }
@@ -41,7 +44,7 @@ const MORE_COMMENTS_QUERY = `query PendingReviewComments($id: ID!, $cursor: Stri
     ... on PullRequestReview {
       comments(first: ${PAGE}, after: $cursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { id body }
+        nodes { id body createdAt }
       }
     }
   }
@@ -55,7 +58,7 @@ const SUBMIT_MUTATION = `mutation SubmitPendingReview($id: ID!) {
 
 interface CommentPage {
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
-  nodes: Array<{ id: string; body: string }>;
+  nodes: Array<{ id: string; body: string; createdAt: string }>;
 }
 
 interface PendingResponse {
@@ -63,7 +66,7 @@ interface PendingResponse {
     pullRequest: {
       reviews: {
         pageInfo: { hasNextPage: boolean };
-        nodes: Array<{ id: string; body: string; comments: CommentPage }>;
+        nodes: Array<{ id: string; body: string; createdAt: string; comments: CommentPage }>;
       };
     } | null;
   } | null;
@@ -88,6 +91,7 @@ export async function readGraphqlPending(repo: RepoInfo, pr: number): Promise<Pe
   for (const review of reviews.nodes) {
     const bodies = [review.body, ...review.comments.nodes.map((comment) => comment.body)];
     const commentIds = review.comments.nodes.map((comment) => comment.id);
+    const times = review.comments.nodes.map((comment) => comment.createdAt);
     let page = review.comments.pageInfo;
     while (page.hasNextPage) {
       // eslint-disable-next-line no-await-in-loop
@@ -100,9 +104,18 @@ export async function readGraphqlPending(repo: RepoInfo, pr: number): Promise<Pe
       if (!comments) incomplete(`comments of ${review.id}`);
       bodies.push(...comments.nodes.map((comment) => comment.body));
       commentIds.push(...comments.nodes.map((comment) => comment.id));
+      times.push(...comments.nodes.map((comment) => comment.createdAt));
       page = comments.pageInfo;
     }
-    pending.push({ id: review.id, bodies, commentIds });
+    // ISO 8601 UTC timestamps sort as strings.
+    const [firstCommentAt] = times.sort();
+    pending.push({
+      id: review.id,
+      bodies,
+      commentIds,
+      createdAt: review.createdAt,
+      ...(firstCommentAt && { firstCommentAt }),
+    });
   }
   return pending;
 }

@@ -29,7 +29,9 @@ describe("replies that join a pending review", () => {
       pending: [
         {
           id: "PRR_draft",
-          bodies: ["A reviewer's own draft comment", addPrShepherdMarker(message)],
+          bodies: ["A reviewer's own draft comment"],
+          joined: [0],
+          drafted: true,
         },
         { id: "PRR_empty", bodies: [] },
       ],

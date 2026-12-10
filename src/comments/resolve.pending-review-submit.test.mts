@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { prefix, serve } from "../../test-helpers/github/rest-read.test-support.mts";
+import { prefix, repo, serve } from "../../test-helpers/github/rest-read.test-support.mts";
 import {
   apply,
   graphqlHarness,
+  message,
   ours,
   submits,
 } from "../../test-helpers/comments/pending-review.test-support.mts";
+import { runWithGithubTransport } from "../github/transport.mts";
+import { applyResolveOptions } from "./resolve.mts";
 
 const refused = '{"data":null,"errors":[{"message":"Could not submit the review"}]}';
 const accepted = '{"data":{"submitPullRequestReview":{"pullRequestReview":{"state":"COMMENTED"}}}}';
@@ -14,7 +17,7 @@ describe("a pending review whose submit fails", () => {
   it("reports a review the author discarded as deleted, not published, and names the reply to resend", async () => {
     await graphqlHarness({
       replyState: "PENDING",
-      pending: [{ id: "PRR_ours", bodies: [ours] }],
+      pending: [{ id: "PRR_ours", bodies: [ours], joined: [0] }],
       submit: () => refused,
       discarded: ["PRR_ours"],
     });
@@ -24,6 +27,50 @@ describe("a pending review whose submit fails", () => {
     expect(result.instructions?.some((step) => step.includes("--reply-thread-ids PRRT_11 "))).toBe(
       true,
     );
+    // A confirmed discard is not an unread review: no step says to leave that reply alone.
+    expect(result.instructions?.some((step) => step.includes("Do not resend the replied"))).toBe(
+      false,
+    );
+  });
+
+  it("names only the replies of the discarded review when another was published", async () => {
+    let calls = 0;
+    await graphqlHarness({
+      replyState: ["PENDING", "PENDING"],
+      pending: [
+        { id: "PRR_first", bodies: [ours], joined: [0] },
+        { id: "PRR_second", bodies: [ours], joined: [1] },
+      ],
+      submit: () => (++calls === 1 ? accepted : refused),
+      discarded: ["PRR_second"],
+    });
+    const result = await runWithGithubTransport("graphql", () =>
+      applyResolveOptions(101, repo, {
+        replyThreadIds: ["PRRT_11", "PRRT_12"],
+        dismissMessage: message,
+      }),
+    );
+    expect(result.publishedPendingReviews).toEqual(["PRR_first"]);
+    const resend = result.instructions?.find((step) => step.includes("--reply-thread-ids"));
+    expect(resend).toContain("--reply-thread-ids PRRT_12 ");
+    expect(resend).not.toContain("PRRT_11");
+  });
+
+  it("keeps a rate limit met by the state check after a failed submit", async () => {
+    let calls = 0;
+    await graphqlHarness({
+      replyState: "PENDING",
+      pending: [
+        { id: "PRR_first", bodies: [ours] },
+        { id: "PRR_second", bodies: [ours] },
+      ],
+      submit: () => (++calls === 1 ? accepted : refused),
+      states:
+        '{"data":null,"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}',
+    });
+    const result = await apply("graphql");
+    expect(result.rateLimit).toBeDefined();
+    expect(result.publishedPendingReviews).toEqual(["PRR_first"]);
   });
 
   it("sends nothing when the review it would publish before replying was discarded", async () => {

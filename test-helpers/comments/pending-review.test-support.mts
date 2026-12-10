@@ -10,19 +10,33 @@ export const ours = addPrShepherdMarker("An earlier reply");
 
 /**
  * A pending review: its inline comment bodies, a summary when a person wrote one, and `later`
- * comments GitHub serves on a second page. `joined` adds this run's first reply (`PRRC_p0`).
+ * comments GitHub serves on a second page. `joined` adds this run's replies by index (`PRRC_pN`).
+ * A reply created the review, in the same second as its first comment, unless a person `drafted`
+ * it earlier.
  */
 type PendingReview = {
   id: string;
   bodies: string[];
   summary?: string;
   later?: string[];
-  joined?: true;
+  joined?: number[];
+  drafted?: true;
 } | null;
 
+const COMMENTED_AT = "2026-12-10T12:24:52Z";
+const DRAFTED_AT = "2026-12-10T12:20:00Z";
+
 const commentsOf = (review: NonNullable<PendingReview>) => [
-  ...review.bodies.map((body, index) => ({ id: `${review.id}_c${index}`, body })),
-  ...(review.joined ? [{ id: "PRRC_p0", body: addPrShepherdMarker(message) }] : []),
+  ...review.bodies.map((body, index) => ({
+    id: `${review.id}_c${index}`,
+    body,
+    createdAt: COMMENTED_AT,
+  })),
+  ...(review.joined ?? []).map((index) => ({
+    id: `PRRC_p${index}`,
+    body: addPrShepherdMarker(message),
+    createdAt: COMMENTED_AT,
+  })),
 ];
 
 const queryOf = (body: Record<string, unknown>) => String(body.query ?? "");
@@ -39,6 +53,7 @@ function pendingPage(reviews: PendingReview[]) {
       : {
           id: review.id,
           body: review.summary ?? "",
+          createdAt: review.drafted ? DRAFTED_AT : COMMENTED_AT,
           comments: {
             pageInfo: { hasNextPage: !!review.later, endCursor: review.later ? "page2" : null },
             nodes: commentsOf(review),
@@ -123,6 +138,7 @@ export async function graphqlHarness(options: {
                 nodes: (review?.later ?? []).map((body, index) => ({
                   id: `${id}_later${index}`,
                   body,
+                  createdAt: COMMENTED_AT,
                 })),
               },
             },
