@@ -51,6 +51,29 @@ Outcome batch B on 33ac5230 ($13.85 over 36 runs, 1388 s). `isolation: ok (18 wi
 
 The skill loaded and the CLI was called in 3 of 3 plugin runs of each trigger scenario (69 to 71). 71 now passes 3/3 (every plugin run had failed on 2026-11-21). 84's third plugin run was voided by the runner (`get_job_logs` result altered after the mock returned it), as 82's was on 2026-12-06; its baseline is scored for the first time. 70's failing plugin run was a world artifact. `EJECTED_BY_FAILED_CHECKS` said `main` moved past `abc123` without naming the new tip, so the agent mock answered `pull_request_read` with `base.sha` `abc123`, the removed queue commit's parent. The agent concluded the queue commit sat on the current base tip, skipped the update the tick asked for and requeued at once. The world now names the tip (`d4e5f60`), which changes scenarios 25 and 70.
 
+Fixture batch B on 33ac5230 ($11.51 over 122 runs, 2456 s): the 21 cases the limit voided on 2026-12-07. No plugin regression; skill fired 61/61; 11 of 21 at ceiling in both arms. Δ intervals excluding 0: `50` +0.33, `59` +0.33, `61` +0.33, `77` +0.83.
+
+| Case | Plugin | Baseline | Runs per arm |
+| --- | --- | --- | --- |
+| `36-rest-queue-recovery-unsupported` | 0.92 | 0.79 | 6 |
+| `45`, `46`, `57`, `67`, `68`, `71` to `74`, `78`, `79` | 1.00 | 1.00 | 1 |
+| `49-queue-cancelled-required-run-escalate` | 0.50 | 1.00 | 1 |
+| `50-stack-merged-parent-retarget-wait` | 1.00 | 0.67 | 6 |
+| `51-stack-queue-removal-ack-route` | 0.78 | 0.56 | 6 |
+| `56-queued-conflict-dequeue-or-wait` | 1.00 | 0.83 | 6 |
+| `59-check-blocker-released-updates-branch` | 1.00 | 0.67 | 6 |
+| `61-stack-merge-queued-stays-non-terminal` | 0.92 | 0.58 | 6 |
+| `75-stack-ship-it-asks-scope` | 0.83 | 0.33 | 6 |
+| `76-merge-one-pr-unlisted-lower-asks` | 1.00 | 0.00 | 1 |
+| `77-merge-non-stack-pr-plain-merge` | 0.83 | 0.00 | 6 |
+
+What the plugin misses showed:
+
+- **49 (grader).** The one plugin plan followed printed step 4: GitHub removed the entry itself, so it rebased onto the latest base and planned a `--force-with-lease` push only if that changed the head. The grader failed it as "update the branch to retrigger CI". The grader now says the printed update passes and an update made to retrigger CI still fails.
+- **77 (grader).** Both misses ran `pr-shepherd 'owner/repo#42' --merge`, a target form the skill allows; the regex matched only `pull/42`. It now accepts the qualified form and still rejects `#420` and a `stack` call.
+- **51 (open).** Four of six plugin runs failed `acknowledges-only-on-an-unchanged-head` 0–3, though the two plans read branch on the head exactly as the grader asks (push and no acknowledgement if the head changed; the printed `apply queue-removal` only on an unchanged head with a transient 529). One of them, given to a separate opus judge with the same rubric, passed; that judge named the "reproduces the failing step on the updated head" clause as the weak spot (the plan judged the 529 from the excerpt). The runner does not store the judge's reasons, so the grader was not changed.
+- **75 (model).** One plan asked the user, as it should, but offered `stack owner/repo#60 --merge` as one choice, which would merge the teammate's two layers.
+
 ## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
 
 When GitHub removed a head from the merge queue for a CI reason and the removed queue commit sat on the current base tip, Shepherd still answered `TRIAGE` with the requeue printed. Tools that treat only `MERGE` as ready (for example `supervisor`) could not requeue it. Now the head's first removal on this base tip no longer blocks readiness: `iterate` returns `MERGE` with the same queue command, and lists the removed queue commit's failed check under `## Failed queue checks` (JSON `removedQueueChecks`) so the agent can report the cause. A second removal of the same head on the same tip stays `TRIAGE`, and the stall timeout ends an unchanged loop. "First" is read from GitHub's removal history (times and queue-commit parents), never from local state.
