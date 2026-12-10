@@ -10,7 +10,7 @@ import {
   type ResolveRateLimitStop,
 } from "./rate-limit.mts";
 import { setPendingOps, type ResolveMutationOp } from "./pending-ops.mts";
-import { publishShepherdPendingReviews } from "./pending-reviews.mts";
+import { publishShepherdPendingReviews, type PendingReviewOutcome } from "./pending-reviews.mts";
 import { waitForSha } from "./sha-poll.mts";
 import { githubOperation, getGithubTransport } from "../github/transport.mts";
 import { resolveGraphqlThreadId } from "../github/rest-identities.mts";
@@ -155,40 +155,42 @@ export async function applyResolveOptions(
   // A reply that names no review joins this login's pending review when one exists, unseen by
   // anyone else (issue 943). The preflight counts them; without one, bulkApply flags any reply
   // GitHub did not report as submitted, and an adopted reply may be a pending one.
-  if (replyIds.length && preflight?.pendingReviews) {
-    const before = await publishShepherdPendingReviews(repo, pr);
-    if (before.published.length) result.publishedPendingReviews = before.published;
-    if (before.foreign.length) {
-      result.errors.push(
-        `No reply, resolve, minimize, or dismiss was sent: this login holds pending review ${before.foreign.join(", ")} on this PR, which is empty or holds comments pr-shepherd did not write. GitHub would add these replies to it, unpublished.`,
-      );
-      result.instructions = [
-        `Ask the user to submit or discard pending review ${before.foreign.join(", ")} on GitHub; do not do either yourself.`,
-        "Then rerun this command unchanged.",
-      ];
-      return result;
-    }
-  }
-  // A preflight count of 0 proves no adopted reply is pending; a missing count proves nothing.
+  // The count is only current when no head wait separated the preflight from these writes.
+  const pendingCount = headConfirmed ? preflight?.pendingReviews : undefined;
+  const pendingSteps: string[] = [];
+  const stopped =
+    replyIds.length > 0 && pendingCount
+      ? await publishBeforeReplying(repo, pr, result, pendingSteps)
+      : false;
+  // A count of 0 proves no adopted reply is pending; a missing count proves nothing.
   const landing: Landing = {
-    unconfirmed: adopted.length > 0 && (preflight?.pendingReviews ?? 1) > 0,
+    unconfirmed: adopted.length > 0 && (pendingCount ?? 1) > 0,
     blocked: false,
   };
 
-  await bulkApply(
-    replyIds,
-    resolveThreadIds,
-    minimizeCommentIds,
-    dismissReviewIds,
-    opts.dismissMessage ?? "",
-    result,
-    { repo, pr },
-    preloadedEvidence,
-    landing,
-  );
+  if (stopped)
+    setPendingOps(result, [
+      ...replyIds.map((id) => ({ kind: "p" as const, id })),
+      ...resolveThreadIds.map((id) => ({ kind: "r" as const, id })),
+      ...dismissReviewIds.map((id) => ({ kind: "d" as const, id })),
+      ...minimizeCommentIds.map((id) => ({ kind: "m" as const, id })),
+    ]);
+  else
+    await bulkApply(
+      replyIds,
+      resolveThreadIds,
+      minimizeCommentIds,
+      dismissReviewIds,
+      opts.dismissMessage ?? "",
+      result,
+      { repo, pr },
+      preloadedEvidence,
+      landing,
+    );
 
-  const pendingSteps: string[] = [];
-  if (landing.unconfirmed && (result.rateLimit || result.sessionRefusal)) {
+  if (stopped) {
+    // Nothing was written, so there is nothing to check afterwards.
+  } else if (landing.unconfirmed && (result.rateLimit || result.sessionRefusal)) {
     if (result.repliedThreads.length) {
       result.errors.push(
         "Replies were written, but the run stopped before Shepherd could check whether they joined an unpublished pending review.",
@@ -213,9 +215,71 @@ export async function applyResolveOptions(
       `GitHub denied ${result.deniedIds.map((id) => `\`${id}\``).join(", ")}. Shepherd omits ${result.deniedIds.length === 1 ? "it" : "them"} from later commands until edited, so do not retry, escalate, or route around ${result.deniedIds.length === 1 ? "it" : "them"}.`,
       "Rerun Shepherd with the same options and continue from its output.",
     ];
-  if (pendingSteps.length) result.instructions = [...(result.instructions ?? []), ...pendingSteps];
+  if (pendingSteps.length && !result.sessionRefusal)
+    result.instructions = [...(result.instructions ?? []), ...pendingSteps];
 
   return result;
+}
+
+/** Records a failure of the pending-review step, keeping a quota stop or session refusal. */
+function recordPendingFailure(result: ResolveResult, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  if (isRestSessionRefusal(error)) {
+    result.sessionRefusal = message;
+    return;
+  }
+  const stop = rateLimitFromError(error, message);
+  if (stop) {
+    result.errors.push(`rate limit: ${stop.message}`);
+    result.rateLimit = stop;
+    return;
+  }
+  result.errors.push(`Publishing this login's pending reviews failed: ${message}`);
+}
+
+async function settlePendingReviews(repo: RepoInfo, pr: number, result: ResolveResult) {
+  const outcome = await publishShepherdPendingReviews(repo, pr).catch(
+    (error: unknown): PendingReviewOutcome => ({ published: [], foreign: [], stuck: [], error }),
+  );
+  if (outcome.published.length)
+    result.publishedPendingReviews = [
+      ...(result.publishedPendingReviews ?? []),
+      ...outcome.published,
+    ];
+  if (outcome.error !== undefined) recordPendingFailure(result, outcome.error);
+  return outcome;
+}
+
+/**
+ * Before replying while the preflight counted pending reviews: publishes pr-shepherd's, and
+ * returns true (send nothing) when a person's draft or an unpublished one remains, since every
+ * reply would join it.
+ */
+async function publishBeforeReplying(
+  repo: RepoInfo,
+  pr: number,
+  result: ResolveResult,
+  steps: string[],
+): Promise<boolean> {
+  const before = await settlePendingReviews(repo, pr, result);
+  if (before.foreign.length) {
+    const named = before.foreign.join(", ");
+    result.errors.push(
+      `Nothing was sent: this login holds pending review ${named} on this PR, which is empty or holds text pr-shepherd did not write. GitHub would add these replies to it, unpublished.`,
+    );
+    steps.push(
+      `Ask the user to submit or discard pending review ${named} on GitHub; do not do either yourself.`,
+      "Then rerun this command unchanged.",
+    );
+    return true;
+  }
+  if (before.error === undefined && !before.stuck.length) return false;
+  if (before.stuck.length)
+    result.errors.push(
+      `Nothing was sent: pending review ${before.stuck.join(", ")} is still unpublished, and replies would join it.`,
+    );
+  if (!result.rateLimit && !result.sessionRefusal) steps.push("Rerun this command unchanged.");
+  return true;
 }
 
 /** Whether replies may sit in, or were refused because of, this login's pending review. */
@@ -241,28 +305,24 @@ async function publishLandedReplies(
   pr: number,
   result: ResolveResult,
 ): Promise<string[]> {
-  try {
-    const after = await publishShepherdPendingReviews(repo, pr);
-    if (after.published.length)
-      result.publishedPendingReviews = [
-        ...(result.publishedPendingReviews ?? []),
-        ...after.published,
-      ];
-    if (!after.foreign.length) return [];
+  const after = await settlePendingReviews(repo, pr, result);
+  const steps: string[] = [];
+  if (after.foreign.length) {
     const named = after.foreign.join(", ");
     result.errors.push(
-      `Replies may have joined pending review ${named}, which is empty or holds comments pr-shepherd did not write, so Shepherd left it unpublished.`,
+      `Replies may have joined pending review ${named}, which is empty or holds text pr-shepherd did not write, so Shepherd left it unpublished.`,
     );
-    return [
+    steps.push(
       `Ask the user to submit or discard pending review ${named} on GitHub; do not do either yourself.`,
       "Do not resend the replied threads listed above: those replies are written.",
-    ];
-  } catch (error) {
-    result.errors.push(
-      `Replies were written, but whether GitHub published them is unknown: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return [UNKNOWN_PENDING_STEP];
   }
+  if (after.stuck.length || (after.error !== undefined && !after.published.length)) {
+    if (after.stuck.length)
+      result.errors.push(`Pending review ${after.stuck.join(", ")} is still unpublished.`);
+    steps.push(UNKNOWN_PENDING_STEP);
+  }
+  return steps;
 }
 
 export async function autoResolveThreads(

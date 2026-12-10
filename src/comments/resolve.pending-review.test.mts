@@ -73,8 +73,7 @@ describe("replies that join a pending review", () => {
     const result = await apply("graphql");
     expect(result.repliedThreads).toEqual(["PRRT_11"]);
     expect(result.publishedPendingReviews).toBeUndefined();
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toContain("PRR_ours");
+    expect(result.errors.some((error) => error.includes("PRR_ours"))).toBe(true);
     expect(result.instructions?.some((step) => step.includes("Do not resend"))).toBe(true);
   });
 

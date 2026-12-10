@@ -8,7 +8,8 @@ import { applyResolveOptions } from "../../src/comments/resolve.mts";
 export const message = "Fixed in the current head";
 export const ours = addPrShepherdMarker("An earlier reply");
 
-type PendingReview = { id: string; bodies: string[] };
+/** A pending review: its inline comment bodies, and a summary when a person wrote one. */
+type PendingReview = { id: string; bodies: string[]; summary?: string } | null;
 
 const queryOf = (body: Record<string, unknown>) => String(body.query ?? "");
 const requestsNamed = (text: string) =>
@@ -18,13 +19,18 @@ export const pendingReads = () => requestsNamed("query PendingReviews");
 export const bulkApplies = () => requestsNamed("mutation BulkApply");
 
 function pendingPage(reviews: PendingReview[]) {
-  const nodes = reviews.map(({ id, bodies }) => ({
-    id,
-    comments: {
-      pageInfo: { hasNextPage: false, endCursor: null },
-      nodes: bodies.map((body) => ({ body })),
-    },
-  }));
+  const nodes = reviews.map((review) =>
+    review === null
+      ? null
+      : {
+          id: review.id,
+          body: review.summary ?? "",
+          comments: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: review.bodies.map((body) => ({ body })),
+          },
+        },
+  );
   return JSON.stringify({
     data: {
       viewer: { login: "agent" },

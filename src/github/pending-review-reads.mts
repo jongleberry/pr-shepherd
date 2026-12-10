@@ -1,0 +1,141 @@
+import { graphql, type RepoInfo } from "./client.mts";
+import { rest } from "./http.mts";
+import { dropNullNodes } from "./null-nodes.mts";
+import { readRestPages, restRepoPath } from "./rest-reader-core.mts";
+
+/**
+ * The caller's pending reviews on a PR, and the call that submits one. A pending review is
+ * visible only to its author, so every read here runs on the caller's own token: the GraphQL
+ * queries select `viewer`, which keeps them off a GitHub App, and the REST reads ask for the user
+ * token.
+ */
+export interface PendingReview {
+  /** GraphQL node ID on the GraphQL transport; the REST review ID on REST. */
+  id: string;
+  /** The review's own summary, then each inline comment. */
+  bodies: string[];
+}
+
+const PAGE = 100;
+
+const PENDING_QUERY = `query PendingReviews($owner: String!, $repo: String!, $pr: Int!) {
+  viewer { login }
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $pr) {
+      reviews(states: PENDING, first: ${PAGE}) {
+        pageInfo { hasNextPage }
+        nodes {
+          id body
+          comments(first: ${PAGE}) { pageInfo { hasNextPage endCursor } nodes { body } }
+        }
+      }
+    }
+  }
+}`;
+
+const MORE_COMMENTS_QUERY = `query PendingReviewComments($id: ID!, $cursor: String) {
+  viewer { login }
+  node(id: $id) {
+    ... on PullRequestReview {
+      comments(first: ${PAGE}, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { body } }
+    }
+  }
+}`;
+
+const SUBMIT_MUTATION = `mutation SubmitPendingReview($id: ID!) {
+  submitPullRequestReview(input: { pullRequestReviewId: $id, event: COMMENT }) {
+    pullRequestReview { state }
+  }
+}`;
+
+interface CommentPage {
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+  nodes: Array<{ body: string }>;
+}
+
+interface PendingResponse {
+  repository: {
+    pullRequest: {
+      reviews: {
+        pageInfo: { hasNextPage: boolean };
+        nodes: Array<{ id: string; body: string; comments: CommentPage }>;
+      };
+    } | null;
+  } | null;
+}
+
+function incomplete(detail: string): never {
+  throw new Error(`Cannot read this login's pending reviews completely: ${detail}`);
+}
+
+export async function readGraphqlPending(repo: RepoInfo, pr: number): Promise<PendingReview[]> {
+  const { data } = await graphql<PendingResponse>(PENDING_QUERY, {
+    owner: repo.owner,
+    repo: repo.name,
+    pr,
+  });
+  // A null review or comment is unknown, never absent: publishing could hide a person's text.
+  if (dropNullNodes(data)) incomplete("GitHub returned an unreadable review or comment");
+  const reviews = data.repository?.pullRequest?.reviews;
+  if (!reviews) incomplete("pull request not found");
+  if (reviews.pageInfo.hasNextPage) incomplete(`more than ${PAGE} pending reviews`);
+  const pending: PendingReview[] = [];
+  for (const review of reviews.nodes) {
+    const bodies = [review.body, ...review.comments.nodes.map((comment) => comment.body)];
+    let page = review.comments.pageInfo;
+    while (page.hasNextPage) {
+      // eslint-disable-next-line no-await-in-loop
+      const more = await graphql<{ node: { comments?: CommentPage } | null }>(MORE_COMMENTS_QUERY, {
+        id: review.id,
+        cursor: page.endCursor,
+      });
+      if (dropNullNodes(more.data)) incomplete(`unreadable comment in ${review.id}`);
+      const comments = more.data.node?.comments;
+      if (!comments) incomplete(`comments of ${review.id}`);
+      bodies.push(...comments.nodes.map((comment) => comment.body));
+      page = comments.pageInfo;
+    }
+    pending.push({ id: review.id, bodies });
+  }
+  return pending;
+}
+
+export async function readRestPending(repo: RepoInfo, pr: number): Promise<PendingReview[]> {
+  const base = `${restRepoPath(repo)}/pulls/${pr}/reviews`;
+  const reviews = await readRestPages<{ id: number; state: string; body: string | null }>(
+    base,
+    undefined,
+    undefined,
+    true,
+  );
+  const pending: PendingReview[] = [];
+  for (const review of reviews.nodes.filter((r) => r.state === "PENDING")) {
+    // eslint-disable-next-line no-await-in-loop
+    const comments = await readRestPages<{ body: string }>(
+      `${base}/${review.id}/comments`,
+      undefined,
+      undefined,
+      true,
+    );
+    pending.push({
+      id: String(review.id),
+      bodies: [review.body ?? "", ...comments.nodes.map((c) => c.body)],
+    });
+  }
+  return pending;
+}
+
+export async function submitGraphql(id: string): Promise<void> {
+  const { data, errors } = await graphql<{
+    submitPullRequestReview: { pullRequestReview: { state: string } | null } | null;
+  }>(SUBMIT_MUTATION, { id });
+  const state = data.submitPullRequestReview?.pullRequestReview?.state;
+  if (!state || state === "PENDING")
+    throw new Error(errors?.map((error) => error.message).join("; ") || `${id} stayed pending`);
+}
+
+export async function submitRest(repo: RepoInfo, pr: number, id: string): Promise<void> {
+  await rest("POST", `${restRepoPath(repo)}/pulls/${pr}/reviews/${id}/events`, {
+    event: "COMMENT",
+  });
+}
