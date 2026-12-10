@@ -43,11 +43,14 @@ function stopsTheRun(error: unknown): boolean {
   return isRestSessionRefusal(error) || rateLimitFromError(error, message) !== null;
 }
 
-async function publishWith(
-  read: () => Promise<PendingReview[]>,
-  submit: (id: string) => Promise<void>,
-): Promise<PendingReviewOutcome> {
-  const pending = await read();
+/** One transport's reads and submit, with the pending reviews its first read found. */
+interface PendingPlan {
+  pending: PendingReview[];
+  read: () => Promise<PendingReview[]>;
+  submit: (id: string) => Promise<void>;
+}
+
+async function publishWith({ pending, read, submit }: PendingPlan): Promise<PendingReviewOutcome> {
   const foreign = pending.filter((review) => !isShepherds(review)).map((review) => review.id);
   const ours = pending.map((review) => review.id).filter((id) => !foreign.includes(id));
   const published: string[] = [];
@@ -75,23 +78,25 @@ async function publishWith(
 
 /**
  * Submits, as comments, the caller's pending reviews on the PR that hold only pr-shepherd
- * replies, and names any other pending review. The read, the submits and any re-read run on one
- * transport, so review IDs never mix GraphQL node IDs with REST numbers: only the first read can
- * move the step to REST. The submits stop at the first failure; the outcome keeps the reviews
- * already published.
+ * replies, and names any other pending review. The first read is an ordinary read, so it may
+ * fall back to REST; the submits and any re-read then stay on the transport it used, so review
+ * IDs never mix GraphQL node IDs with REST numbers. The submits stop at the first failure; the
+ * outcome keeps the reviews already published.
  */
-export function publishShepherdPendingReviews(
+export async function publishShepherdPendingReviews(
   repo: RepoInfo,
   pr: number,
 ): Promise<PendingReviewOutcome> {
-  return githubOperation(
-    "PublishPendingReviews",
-    () => publishWith(() => readGraphqlPending(repo, pr), submitGraphql),
-    () =>
-      publishWith(
-        () => readRestPending(repo, pr),
-        (id) => submitRest(repo, pr, id),
-      ),
-    { mutation: true },
+  const graphqlRead = () => readGraphqlPending(repo, pr);
+  const restRead = () => readRestPending(repo, pr);
+  const plan = await githubOperation<PendingPlan>(
+    "ReadPendingReviews",
+    async () => ({ pending: await graphqlRead(), read: graphqlRead, submit: submitGraphql }),
+    async () => ({
+      pending: await restRead(),
+      read: restRead,
+      submit: (id) => submitRest(repo, pr, id),
+    }),
   );
+  return publishWith(plan);
 }

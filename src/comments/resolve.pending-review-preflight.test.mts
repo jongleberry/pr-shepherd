@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { repo } from "../../test-helpers/github/rest-read.test-support.mts";
+import { runWithGithubTransport } from "../github/transport.mts";
+import { applyResolveOptions } from "./resolve.mts";
 import {
   apply,
   bulkApplies,
   graphqlHarness,
+  message,
   ours,
   pendingReads,
   submits,
@@ -42,6 +46,38 @@ describe("pending reviews found before replying", () => {
     const result = await apply("graphql", "PRRT_11", 1, true);
     expect(result.repliedThreads).toEqual([]);
     expect(result.errors[0]).toContain("PRR_draft");
+    expect(bulkApplies()).toHaveLength(0);
+  });
+
+  it("sends nothing when pr-shepherd's pending review stays pending before replying", async () => {
+    await graphqlHarness({
+      replyState: "SUBMITTED",
+      pending: [{ id: "PRR_ours", bodies: [ours] }],
+      submit: () =>
+        '{"data":{"submitPullRequestReview":{"pullRequestReview":{"state":"PENDING"}}}}',
+      pendingAfterSubmit: [{ id: "PRR_ours", bodies: [ours] }],
+    });
+    const result = await runWithGithubTransport("graphql", () =>
+      applyResolveOptions(
+        101,
+        repo,
+        {
+          replyThreadIds: ["PRRT_11"],
+          resolveThreadIds: ["PRRT_11"],
+          minimizeCommentIds: ["IC_1"],
+          dismissReviewIds: ["PRR_old"],
+          dismissMessage: message,
+        },
+        { pendingReviews: 1, evidence: new Map() },
+      ),
+    );
+    expect(result.repliedThreads).toEqual([]);
+    expect(result.unrepliedThreads).toEqual(["PRRT_11"]);
+    expect(result.unresolvedThreads).toEqual(["PRRT_11"]);
+    expect(result.unminimizedComments).toEqual(["IC_1"]);
+    expect(result.undismissedReviews).toEqual(["PRR_old"]);
+    expect(result.errors.some((error) => error.includes("PRR_ours"))).toBe(true);
+    expect(result.instructions).toEqual(["Rerun this command unchanged."]);
     expect(bulkApplies()).toHaveLength(0);
   });
 

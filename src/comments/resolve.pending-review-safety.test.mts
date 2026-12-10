@@ -22,6 +22,16 @@ describe("pending reviews Shepherd must not publish", () => {
     expect(submits()).toHaveLength(0);
   });
 
+  it("reads a second page of comments and leaves a review whose later comment a person wrote", async () => {
+    await graphqlHarness({
+      replyState: "PENDING",
+      pending: [{ id: "PRR_long", bodies: [ours], later: ["A reviewer's own draft comment"] }],
+    });
+    const result = await apply("graphql");
+    expect(result.errors.some((error) => error.includes("PRR_long"))).toBe(true);
+    expect(submits()).toHaveLength(0);
+  });
+
   it("publishes nothing when GitHub returns an unreadable pending review", async () => {
     await graphqlHarness({
       replyState: "PENDING",

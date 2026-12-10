@@ -8,8 +8,11 @@ import { applyResolveOptions } from "../../src/comments/resolve.mts";
 export const message = "Fixed in the current head";
 export const ours = addPrShepherdMarker("An earlier reply");
 
-/** A pending review: its inline comment bodies, and a summary when a person wrote one. */
-type PendingReview = { id: string; bodies: string[]; summary?: string } | null;
+/**
+ * A pending review: its inline comment bodies, a summary when a person wrote one, and `later`
+ * comments GitHub serves on a second page.
+ */
+type PendingReview = { id: string; bodies: string[]; summary?: string; later?: string[] } | null;
 
 const queryOf = (body: Record<string, unknown>) => String(body.query ?? "");
 const requestsNamed = (text: string) =>
@@ -26,7 +29,7 @@ function pendingPage(reviews: PendingReview[]) {
           id: review.id,
           body: review.summary ?? "",
           comments: {
-            pageInfo: { hasNextPage: false, endCursor: null },
+            pageInfo: { hasNextPage: !!review.later, endCursor: review.later ? "page2" : null },
             nodes: review.bodies.map((body) => ({ body })),
           },
         },
@@ -60,6 +63,23 @@ export async function graphqlHarness(options: {
           ...(options.bulkErrors && { errors: options.bulkErrors }),
         }),
       );
+    if (query.includes("query PendingReviewComments")) {
+      const { id } = (request.body.variables ?? {}) as { id?: string };
+      const review = options.pending.find((r) => r?.id === id);
+      return response.end(
+        JSON.stringify({
+          data: {
+            viewer: { login: "agent" },
+            node: {
+              comments: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: (review?.later ?? []).map((body) => ({ body })),
+              },
+            },
+          },
+        }),
+      );
+    }
     if (query.includes("query PendingReviews"))
       return response.end(
         pendingPage(submitted ? (options.pendingAfterSubmit ?? []) : options.pending),
