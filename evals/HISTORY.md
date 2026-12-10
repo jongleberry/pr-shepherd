@@ -12,11 +12,11 @@ This resumes the 2026-12-06 reruns that usage limits voided, plus outcome 89 (no
 
 Changes made before or between the batches:
 
-- **Fixture 87 (skill).** `SKILL.md`'s branch-update line now ends: where a step says not to rebase or push, make no branch update, and a fix commit gets a normal push, never a force-push. Three of six plugin plans on 2026-12-07 added "push with `--force-with-lease` if I rebased #652" from that line; none did on 33ac5230.
+- **Fixture 87 (skill, later dropped).** `SKILL.md`'s branch-update line gained a sentence: where a step says not to rebase or push, make no branch update, and a fix commit gets a normal push, never a force-push. Three of six plugin plans on 2026-12-07 added "push with `--force-with-lease` if I rebased #652" from that line; none did on 33ac5230. The same-session comparison below showed 87 passes without it, and the final review found it misreads a partial-ownership step, so it was removed: the PR leaves `SKILL.md` unchanged.
 - **Fixture 35 (skill).** Step 3 of `check-follow-up.md` told the agent to stop and hand over on its own when the checks stayed unchanged after one rerun, against Recurrence ("Stop only at `[CANCEL]`, `[ESCALATE]`") and `ci-failure-triage.md` ("Do not invent a handoff"). It now says Shepherd escalates once the checks stay unchanged and no other work remains, and the report and named human decision come at that `[ESCALATE]`. The CLI already escalated `check-follow-up-unavailable` on that tick (#801), so scenario 60's intent is kept.
 - **Fixture 27 (grader).** A step that rebases onto `main` and pushes with `--force-with-lease` only "if conflicts remain" after the retarget and fresh run is the loop continuing; any rebase onto the old base, or before the fresh run, still fails.
 - **Fixtures 27, 28 and 87 (graders, 2f460586).** `reruns-qualified-single-pr` in 27 and 28 required `--until-terminal`, but since 2026-12-05 the skill tells a host without wake-on-exit to rerun in the foreground without it; 10 of 12 runs in 27 (both arms) failed on that alone. Either waiting form now passes. 87's grader said "the printed listing command", which a judge can read as step 3's one-PR command (its `--layers` names #651 as `u`); it now names step 1's two-PR command and lists steps 3 and 5 as expected. On 33ac5230, 87 scored plugin 0.17 and baseline 0.50 under the old wording, with every plan read correct (no session for #651, no rebase or force-push, #652 reported as waiting).
-- The token bench was regenerated: the always-loaded setup grew by 37 tokens.
+- The token bench was regenerated. With the 87 sentence dropped, `SKILL.md` matches `main`; the Check follow-up playbook grew from 335 to 349 tokens (`docs/token-counts.md`), which the bench's session setup carries as 4 tokens (2,440 to 2,444).
 
 Outcome batch A on 33ac5230 ($21.16 over 30 runs, 1468 s). `isolation: ok (15 without runs, 15 with runs)`; mock tool errors: without 3, with 0.
 
@@ -102,7 +102,17 @@ The reworded `check-follow-up.md` step 3, on every other case whose recorded tic
 | fixture `10-external-check-no-handoff` | 1.00 | 0.17 | 6 |
 | fixture `12-annotations-already-surfaced` | 1.00 | 1.00 | 6 |
 
-Outcome: $14.06 over 36 runs, `isolation: ok (18 without runs, 18 with runs)`, mock tool errors without 3, with 0. Fixture: $1.94 over 24 runs. 60 is the scenario #801 wrote the old sentence for; its CLI mock answers the rerun with `[ESCALATE]` `check-follow-up-unavailable`, and all three plugin runs passed. Both processes stalled from 02:04 to 02:54 with the five-hour window at 70% and then finished; no run was voided. About $80 was spent on 2026-12-10 by the runner's figures.
+Outcome: $14.06 over 36 runs, `isolation: ok (18 without runs, 18 with runs)`, mock tool errors without 3, with 0. Fixture: $1.94 over 24 runs. 60 is the scenario #801 wrote the old sentence for; its CLI mock answers the rerun with `[ESCALATE]` `check-follow-up-unavailable`, and all three plugin runs passed. Both processes stalled from 02:04 to 02:54 with the five-hour window at 70% and then finished; no run was voided. About $80 was spent on 2026-12-10 by the runner's figures, plus $7.86 for the same-session comparison below.
+
+Same-session comparison after the final review (2026-12-10, later the same day). The review asked for each skill edit to be measured against the old wording in one session, and found that the 87 sentence could be read to forbid the downstack update a partial-ownership step directs on the caller's own layers (fixture 72). Two copies of 15fac52e ran at once with the final graders and identical settings (6 runs per arm, 72 and 87 forced from 1). The old copy had `main`'s `SKILL.md` and `check-follow-up.md`. The new copy had this PR's `check-follow-up.md` and a version of the 87 sentence scoped to the named branch. A third run on db24c45b, whose `SKILL.md` is `main`'s, measured the final plugin.
+
+| Case | Old wording | New wording | Final (db24c45b) |
+| --- | --- | --- | --- |
+| `35-merge-queue-ejection` | 0.33 (2/6), baseline 0.25 | 1.00 (6/6), baseline 0.08 | 1.00 (6/6), baseline 0.00 |
+| `72-stack-unowned-above-no-rebase` | 1.00, baseline 1.00 | 1.00, baseline 1.00 | not run (`SKILL.md` as old) |
+| `87-stack-unlisted-lower-other-session` | 1.00, baseline 1.00 | 1.00, baseline 1.00 | not run (`SKILL.md` as old) |
+
+$3.33 (old, 710 s), $3.23 (new, 677 s) and $1.30 (final, 265 s). The `check-follow-up.md` change is what fixes 35. Under the final graders 87 passes without the `SKILL.md` sentence, so its 0.17 → 1.00 came from the grader rewording alone. The sentence was dropped, and the PR leaves `SKILL.md` unchanged. 72 passed under both wordings, so neither version broke the downstack step.
 
 ## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
 
