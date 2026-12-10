@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { basename, dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { link, mkdir, rename, unlink, writeFile } from "./guarded-fs.mts";
 import { resolvePrStatePath } from "./base.mts";
 import { readProcessStart } from "./process-start.mts";
@@ -24,10 +24,10 @@ function ownStart(): string | undefined {
   return ownStartToken.value;
 }
 
-const lockPath = (key: Key) => resolvePrStatePath(key, "merge-request.lock");
+export const lockPath = (key: Key) => resolvePrStatePath(key, "merge-request.lock");
 
 /** The lock's raw bytes, or null when there is no lock file. */
-async function readRaw(path: string): Promise<string | null> {
+export async function readRaw(path: string): Promise<string | null> {
   try {
     return await readFile(path, "utf8");
   } catch (error) {
@@ -36,7 +36,7 @@ async function readRaw(path: string): Promise<string | null> {
   }
 }
 
-function parseHolder(raw: string): Holder | undefined {
+export function parseHolder(raw: string): Holder | undefined {
   try {
     const parsed = JSON.parse(raw) as Partial<Holder>;
     return Number.isInteger(parsed.pid) && parsed.pid! > 0 && typeof parsed.token === "string"
@@ -48,7 +48,7 @@ function parseHolder(raw: string): Holder | undefined {
 }
 
 /** The watch lock's rule: only ESRCH, or a readable start time that differs, proves a dead holder. */
-function isStale(holder: Holder): boolean {
+export function isStale(holder: Holder): boolean {
   try {
     process.kill(holder.pid, 0);
   } catch (error) {
@@ -146,53 +146,4 @@ export async function withMergeRequestLock<T>(
     if (current !== null && parseHolder(current)?.token === mine.token)
       await unlink(path).catch(() => {});
   }
-}
-
-/**
- * Removes the lock's takeover claims whose claimants are dead, so a dead holder that a crashed
- * takeover left busy can be taken over. Stops at a claim a live process may still use: a live
- * claimant, or an empty claim still being written.
- */
-async function clearDeadTakeoverClaims(key: Key): Promise<boolean> {
-  const path = lockPath(key);
-  const prefix = `${basename(path)}.takeover-`;
-  const names = await readdir(dirname(path)).catch(() => []);
-  let cleared = false;
-  for (const name of names.filter((n) => n.startsWith(prefix))) {
-    const claim = join(dirname(path), name);
-    const raw = await readRaw(claim);
-    if (raw === null) continue;
-    const holder = parseHolder(raw);
-    if (holder ? !isStale(holder) : raw === "") return false;
-    await unlink(claim);
-    cleared = true;
-  }
-  return cleared;
-}
-
-/**
- * Runs `fn` while holding the merge-request lock of every listed PR, acquired in order, so no
- * request is between its generation check and its write. A lock that a dead process's crashed
- * takeover left busy is recovered once by removing that dead claim and acquiring again. Returns
- * the first PR whose lock stays busy instead of running `fn`.
- */
-export async function withMergeRequestLocks<T>(
-  keys: readonly Key[],
-  fn: () => Promise<T>,
-  recovered = false,
-): Promise<{ ok: true; value: T } | { ok: false; busy: Key }> {
-  const [key, ...rest] = keys;
-  if (!key) return { ok: true, value: await fn() };
-  const busy = Symbol("busy");
-  const held = await withMergeRequestLock<
-    { ok: true; value: T } | { ok: false; busy: Key } | typeof busy
-  >(
-    key,
-    () => withMergeRequestLocks(rest, fn),
-    () => busy,
-  );
-  if (held !== busy) return held;
-  if (!recovered && (await clearDeadTakeoverClaims(key)))
-    return withMergeRequestLocks(keys, fn, true);
-  return { ok: false, busy: key };
 }

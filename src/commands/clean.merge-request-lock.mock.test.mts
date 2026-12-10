@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   registerHooks,
@@ -40,7 +41,9 @@ async function seedStuckLock(claim: string | { pid: number; token: string }) {
   await writeFile(lockFile(), stale);
   const digest = createHash("sha256").update(stale).digest("hex").slice(0, 32);
   const content = typeof claim === "string" ? claim : JSON.stringify(claim);
-  await writeFile(`${lockFile()}.takeover-${digest}`, content);
+  const claimPath = `${lockFile()}.takeover-${digest}`;
+  await writeFile(claimPath, content);
+  return claimPath;
 }
 
 describe("clean and the merge-request lock", () => {
@@ -96,6 +99,31 @@ describe("clean and the merge-request lock", () => {
     const result = await runClean({ variant: "pr", value: "42" });
     expect(result.ok).toBe(false);
     await expect(readMergeRequest(key)).resolves.toEqual(record(1));
+  });
+
+  it("recovers a lock whose empty takeover claim was left by a claimant that died writing it", async () => {
+    await claimMergeRequest(key, record(1));
+    const claim = await seedStuckLock("");
+    const old = new Date(Date.now() - 60_000);
+    await utimes(claim, old, old);
+    const result = await runClean({ variant: "pr", value: "42" });
+    expect(result.ok).toBe(true);
+    expect(await pathExists(prDir())).toBe(false);
+  });
+
+  it("removes a symlinked repository directory as a link, keeping what it points to", async () => {
+    const elsewhere = await mkdtemp(join(tmpdir(), "shepherd-clean-link-"));
+    try {
+      await writeFile(join(elsewhere, "keep.txt"), "kept");
+      await mkdir(join(sd(), "acme"), { recursive: true });
+      await symlink(elsewhere, join(sd(), "acme", "widgets"));
+      const result = await runClean({ variant: "repo" });
+      expect(result.ok).toBe(true);
+      expect(await pathExists(join(sd(), "acme", "widgets"))).toBe(false);
+      expect(await pathExists(join(elsewhere, "keep.txt"))).toBe(true);
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
   });
 
   it("removes PR, stack, worktree, stray and unrecognised entries, leaving no moved-aside copy", async () => {

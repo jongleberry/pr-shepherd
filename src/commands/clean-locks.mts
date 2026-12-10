@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { readdir, rename, rm, rmdir } from "node:fs/promises";
+import { lstat, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { resolvePrStatePath } from "../state/base.mts";
-import { withMergeRequestLocks } from "../state/merge-request-lock.mts";
+import { withMergeRequestLocks } from "../state/merge-request-locks.mts";
 
 type Key = { owner: string; repo: string; pr: number };
 
@@ -38,7 +38,8 @@ async function plan(base: string, target: string, into: Plan): Promise<Plan> {
   const segments = relative(base, target).split(sep).filter(Boolean);
   const key = prKey(segments);
   if (key) into.prs.push({ key, path: target });
-  else if (segments.length >= 3) into.others.push(target);
+  // A symlink is removed as a link: its target's contents are not this state.
+  else if (segments.length >= 3 || (await lstat(target)).isSymbolicLink()) into.others.push(target);
   else {
     const entries = await readdir(target, { withFileTypes: true });
     for (const entry of entries) {

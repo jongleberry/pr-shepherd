@@ -84,8 +84,12 @@ describe("clean — rm failure", () => {
 
 describe("clean — parents and refused renames", () => {
   it("leaves a parent it cannot remove in place", async () => {
+    // The listing (mocked empty) misses this file, so the base is not empty when it is removed.
+    await actualFs.mkdir(BASE, { recursive: true });
+    await actualFs.writeFile(join(BASE, "arrived-meanwhile.json"), "{}");
     const result = await runClean({ variant: "all" });
     expect(result.ok).toBe(true);
+    await expect(actualFs.readdir(BASE)).resolves.toEqual(["arrived-meanwhile.json"]);
   });
 
   it("removes a PR directory in place, under its lock, when the rename is refused", async () => {
