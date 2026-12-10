@@ -12,50 +12,24 @@ agent did and committed to. The headline is **Δ = plugin − gh/MCP**.
 
 ## Latest results
 
-> **Sonnet 5.5, opus judge, 71 of 72 scenarios scored, 3 runs per arm
-> (2026-11-23):** mean score 0.95 with the plugin and 0.57 with `gh` and the
-> GitHub MCP server. Δ **+0.38** [+0.28, +0.49]. One full run of all 72
-> scenarios at deaa0744, from one harness version, produced by `analyze.mjs`
-> from the kept traces. The intervals resample scenarios and runs. Scenarios 77
-> and 78 were added after that run, and 76 was in it. 78 was run twice
-> afterwards (1.00 / 1.00 both times, so it is a regression guard and adds nothing
-> to the headline; on 2026-12-10 its baseline was judged 0.00 on wording, see
-> [EVALS.md](EVALS.md)); the figures here do not include it. Fixture case
-> `79-merge-whole-stack-bottom-anchor-relists` was added on 2026-11-26 and has
-> only a targeted run (see [HISTORY.md](HISTORY.md)); it is a regression guard
-> and is not in these figures either. Outcome scenarios
-> `79-foreground-poll-5m-cache-ttl` and `80-foreground-poll-1h-cache-ttl` were
-> added after the full run and have only a targeted run (2026-12-01, see
-> [HISTORY.md](HISTORY.md)); they are not in these figures. Outcome scenario
-> `81-merge-unconfirmed-no-resend` was added after that and has only targeted
-> runs (2026-12-02, see [HISTORY.md](HISTORY.md)); it is not in these figures.
-> Outcome scenarios `82-create-stack-fixes-every-layer`,
-> `83-stack-opened-earlier-top-pr-named` and `84-stack-lower-layer-other-session`,
-> and fixture cases `85` to `87`, were added for #887 (2026-12-04) and have only
-> the targeted reruns of 2026-12-06 to 2026-12-07 (see [HISTORY.md](HISTORY.md)),
-> which usage limits cut short; they are not in these figures.
-> Outcome scenario `88-foreground-poll-no-cache-ttl-stated` was added on
-> 2026-12-05 and has only targeted runs (see [HISTORY.md](HISTORY.md)); it is
-> not in these figures.
-> Outcome scenario `89-queue-ejection-head-on-base-tip` was added on 2026-12-08
-> for #923 and changed for #932 (its recorded tick is now a `[MERGE]` that
-> requeues the head, with a failed-job report). It has only targeted runs; the
-> 2026-12-10 rerun on the `[MERGE]` wording scored 1.00 / 0.00 (see
-> [HISTORY.md](HISTORY.md)). It is not in these figures. The 2026-12-10 reruns
-> also re-measured fixture cases 35, 36 and 49 and the scenarios voided on
-> 2026-12-07; their figures are in [EVALS.md](EVALS.md) (run G) and
-> [HISTORY.md](HISTORY.md).
+> **Latest score per scenario (2026-12-10):** plugin **0.99**, gh/MCP
+> **0.54**, Δ **+0.44**, over the 79 scenarios in [EVALS.md](EVALS.md). Each
+> scenario's figure comes from the latest run that included it: the full run
+> below, reruns A to D (same day), F (2026-12-06 to 07) or G (2026-12-10). That
+> is a **composite of several runs and harness versions, not a single run**, so
+> it has no interval. 78's G baseline (0.00) is a wording verdict, not
+> behaviour. Outcome scenarios 80, 81 and 88 have only older targeted runs and
+> are not in it (see [HISTORY.md](HISTORY.md)).
 >
-> Four partial reruns followed the same day (A to D, 3 runs per arm, 35, 6, 2
-> and 4 scenarios), then targeted reruns F (2026-12-06 to 07) and G
-> (2026-12-10). Each scenario's latest figure is in [EVALS.md](EVALS.md).
-> **Composite as of 2026-12-10:** taking those, the 77 scenarios in that table
-> average plugin **0.99**, gh/MCP **0.56**, Δ **+0.43**; the 72 of the full run
-> (36 now scored, in F) average 0.99 / 0.57 / +0.42. That is a **composite of
-> several runs, not a single run**, so it has no interval, and 78's G baseline
-> (0.00) is a wording verdict. Scenarios 79 to 81, 88 and 89 have only targeted
-> runs and are not in it. The category table below is the full run's.
-> 77 is a playbook-following check: its baseline cannot realistically pass.
+> **Last full run (Sonnet 5.5, opus judge, 3 runs per arm, 2026-11-23):** 71 of
+> 72 scenarios scored, mean 0.95 with the plugin and 0.57 with `gh` and the
+> GitHub MCP server, Δ **+0.38** [+0.28, +0.49]. One run of every scenario then
+> present, at deaa0744, from one harness version, produced by `analyze.mjs` from
+> the kept traces; the intervals resample scenarios and runs. The category table
+> below is this run's. Scenarios 77 to 89 were added later and are not in it.
+>
+> Outcome scenario 77 is a playbook-following check: its baseline cannot
+> realistically pass.
 
 | Category                | Plugin | gh/MCP | Δ     | 95% CI         |
 | ----------------------- | ------ | ------ | ----- | -------------- |

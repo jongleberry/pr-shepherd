@@ -20,22 +20,22 @@ Only a skill's name and description are always in context. The `SKILL.md` body l
 | Text                                   | Tokens |
 | -------------------------------------- | -----: |
 | `SKILL.md` description (always loaded) |    115 |
-| `SKILL.md` body (loaded on invoke)     |  1,012 |
+| `SKILL.md` body (loaded on invoke)     |  1,152 |
 | Draft handoff                          |  1,342 |
+| Merge queue ejection                   |    860 |
 | CI failure triage                      |    702 |
 | Event loop                             |    644 |
-| Merge queue ejection                   |    682 |
-| Create a PR                            |    554 |
-| Check follow-up                        |    335 |
+| Create a PR                            |    614 |
+| Waiting                                |    486 |
+| Check follow-up                        |    349 |
 | Required checks unreported             |    324 |
 | CI start stall                         |    317 |
-| Triage loop                            |    280 |
-| Waiting                                |    276 |
+| Triage loop                            |    287 |
 | Suggestion patches                     |    210 |
 | Branch update                          |    197 |
-| Every reference as well                |  5,863 |
+| Every reference as well                |  6,332 |
 
-A `TRIAGE` tick that names CI triage loads about 1,714 skill tokens (1,012 + 702); a merge-queue ejection tick adds 682. Review mutations and the stack merge command are printed instructions and load no playbook.
+A `TRIAGE` tick that names CI triage loads about 1,854 skill tokens (1,152 + 702); a merge-queue ejection tick adds 860. Review mutations and the stack merge command are printed instructions and load no playbook.
 
 ## One iterate result
 
@@ -61,8 +61,8 @@ Measured against the parent of `ad9bf2cd`, when every playbook lived in `SKILL.m
 
 | Measure                                   | Before | Current |
 | ----------------------------------------- | -----: | ------: |
-| Skill body loaded on invoke               |  2,712 |   1,012 |
-| Skill body plus every playbook            |  2,712 |   6,875 |
+| Skill body loaded on invoke               |  2,712 |   1,152 |
+| Skill body plus every playbook            |  2,712 |   7,484 |
 | Median full output                        |    304 |     214 |
 | Median `## Instructions`                  |    134 |      94 |
 | Mean `## Instructions`                    |    159 |     125 |
