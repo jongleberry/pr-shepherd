@@ -24,7 +24,9 @@ function ownStart(): string | undefined {
   return ownStartToken.value;
 }
 
-const lockPath = (key: Key) => resolvePrStatePath(key, "merge-request.lock");
+/** The lock's file name inside a PR's state directory. */
+export const MERGE_REQUEST_LOCK_FILE = "merge-request.lock";
+const lockPath = (key: Key) => resolvePrStatePath(key, MERGE_REQUEST_LOCK_FILE);
 
 /** The lock's raw bytes, or null when there is no lock file. */
 async function readRaw(path: string): Promise<string | null> {
@@ -82,7 +84,7 @@ async function linkLock(path: string, mine: Holder): Promise<boolean> {
  * rename. Nothing else can change the path in between: a normal acquisition fails while the stale
  * lock exists, and only this claimant may replace it. A pause anywhere in this sequence therefore
  * cannot hand the lock to a second owner. A claimant that crashes before the rename leaves its
- * claim behind, so that lock stays busy (fail closed) until `pr-shepherd admin clean pr <N>`
+ * claim behind, so that lock stays busy (fail closed) until `pr-shepherd admin clean pr <N> --force`
  * removes the PR's state. A missing file is not taken over: the next link attempt claims it.
  */
 async function takeOverIfStale(path: string, mine: Holder): Promise<boolean> {
@@ -109,6 +111,17 @@ async function takeOverIfStale(path: string, mine: Holder): Promise<boolean> {
   }
 }
 
+/** One attempt. `admin clean` may move the PR directory away, so a vanished one is retried. */
+async function attemptLock(path: string, mine: Holder): Promise<boolean> {
+  try {
+    await mkdir(dirname(path), { recursive: true });
+    return (await linkLock(path, mine)) || (await takeOverIfStale(path, mine));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 /**
  * Runs `fn` while this process exclusively owns the PR's merge-request state, so claiming,
  * superseding, and retiring a request are each one step to every other `apply merge`. The lock
@@ -121,11 +134,10 @@ export async function withMergeRequestLock<T>(
   onBusy: () => T,
 ): Promise<T> {
   const path = lockPath(key);
-  await mkdir(dirname(path), { recursive: true });
   const startedAt = ownStart();
   const mine: Holder = { pid: process.pid, ...(startedAt && { startedAt }), token: randomUUID() };
   for (let attempt = 0; ; attempt += 1) {
-    if ((await linkLock(path, mine)) || (await takeOverIfStale(path, mine))) break;
+    if (await attemptLock(path, mine)) break;
     if (attempt + 1 >= ATTEMPTS) return onBusy();
     await delay(RETRY_MS);
   }
@@ -136,4 +148,22 @@ export async function withMergeRequestLock<T>(
     if (current !== null && parseHolder(current)?.token === mine.token)
       await unlink(path).catch(() => {});
   }
+}
+
+/**
+ * Runs `fn` while holding the merge-request lock of every listed PR, acquired in order, so no
+ * request is between its generation check and its write. Returns the first PR whose lock stays
+ * busy, whatever its holder, instead of running `fn`.
+ */
+export async function withMergeRequestLocks<T>(
+  keys: readonly Key[],
+  fn: () => Promise<T>,
+): Promise<{ ok: true; value: T } | { ok: false; busy: Key }> {
+  const [key, ...rest] = keys;
+  if (!key) return { ok: true, value: await fn() };
+  return withMergeRequestLock<{ ok: true; value: T } | { ok: false; busy: Key }>(
+    key,
+    () => withMergeRequestLocks(rest, fn),
+    () => ({ ok: false, busy: key }),
+  );
 }

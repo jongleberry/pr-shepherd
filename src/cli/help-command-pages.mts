@@ -164,15 +164,19 @@ Run 'pr-shepherd admin <clean|log-file|watch-status> --help' for command-specifi
 Remove pr-shepherd state files from PR_SHEPHERD_STATE_DIR.
 
 Usage:
-  pr-shepherd admin clean pr [number] [--dry-run] [--format text|json]
+  pr-shepherd admin clean pr [number] [--dry-run] [--force] [--format text|json]
   pr-shepherd admin clean stack <number> [--dry-run] [--format text|json]
-  pr-shepherd admin clean branch [name] [--dry-run] [--format text|json]
-  pr-shepherd admin clean current [--dry-run] [--format text|json]
+  pr-shepherd admin clean branch [name] [--dry-run] [--force] [--format text|json]
+  pr-shepherd admin clean current [--dry-run] [--force] [--format text|json]
   pr-shepherd admin clean repo [--dry-run] [--format text|json]
   pr-shepherd admin clean all [--dry-run] [--format text|json]
 
 Variants remove state for one PR, branch, current branch, repository, or all repositories.
 Use --dry-run to preview paths without removing them.
+Each PR's state is removed under its merge-request lock. When any of those locks is
+busy, clean exits with an error and removes nothing; rerun it once that request settles.
+Use --force (pr, branch or current only) to remove one PR's state without its lock, only
+when a crashed process left that lock behind.
 When CLAUDE_CODE_REMOTE=true, state is the durable copy under the git common directory.
 --help, -h                      Print this help and exit before any cleanup.`,
 

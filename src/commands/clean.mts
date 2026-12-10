@@ -1,6 +1,7 @@
-import { rm, readdir, realpath, stat } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRepoStateDir, resolveStateBase } from "../state/base.mts";
+import { removeUnderLocks } from "./clean-locks.mts";
 import {
   getRepoInfo,
   getCurrentPrNumber,
@@ -15,6 +16,8 @@ interface CleanOptions {
   /** PR number string (for "pr") or branch name (for "branch"). Defaults to current. */
   value?: string;
   dryRun?: boolean;
+  /** Remove without the merge-request locks: the recovery for a lock a crashed process left. */
+  force?: boolean;
 }
 
 export interface CleanResult {
@@ -103,7 +106,7 @@ export async function runClean(opts: CleanOptions): Promise<CleanResult> {
   }
 
   try {
-    await rm(target, { recursive: true, force: true });
+    await removeUnderLocks(base, target, opts.force);
   } catch (e) {
     return {
       ok: false,
