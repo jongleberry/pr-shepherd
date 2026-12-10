@@ -51,6 +51,8 @@ export async function graphqlHarness(options: {
   await serve((request, response) => {
     if (request.path === "/user") return response.end('{"login":"agent"}');
     const query = queryOf(request.body);
+    if (query.includes("headRefOid"))
+      return response.end('{"data":{"repository":{"pullRequest":{"headRefOid":"pushed"}}}}');
     if (query.includes("mutation BulkApply"))
       return response.end(
         JSON.stringify({
@@ -73,13 +75,27 @@ export async function graphqlHarness(options: {
   });
 }
 
-/** One reply; `pendingReviews` stands in for the preflight's count when given. */
-export const apply = (transport: "graphql" | "rest", thread = "PRRT_11", pendingReviews?: number) =>
+/**
+ * One reply; `pendingReviews` stands in for the preflight's count when given. With `afterWait`,
+ * the preflight saw an older head, so the run waits for the pushed one first.
+ */
+export const apply = (
+  transport: "graphql" | "rest",
+  thread = "PRRT_11",
+  pendingReviews?: number,
+  afterWait = false,
+) =>
   runWithGithubTransport(transport, () =>
     applyResolveOptions(
       101,
       repo,
-      { replyThreadIds: [thread], dismissMessage: message },
-      ...(pendingReviews === undefined ? [] : [{ pendingReviews, evidence: new Map() }]),
+      {
+        replyThreadIds: [thread],
+        dismissMessage: message,
+        ...(afterWait && { requireSha: "pushed" }),
+      },
+      ...(pendingReviews === undefined
+        ? []
+        : [{ pendingReviews, evidence: new Map(), ...(afterWait && { headSha: "older" }) }]),
     ),
   );

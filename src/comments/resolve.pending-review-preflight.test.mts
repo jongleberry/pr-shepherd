@@ -34,6 +34,17 @@ describe("pending reviews found before replying", () => {
     expect(bulkApplies()).toHaveLength(1);
   });
 
+  it("still refuses before replying when a head wait followed the preflight's count", async () => {
+    await graphqlHarness({
+      replyState: "PENDING",
+      pending: [{ id: "PRR_draft", bodies: ["A reviewer's own draft comment"] }],
+    });
+    const result = await apply("graphql", "PRRT_11", 1, true);
+    expect(result.repliedThreads).toEqual([]);
+    expect(result.errors[0]).toContain("PRR_draft");
+    expect(bulkApplies()).toHaveLength(0);
+  });
+
   it("reads nothing before replying when the preflight counted no pending review", async () => {
     await graphqlHarness({ replyState: "SUBMITTED", pending: [] });
     const result = await apply("graphql", "PRRT_11", 0);

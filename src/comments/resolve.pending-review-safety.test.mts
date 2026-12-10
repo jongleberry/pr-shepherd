@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { serve } from "../../test-helpers/github/rest-read.test-support.mts";
 import {
   apply,
   graphqlHarness,
@@ -28,6 +29,27 @@ describe("pending reviews Shepherd must not publish", () => {
     expect(result.publishedPendingReviews).toBeUndefined();
     expect(result.errors.some((error) => error.includes("unreadable"))).toBe(true);
     expect(submits()).toHaveLength(0);
+  });
+
+  it("names the refused reply for a resend when the proxy then refuses the pending-review read", async () => {
+    vi.stubEnv("CLAUDE_CODE_REMOTE", "true");
+    await serve((request, response) => {
+      if (request.path === "/user") return response.end('{"login":"agent"}');
+      if (request.path.endsWith("/replies")) {
+        response.statusCode = 422;
+        return response.end(
+          '{"message":"Validation Failed","errors":[{"message":"user_id can only have one pending review per pull request"}]}',
+        );
+      }
+      if (request.path.includes("/reviews")) {
+        response.statusCode = 403;
+        return response.end('{"message":"GitHub access is not enabled for this session"}');
+      }
+      return response.end("[]");
+    });
+    const result = await apply("rest", "rest-thread-11");
+    expect(result.sessionRefusal).toBeDefined();
+    expect(result.instructions?.at(-1)).toContain("--reply-thread-ids rest-thread-11");
   });
 
   it("stops submitting and reports the rate limit when a submit hits one", async () => {

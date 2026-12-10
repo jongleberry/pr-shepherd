@@ -103,7 +103,7 @@ describe("replies that join a pending review", () => {
     const result = await apply("rest", "rest-thread-11");
     expect(result.repliedThreads).toEqual([]);
     expect(result.publishedPendingReviews).toEqual(["77"]);
-    expect(result.instructions?.at(-1)).toContain("Rerun this command");
+    expect(result.instructions?.at(-1)).toContain("--reply-thread-ids rest-thread-11");
     expect(
       wire.requests.filter(({ method, path }) => method === "POST" && path.includes("/reviews/")),
     ).toMatchObject([

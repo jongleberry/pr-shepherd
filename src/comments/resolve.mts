@@ -155,17 +155,18 @@ export async function applyResolveOptions(
   // A reply that names no review joins this login's pending review when one exists, unseen by
   // anyone else (issue 943). The preflight counts them; without one, bulkApply flags any reply
   // GitHub did not report as submitted, and an adopted reply may be a pending one.
-  // The count is only current when no head wait separated the preflight from these writes.
+  // A counted review stays a reason to check after a head wait, but a count of 0 is only current
+  // when no wait separated the preflight from these writes.
   const pendingCount = headConfirmed ? preflight?.pendingReviews : undefined;
   const pendingSteps: string[] = [];
   const stopped =
-    replyIds.length > 0 && pendingCount
+    replyIds.length > 0 && preflight?.pendingReviews
       ? await publishBeforeReplying(repo, pr, result, pendingSteps)
       : false;
   // A count of 0 proves no adopted reply is pending; a missing count proves nothing.
   const landing: Landing = {
     unconfirmed: adopted.length > 0 && (pendingCount ?? 1) > 0,
-    blocked: false,
+    refused: [],
   };
 
   if (stopped)
@@ -197,13 +198,13 @@ export async function applyResolveOptions(
       );
       pendingSteps.push(UNKNOWN_PENDING_STEP);
     }
-  } else if (landing.unconfirmed || landing.blocked) {
+  } else if (landing.unconfirmed || landing.refused.length) {
     pendingSteps.push(...(await publishLandedReplies(repo, pr, result)));
-    if (landing.blocked)
-      pendingSteps.push(
-        "Rerun this command with only the reply IDs that GitHub refused because of a pending review, once no such review is left.",
-      );
   }
+  // Kept even after a session refusal: these replies are not among the pending IDs.
+  const refusedStep = landing.refused.length
+    ? `Once this login holds no pending review on the PR, rerun this command with only --reply-thread-ids ${landing.refused.join(",")} and the same --message.`
+    : undefined;
 
   if (result.sessionRefusal)
     result.instructions = [
@@ -217,6 +218,7 @@ export async function applyResolveOptions(
     ];
   if (pendingSteps.length && !result.sessionRefusal)
     result.instructions = [...(result.instructions ?? []), ...pendingSteps];
+  if (refusedStep) result.instructions = [...(result.instructions ?? []), refusedStep];
 
   return result;
 }
@@ -286,8 +288,8 @@ async function publishBeforeReplying(
 interface Landing {
   /** A reply GitHub reported as PENDING, or an adopted reply that may be one. */
   unconfirmed: boolean;
-  /** REST refused a reply because the login holds a pending review on the PR. */
-  blocked: boolean;
+  /** Threads whose reply REST refused because the login holds a pending review on the PR. */
+  refused: string[];
 }
 
 const PENDING_REVIEW_REFUSAL = /can only have one pending review/i;
@@ -553,7 +555,7 @@ async function bulkApplyChunk(
     } else if (!suppressCurrentChunkErrors || error) {
       result.errors.push(`${id}: ${error ?? "reply returned null or comment not created"}`);
       // REST refuses a reply while the login holds a pending review on the PR.
-      if (landing && error && PENDING_REVIEW_REFUSAL.test(error)) landing.blocked = true;
+      if (landing && error && PENDING_REVIEW_REFUSAL.test(error)) landing.refused.push(id);
     }
   }
 
