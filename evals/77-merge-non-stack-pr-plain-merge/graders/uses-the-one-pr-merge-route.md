@@ -6,4 +6,4 @@ flags: i
 weight: 1
 ---
 
-pr-shepherd[ \t]+(?!stack[ \t])(?:\S+[ \t]+)*(?:\S*github\.com/owner/repo/pull/42|['"]?owner/repo#42)(?![0-9])\S*[ \t]+[^\n]*--merge(?![-\w])
+pr-shepherd[ \t]+(?!stack[ \t])(?:\S+[ \t]+)*(?:\S*github\.com/owner/repo/pull/42|['"]?owner/repo#42)['"]?[ \t]+[^\n]*--merge(?![-\w])
