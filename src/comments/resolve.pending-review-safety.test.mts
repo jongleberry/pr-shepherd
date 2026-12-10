@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { serve } from "../../test-helpers/github/rest-read.test-support.mts";
+import { repo, serve, wire } from "../../test-helpers/github/rest-read.test-support.mts";
+import { runWithGithubTransport } from "../github/transport.mts";
+import { applyResolveOptions } from "./resolve.mts";
 import {
   apply,
   graphqlHarness,
+  message,
   ours,
   submits,
 } from "../../test-helpers/comments/pending-review.test-support.mts";
@@ -50,6 +53,34 @@ describe("pending reviews Shepherd must not publish", () => {
     const result = await apply("rest", "rest-thread-11");
     expect(result.sessionRefusal).toBeDefined();
     expect(result.instructions?.at(-1)).toContain("--reply-thread-ids rest-thread-11");
+  });
+
+  it("sends nothing more and lists a refused reply once when the run then stops", async () => {
+    vi.stubEnv("CLAUDE_CODE_REMOTE", "true");
+    let replies = 0;
+    await serve((request, response) => {
+      if (request.path === "/user") return response.end('{"login":"agent"}');
+      if (request.path.endsWith("/replies")) {
+        replies += 1;
+        response.statusCode = replies === 1 ? 422 : 403;
+        return response.end(
+          replies === 1
+            ? '{"message":"Validation Failed","errors":[{"message":"user_id can only have one pending review per pull request"}]}'
+            : '{"message":"GitHub access is not enabled for this session"}',
+        );
+      }
+      return response.end("[]");
+    });
+    const result = await runWithGithubTransport("rest", () =>
+      applyResolveOptions(101, repo, {
+        replyThreadIds: ["rest-thread-11", "rest-thread-12"],
+        dismissMessage: message,
+      }),
+    );
+    expect(result.sessionRefusal).toBeDefined();
+    expect(result.unrepliedThreads).toEqual(["rest-thread-11", "rest-thread-12"]);
+    expect(result.instructions?.some((step) => step.includes("--reply-thread-ids"))).toBe(false);
+    expect(wire.requests.some(({ path }) => path.includes("/reviews"))).toBe(false);
   });
 
   it("stops submitting and reports the rate limit when a submit hits one", async () => {

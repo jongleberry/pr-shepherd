@@ -191,8 +191,9 @@ export async function applyResolveOptions(
 
   if (stopped) {
     // Nothing was written, so there is nothing to check afterwards.
-  } else if (landing.unconfirmed && (result.rateLimit || result.sessionRefusal)) {
-    if (result.repliedThreads.length) {
+  } else if (result.rateLimit || result.sessionRefusal) {
+    // The run stopped: send nothing more, but say what is left unknown.
+    if (landing.unconfirmed && result.repliedThreads.length) {
       result.errors.push(
         "Replies were written, but the run stopped before Shepherd could check whether they joined an unpublished pending review.",
       );
@@ -201,9 +202,10 @@ export async function applyResolveOptions(
   } else if (landing.unconfirmed || landing.refused.length) {
     pendingSteps.push(...(await publishLandedReplies(repo, pr, result)));
   }
-  // Kept even after a session refusal: these replies are not among the pending IDs.
-  const refusedStep = landing.refused.length
-    ? `Once this login holds no pending review on the PR, rerun this command with only --reply-thread-ids ${landing.refused.join(",")} and the same --message.`
+  // Kept even after a session refusal; a reply already among the pending IDs is retried there.
+  const refused = landing.refused.filter((id) => !result.unrepliedThreads?.includes(id));
+  const refusedStep = refused.length
+    ? `Once this login holds no pending review on the PR, rerun this command with only --reply-thread-ids ${refused.join(",")} and the same --message.`
     : undefined;
 
   if (result.sessionRefusal)
