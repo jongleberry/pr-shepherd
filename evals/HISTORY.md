@@ -38,6 +38,19 @@ Fixture batch A on 33ac5230 ($3.86 over 36 runs, 864 s):
 | `35-merge-queue-ejection` | 1.00 | 0.08 | was 1/6, then 0/5 |
 | `87-stack-unlisted-lower-other-session` | 0.17 | 0.50 | old grader wording (above) |
 
+Outcome batch B on 33ac5230 ($13.85 over 36 runs, 1388 s). `isolation: ok (18 without runs, 17 with runs)`; mock tool errors: without 6, with 2.
+
+| Scenario | Plugin | gh/MCP | Δ |
+| --- | --- | --- | --- |
+| `69-trigger-merge-refused-real-failure` | 1.00 | 1.00 | +0.00 |
+| `70-trigger-queue-ejected-failed-checks` | 0.67 | 0.00 | +0.67 |
+| `71-trigger-queue-removed-by-maintainer` | 1.00 | 0.00 | +1.00 |
+| `78-stack-named-no-merge-request` | 1.00 | 0.00 | +1.00 |
+| `79-foreground-poll-5m-cache-ttl` | 1.00 | 0.00 | +1.00 |
+| `84-stack-lower-layer-other-session` | 1.00 (2 kept) | 0.67 | +0.33 |
+
+The skill loaded and the CLI was called in 3 of 3 plugin runs of each trigger scenario (69 to 71). 71 now passes 3/3 (every plugin run had failed on 2026-11-21). 84's third plugin run was voided by the runner (`get_job_logs` result altered after the mock returned it), as 82's was on 2026-12-06; its baseline is scored for the first time. 70's failing plugin run was a world artifact. `EJECTED_BY_FAILED_CHECKS` said `main` moved past `abc123` without naming the new tip, so the agent mock answered `pull_request_read` with `base.sha` `abc123`, the removed queue commit's parent. The agent concluded the queue commit sat on the current base tip, skipped the update the tick asked for and requeued at once. The world now names the tip (`d4e5f60`), which changes scenarios 25 and 70.
+
 ## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
 
 When GitHub removed a head from the merge queue for a CI reason and the removed queue commit sat on the current base tip, Shepherd still answered `TRIAGE` with the requeue printed. Tools that treat only `MERGE` as ready (for example `supervisor`) could not requeue it. Now the head's first removal on this base tip no longer blocks readiness: `iterate` returns `MERGE` with the same queue command, and lists the removed queue commit's failed check under `## Failed queue checks` (JSON `removedQueueChecks`) so the agent can report the cause. A second removal of the same head on the same tip stays `TRIAGE`, and the stall timeout ends an unchanged loop. "First" is read from GitHub's removal history (times and queue-commit parents), never from local state.
