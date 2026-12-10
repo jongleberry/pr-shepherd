@@ -101,6 +101,14 @@ describe("main — clean dispatch", () => {
     expect(mockRunClean).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }));
   });
 
+  it("passes --force flag to runClean", async () => {
+    mockRunClean.mockResolvedValue(OK_RESULT);
+    await main(["node", "shepherd", "admin", "clean", "pr", "42", "--force"]);
+    expect(mockRunClean).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "pr", value: "42", force: true }),
+    );
+  });
+
   it("writes error to stderr and exits EX_USAGE for extra positional arguments", async () => {
     await main(["node", "shepherd", "admin", "clean", "pr", "42", "99"]);
     expect(getStderr()).toContain("too many positional");

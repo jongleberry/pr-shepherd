@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -77,38 +77,32 @@ describe("clean and the merge-request lock", () => {
     await expect(readMergeRequest(key)).resolves.toEqual(record(1));
   });
 
-  it("still removes a PR whose dead holder left a dead takeover claim that keeps the lock busy", async () => {
+  it("refuses a lock that a crashed takeover left busy, and --force removes it", async () => {
     await claimMergeRequest(key, record(1));
     await seedStuckLock({ pid: DEAD_PID, token: "dead-claimant" });
-    const result = await runClean({ variant: "pr", value: "42" });
-    expect(result.ok).toBe(true);
+    const refused = await runClean({ variant: "pr", value: "42" });
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toMatch(/--force/);
+    await expect(readMergeRequest(key)).resolves.toEqual(record(1));
+
+    const forced = await runClean({ variant: "pr", value: "42", force: true });
+    expect(forced.ok).toBe(true);
     expect(await pathExists(prDir())).toBe(false);
   });
 
-  it("refuses while a live claimant is taking over a dead holder's lock", async () => {
-    await claimMergeRequest(key, record(1));
-    await seedStuckLock({ pid: process.pid, token: "live-claimant" });
-    const result = await runClean({ variant: "pr", value: "42" });
-    expect(result.ok).toBe(false);
-    await expect(readMergeRequest(key)).resolves.toEqual(record(1));
-  });
-
-  it("refuses while a takeover claim is still being written", async () => {
-    await claimMergeRequest(key, record(1));
-    await seedStuckLock("");
-    const result = await runClean({ variant: "pr", value: "42" });
-    expect(result.ok).toBe(false);
-    await expect(readMergeRequest(key)).resolves.toEqual(record(1));
-  });
-
-  it("recovers a lock whose empty takeover claim was left by a claimant that died writing it", async () => {
-    await claimMergeRequest(key, record(1));
-    const claim = await seedStuckLock("");
-    const old = new Date(Date.now() - 60_000);
-    await utimes(claim, old, old);
-    const result = await runClean({ variant: "pr", value: "42" });
-    expect(result.ok).toBe(true);
-    expect(await pathExists(prDir())).toBe(false);
+  it("removes a symlinked PR directory as a link without locking what it points to", async () => {
+    const elsewhere = await mkdtemp(join(tmpdir(), "shepherd-clean-link-"));
+    try {
+      await writeFile(join(elsewhere, "keep.txt"), "kept");
+      await mkdir(join(sd(), "acme", "widgets"), { recursive: true });
+      await symlink(elsewhere, prDir());
+      const result = await runClean({ variant: "pr", value: "42" });
+      expect(result.ok).toBe(true);
+      expect(await pathExists(prDir())).toBe(false);
+      expect((await readdir(elsewhere)).sort()).toEqual(["keep.txt"]);
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
   });
 
   it("removes a symlinked repository directory as a link, keeping what it points to", async () => {

@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { lstat, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { resolvePrStatePath } from "../state/base.mts";
-import { withMergeRequestLocks } from "../state/merge-request-locks.mts";
+import { MERGE_REQUEST_LOCK_FILE, withMergeRequestLocks } from "../state/merge-request-lock.mts";
 
 type Key = { owner: string; repo: string; pr: number };
 
 interface Plan {
   /** PR state directories, each removed under its merge-request lock. */
   prs: Array<{ key: Key; path: string }>;
-  /** Everything else found: files, stack and worktree directories. */
+  /** Everything else found: files, links, stack and worktree directories. */
   others: string[];
   /** Owner, repository and base directories, deepest first, removed only once empty. */
   parents: string[];
@@ -33,13 +33,14 @@ function prKey(segments: string[]): Key | null {
 /**
  * Lists what `target` holds, as found now. A PR directory created later is not listed, so it is
  * left alone: removing a parent only once it is empty never takes state that arrived meanwhile.
+ * A symlink is removed as a link; what it points to is not this state.
  */
 async function plan(base: string, target: string, into: Plan): Promise<Plan> {
   const segments = relative(base, target).split(sep).filter(Boolean);
   const key = prKey(segments);
-  if (key) into.prs.push({ key, path: target });
-  // A symlink is removed as a link: its target's contents are not this state.
-  else if (segments.length >= 3 || (await lstat(target)).isSymbolicLink()) into.others.push(target);
+  if ((await lstat(target)).isSymbolicLink()) into.others.push(target);
+  else if (key) into.prs.push({ key, path: target });
+  else if (segments.length >= 3) into.others.push(target);
   else {
     const entries = await readdir(target, { withFileTypes: true });
     for (const entry of entries) {
@@ -52,45 +53,58 @@ async function plan(base: string, target: string, into: Plan): Promise<Plan> {
   return into;
 }
 
+interface Removal {
+  /** Moved-aside copies to delete once the locks are released. */
+  aside: string[];
+  /** PR directories emptied in place, to remove once the locks are released if still empty. */
+  emptied: string[];
+}
+
 /**
- * Renames a PR directory out of its state path in one step and returns where it went, so a merge
- * request that starts once the lock is released finds a fresh directory. When the rename is
- * refused, the directory is removed in place, still under the lock, and nothing is returned.
+ * Renames a PR directory out of its state path in one step, so a merge request that starts once
+ * the lock is released finds a fresh directory. When the rename is refused, empties it in place
+ * instead, keeping the lock file so that no other process can take the lock before release.
  */
-async function moveAside(path: string): Promise<string | null> {
+async function moveAside(path: string, into: Removal): Promise<void> {
   const aside = `${path}.removing-${randomUUID()}`;
   try {
     await rename(path, aside);
-    return aside;
+    into.aside.push(aside);
   } catch {
-    await rm(path, { recursive: true, force: true });
-    return null;
+    const names = await readdir(path);
+    for (const name of names.filter((n) => n !== MERGE_REQUEST_LOCK_FILE))
+      await rm(join(path, name), { recursive: true, force: true });
+    into.emptied.push(path);
   }
 }
 
 /**
- * Removes `target` while holding the merge-request lock of every PR found under it, so no request
- * is between its generation check and its write. Throws, removing nothing, when a lock stays busy.
+ * Removes `target`. Unless `force` is set, it holds the merge-request lock of every PR found
+ * under it while it moves that PR's state away, so no request is between its generation check and
+ * its write; it throws, removing nothing, when any of those locks is busy. `force` removes without
+ * the locks, the recovery for a lock that a crashed process left busy.
  */
-export async function removeUnderLocks(base: string, target: string): Promise<void> {
+export async function removeUnderLocks(base: string, target: string, force = false): Promise<void> {
   const { prs, others, parents } = await plan(base, target, { prs: [], others: [], parents: [] });
-  const moved = await withMergeRequestLocks(
-    prs.map((p) => p.key),
-    async () => {
-      const aside: string[] = [];
-      for (const { path } of prs) {
-        const to = await moveAside(path);
-        if (to) aside.push(to);
-      }
-      return aside;
-    },
-  );
-  if (!moved.ok) {
-    const { owner, repo, pr } = moved.busy;
-    throw new Error(
-      `a live process holds the merge-request lock of ${owner}/${repo}#${pr}, so nothing was removed. Rerun this command after that merge request settles.`,
+  let removal: Removal = { aside: prs.map((p) => p.path), emptied: [] };
+  if (!force) {
+    const moved = await withMergeRequestLocks(
+      prs.map((p) => p.key),
+      async () => {
+        const into: Removal = { aside: [], emptied: [] };
+        for (const { path } of prs) await moveAside(path, into);
+        return into;
+      },
     );
+    if (!moved.ok) {
+      const { owner, repo, pr } = moved.busy;
+      throw new Error(
+        `the merge-request lock of ${owner}/${repo}#${pr} is busy, so nothing was removed. Rerun this command once that merge request settles. If a crashed process left the lock behind, rerun with --force, which removes the state without the lock.`,
+      );
+    }
+    removal = moved.value;
   }
-  for (const path of [...moved.value, ...others]) await rm(path, { recursive: true, force: true });
-  for (const path of parents) await rmdir(path).catch(() => {});
+  for (const path of [...removal.aside, ...others])
+    await rm(path, { recursive: true, force: true });
+  for (const path of [...removal.emptied, ...parents]) await rmdir(path).catch(() => {});
 }

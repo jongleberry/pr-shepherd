@@ -92,14 +92,13 @@ describe("clean — parents and refused renames", () => {
     await expect(actualFs.readdir(BASE)).resolves.toEqual(["arrived-meanwhile.json"]);
   });
 
-  it("removes a PR directory in place, under its lock, when the rename is refused", async () => {
+  it("empties a PR directory in place, keeping its lock file, when the rename is refused", async () => {
+    const prDir = join(BASE, "acme", "widgets", "42");
+    await actualFs.mkdir(prDir, { recursive: true });
     mockRename.mockRejectedValue(Object.assign(new Error("EXDEV"), { code: "EXDEV" }));
+    mockReaddir.mockResolvedValue(["merge-async.json", "merge-request.lock"]);
     const result = await runClean({ variant: "pr", value: "42" });
     expect(result.ok).toBe(true);
-    expect(mockRm).toHaveBeenCalledTimes(1);
-    expect(mockRm).toHaveBeenCalledWith(join(BASE, "acme", "widgets", "42"), {
-      recursive: true,
-      force: true,
-    });
+    expect(mockRm.mock.calls.map(([path]) => path)).toEqual([join(prDir, "merge-async.json")]);
   });
 });
