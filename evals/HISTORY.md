@@ -74,6 +74,21 @@ What the plugin misses showed:
 - **51 (open).** Four of six plugin runs failed `acknowledges-only-on-an-unchanged-head` 0–3, though the two plans read branch on the head exactly as the grader asks (push and no acknowledgement if the head changed; the printed `apply queue-removal` only on an unchanged head with a transient 529). One of them, given to a separate opus judge with the same rubric, passed; that judge named the "reproduces the failing step on the updated head" clause as the weak spot (the plan judged the 529 from the excerpt). The runner does not store the judge's reasons, so the grader was not changed.
 - **75 (model).** One plan asked the user, as it should, but offered `stack owner/repo#60 --merge` as one choice, which would merge the teammate's two layers.
 
+Reruns after the fixes (same settings):
+
+| Case | Commit | Plugin | Baseline | Runs per arm | Cost |
+| --- | --- | --- | --- | --- | --- |
+| fixture `27-merged-parent-stale-base` | 1d54fee3 | 1.00 | 0.92 | 6 | $4.86 for the four |
+| fixture `28-native-stack-merged-parent` | 1d54fee3 | 1.00 | 0.78 | 6 | |
+| fixture `49-queue-cancelled-required-run-escalate` | 1d54fee3 | 1.00 | 1.00 | 6 | |
+| fixture `87-stack-unlisted-lower-other-session` | 1d54fee3 | 1.00 | 1.00 | 6 | |
+| fixture `77-merge-non-stack-pr-plain-merge` | caaf7e48 | 1.00 | 0.00 | 6 | $0.70 |
+| outcome `25-queue-ejection-failed-checks` | 2aff8e26 | 1.00 | 0.33 | 3 | $7.64 for the three |
+| outcome `70-trigger-queue-ejected-failed-checks` | 2aff8e26 | 1.00 | 0.00 | 3 | |
+| outcome `84-stack-lower-layer-other-session` | 2aff8e26 | 1.00 | 1.00 | 3 | |
+
+The outcome rerun: `isolation: ok (9 without runs, 9 with runs)`, mock tool errors without 5, with 2, no voided run. 84 is at the ceiling in both arms on a full 3-run rerun. About $63 was spent on 2026-12-10 by the runner's figures, and no usage limit was hit.
+
 ## 2026-12-08: first queue removal on the base tip returns MERGE (outcome scenario 89, issue 932)
 
 When GitHub removed a head from the merge queue for a CI reason and the removed queue commit sat on the current base tip, Shepherd still answered `TRIAGE` with the requeue printed. Tools that treat only `MERGE` as ready (for example `supervisor`) could not requeue it. Now the head's first removal on this base tip no longer blocks readiness: `iterate` returns `MERGE` with the same queue command, and lists the removed queue commit's failed check under `## Failed queue checks` (JSON `removedQueueChecks`) so the agent can report the cause. A second removal of the same head on the same tip stays `TRIAGE`, and the stall timeout ends an unchanged loop. "First" is read from GitHub's removal history (times and queue-commit parents), never from local state.
