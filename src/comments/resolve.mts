@@ -313,8 +313,8 @@ async function publishLandedReplies(
       `Replies may have joined pending review ${named}, which is empty or holds text pr-shepherd did not write, so Shepherd left it unpublished.`,
     );
     steps.push(
-      `Ask the user to submit or discard pending review ${named} on GitHub; do not do either yourself.`,
-      "Do not resend the replied threads listed above: those replies are written.",
+      `Ask the user to submit pending review ${named} on GitHub, which publishes the replies in it; do not submit or discard it yourself.`,
+      "If the user submits it, do not resend the replied threads listed above. If the user discards it instead, the replies in it are deleted: rerun this command with the replied threads listed above.",
     );
   }
   if (after.stuck.length || (after.error !== undefined && !after.published.length)) {
