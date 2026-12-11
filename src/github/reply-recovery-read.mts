@@ -10,12 +10,22 @@ import { mapPool } from "../util/pool.mts";
 
 export interface ReplyEvidence {
   viewer: string;
-  comments: Array<{ id: string; body: string; author: string | null }>;
+  /**
+   * `pending` marks a comment GitHub reports in a pending review: only this login can see it, and
+   * discarding the review deletes it. REST evidence carries no state, so it is never set there.
+   */
+  comments: Array<{ id: string; body: string; author: string | null; pending?: true }>;
 }
 interface Page {
   totalCount: number;
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
-  nodes: Array<{ id: string; databaseId: number; body: string; author: { login: string } | null }>;
+  nodes: Array<{
+    id: string;
+    databaseId: number;
+    body: string;
+    state?: string;
+    author: { login: string } | null;
+  }>;
 }
 interface Node {
   id: string;
@@ -32,7 +42,7 @@ export const REPLY_EVIDENCE_THREAD_SELECTION = `... on PullRequestReviewThread {
     comments(first: 100, after: $cursor) {
       totalCount
       pageInfo { hasNextPage endCursor }
-      nodes { id databaseId body author { login } }
+      nodes { id databaseId body state author { login } }
     }
   }`;
 const QUERY = `query ReplyRecoveryEvidence($ids: [ID!]!, $cursor: String) {
@@ -92,7 +102,12 @@ export async function threadReplyEvidence(
       )
         throw new Error("Reply recovery comment is incomplete");
       seenIds.add(comment.id);
-      comments.push({ id: comment.id, body: comment.body, author: comment.author?.login ?? null });
+      comments.push({
+        id: comment.id,
+        body: comment.body,
+        author: comment.author?.login ?? null,
+        ...(comment.state === "PENDING" && { pending: true as const }),
+      });
     }
     if (!node.comments.pageInfo.hasNextPage && comments.length === total)
       return { viewer, comments };

@@ -13,17 +13,19 @@ const BATCH = 10;
  * sessions opt in (`--adopt-existing-replies`) to checking it before posting. Direct apply
  * requests never run this scan. A failed read never blocks the reply: it only means this
  * safeguard had nothing to say. A batch fully covered by `preloaded` evidence (the
- * apply-review preflight, read with no wait since) skips its read.
+ * apply-review preflight, read with no wait since) skips its read. A matching reply GitHub reports
+ * in this login's pending review is returned in `inDraft` instead: it is not published (issue 948).
  */
 export async function findExistingReplies(
   context: { repo: RepoInfo; pr: number },
   ids: readonly string[],
   message: string,
   preloaded?: Map<string, ReplyEvidence>,
-): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const marked = addPrShepherdMarker(message);
+): Promise<{ found: string[]; inDraft: string[] }> {
   const found: string[] = [];
+  const inDraft: string[] = [];
+  if (ids.length === 0) return { found, inDraft };
+  const marked = addPrShepherdMarker(message);
   for (let offset = 0; offset < ids.length; offset += BATCH) {
     const batch = ids.slice(offset, offset + BATCH);
     try {
@@ -38,12 +40,12 @@ export async function findExistingReplies(
           last?.body === marked &&
           last.author?.toLowerCase() === item.viewer.toLowerCase()
         ) {
-          found.push(id);
+          (last.pending ? inDraft : found).push(id);
         }
       }
     } catch {
       /* Evidence is advisory here; the normal reply path still runs. */
     }
   }
-  return found;
+  return { found, inDraft };
 }

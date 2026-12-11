@@ -15,12 +15,25 @@ export interface Fixture {
   /** This login's pending reviews, as the preflight counts them. */
   pendingReviews: number;
   failMutation: boolean;
+  /** Fail the recovery read that settles recorded reply intents. */
+  failRecovery?: boolean;
   replied: boolean;
+  /** GitHub's `state` for the reply, when set: `PENDING` puts it in this login's draft. */
+  replyState?: string;
+  /** The reply's text after the user edits it; the marked message when unset. */
+  replyBody?: string;
   /** Thread id -> comment count; more than 100 pages the comments connection. */
   threads: Record<string, number>;
 }
 
-function threadNode(id: string, count: number, cursor: string | null, replied: boolean) {
+function threadNode(
+  id: string,
+  count: number,
+  cursor: string | null,
+  replied: boolean,
+  replyState?: string,
+  replyBody?: string,
+) {
   const all = Array.from({ length: count }, (_, index) =>
     comment(index + 1, index ? 1 : undefined),
   );
@@ -30,8 +43,9 @@ function threadNode(id: string, count: number, cursor: string | null, replied: b
       ? [
           {
             ...comment(9999, 1),
-            body: addPrShepherdMarker(message),
+            body: replyBody ?? addPrShepherdMarker(message),
             user: { login: "agent", type: "User" },
+            ...(replyState && { state: replyState }),
           },
         ]
       : []),
@@ -50,6 +64,7 @@ function threadNode(id: string, count: number, cursor: string | null, replied: b
         id: item.node_id,
         databaseId: item.id,
         body: item.body,
+        ...("state" in item && { state: item.state }),
         author: { login: item.user.login },
       })),
     },
@@ -78,6 +93,8 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
               fixture.threads[id]!,
               (variables.cursor as string) ?? null,
               fixture.replied,
+              fixture.replyState,
+              fixture.replyBody,
             )
           : null,
       );
@@ -98,6 +115,9 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
         });
     } else if (name === "GetPrHeadSha")
       send({ repository: { pullRequest: { headRefOid: fixture.polledHead ?? fixture.head } } });
+    else if (name === "ReviewUnresolvedThreads") send({ repository: null });
+    else if (name === "ReplyRecoveryEvidence" && fixture.failRecovery)
+      response.end('{"data":null,"errors":[{"message":"Something went wrong"}]}');
     else if (name === "ReplyRecoveryEvidence" || name === "ReplyThreadTranscripts")
       send({ viewer: { login: "agent" }, nodes: nodes(variables.ids) });
     else if (name === "ReplyThreadComments")
@@ -107,6 +127,8 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
           fixture.threads[variables.id as string]!,
           variables.cursor as string,
           fixture.replied,
+          fixture.replyState,
+          fixture.replyBody,
         ),
       });
     else if (name === "BulkApply") {
@@ -127,6 +149,8 @@ export function applyReview(
   replyThreadIds: string[],
   requireSha?: string,
   adoptExistingReplies?: boolean,
+  resolveThreadIds?: string[],
+  other?: { minimizeCommentIds?: string[]; dismissReviewIds?: string[] },
 ) {
   return runWithGithubTransport("graphql", () =>
     runResolveMutate({
@@ -137,6 +161,8 @@ export function applyReview(
       dismissMessage: message,
       ...(requireSha && { requireSha }),
       ...(adoptExistingReplies && { adoptExistingReplies }),
+      ...(resolveThreadIds && { resolveThreadIds }),
+      ...other,
     }),
   );
 }

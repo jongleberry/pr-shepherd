@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe("findExistingReplies", () => {
   it("does nothing with no ids", async () => {
-    expect(await findExistingReplies(ctx, [], message)).toEqual([]);
+    expect(await findExistingReplies(ctx, [], message)).toEqual({ found: [], inDraft: [] });
     expect(mockRead).not.toHaveBeenCalled();
   });
 
@@ -36,7 +36,10 @@ describe("findExistingReplies", () => {
         ["T4", evidence(addPrShepherdMarker(message), null)],
       ]),
     );
-    expect(await findExistingReplies(ctx, ["T1", "T2", "T3", "T4", "T5"], message)).toEqual(["T1"]);
+    expect(await findExistingReplies(ctx, ["T1", "T2", "T3", "T4", "T5"], message)).toEqual({
+      found: ["T1"],
+      inDraft: [],
+    });
   });
 
   it("batches in tens and survives a failed read", async () => {
@@ -44,7 +47,7 @@ describe("findExistingReplies", () => {
     mockRead
       .mockRejectedValueOnce(new Error("boom"))
       .mockResolvedValueOnce(new Map([["T10", evidence(addPrShepherdMarker(message), "bot")]]));
-    expect(await findExistingReplies(ctx, ids, message)).toEqual(["T10"]);
+    expect(await findExistingReplies(ctx, ids, message)).toEqual({ found: ["T10"], inDraft: [] });
     expect(mockRead).toHaveBeenCalledTimes(2);
   });
 });

@@ -15,7 +15,7 @@ registerHooks();
 
 beforeEach(() => {
   mockFind.mockReset();
-  mockFind.mockResolvedValue(["t-1"]);
+  mockFind.mockResolvedValue({ found: ["t-1"], inDraft: [] });
 });
 
 afterEach(() => {

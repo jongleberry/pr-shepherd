@@ -83,9 +83,13 @@ describe("uncertain reply transport and durable outcome boundaries", () => {
         assertReplyOutcomeKnown(context, [opaque, second], message),
       ),
     ).rejects.toThrow("uncertain");
+    // Issue 947: the adopted reply is read again, so a discarded draft cannot hide behind it.
     const reads = wire.requests.length;
-    expect(await assertReplyOutcomeKnown(context, [opaque], message)).toEqual([opaque]);
-    expect(wire.requests).toHaveLength(reads);
+    expect(await assertReplyOutcomeKnown(context, [opaque], message)).toEqual({
+      adopted: [opaque],
+      inDraft: [],
+    });
+    expect(wire.requests).toHaveLength(reads + 1);
   });
 
   it("reports every undecidable uncertain thread in one error", async () => {
