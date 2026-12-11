@@ -32,6 +32,7 @@ export function formatMutateResult(result: ResolveResult): string {
   const lines: string[] = [];
   if (result.sessionRefusal)
     lines.push(`Stopped: GitHub session access refused — ${result.sessionRefusal}`);
+  if (result.pendingReview) lines.push("Stopped: this login holds a pending review on this PR");
   pushIds(lines, "Replied to threads", result.repliedThreads);
   pushIds(lines, "Resolved threads", result.resolvedThreads);
   pushIds(lines, "Minimized comments", result.minimizedComments);
@@ -40,9 +41,11 @@ export function formatMutateResult(result: ResolveResult): string {
   if (rateLimit) lines.push(rateLimit);
   const pendingReason = result.sessionRefusal
     ? "session access"
-    : result.rateLimit
-      ? "rate limit"
-      : "an earlier error";
+    : result.pendingReview
+      ? "a pending review"
+      : result.rateLimit
+        ? "rate limit"
+        : "an earlier error";
   pushIds(lines, `Not replied due to ${pendingReason}`, result.unrepliedThreads);
   pushIds(lines, `Not resolved due to ${pendingReason}`, result.unresolvedThreads);
   pushIds(lines, `Not minimized due to ${pendingReason}`, result.unminimizedComments);

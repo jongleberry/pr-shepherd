@@ -169,7 +169,7 @@ A proxy session refusal stops the current review batch and every later `apply` o
 
 Retrying an uncertain GraphQL reply reconciles a fresh transcript against pre-write evidence; see [uncertain reply recovery](comments.md#recovering-an-uncertain-reply).
 
-When the caller holds a pending review on the PR, the batch stops: replies would join that review, where only the caller sees them. `errors` says why, and the instructions hand the PR to the user. See [replies that join a pending review](comments.md#replies-that-join-a-pending-review).
+When the caller holds a pending review on the PR, the batch stops: replies would join that review, where only the caller sees them. The result sets `pendingReview: true`, `errors` says why, the instructions hand the PR to the user, and `apply` runs no later operation, as after a session refusal. See [replies that join a pending review](comments.md#replies-that-join-a-pending-review).
 
 ### `getJournal`
 

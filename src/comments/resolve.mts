@@ -39,6 +39,8 @@ export interface ResolveResult {
   instructions?: string[];
   /** IDs GitHub denied (403/404); Shepherd omits them from later commands until edited. */
   deniedIds?: string[];
+  /** This login holds a pending review on the PR: the batch stopped, and the PR is the user's. */
+  pendingReview?: true;
   unrepliedThreads?: string[];
   unresolvedThreads?: string[];
   unminimizedComments?: string[];
@@ -139,6 +141,7 @@ export async function applyResolveOptions(
     result.errors.push(
       "Nothing was sent: this login holds a pending review on this PR, and GitHub would add these replies to it, where only this login can see them.",
     );
+    result.pendingReview = true;
     result.instructions = [...PENDING_REVIEW_HANDOFF];
     return result;
   }
@@ -186,6 +189,7 @@ export async function applyResolveOptions(
       "Rerun Shepherd with the same options and continue from its output.",
     ];
   if (landing.pending.length || landing.refused.length) {
+    result.pendingReview = true;
     if (landing.pending.length)
       result.errors.push(
         `GitHub added the replies to ${landing.pending.join(", ")} to this login's pending review on this PR, where only this login can see them.`,

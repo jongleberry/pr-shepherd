@@ -97,6 +97,15 @@ describe("formatMutateResult", () => {
     expect(output).not.toContain("due to rate limit");
   });
 
+  it("renders a pending-review stop with the IDs it left pending", () => {
+    const output = formatMutateResult(
+      makeResult({ pendingReview: true, unrepliedThreads: ["thread-1"] }),
+    );
+
+    expect(output).toContain("Stopped: this login holds a pending review on this PR");
+    expect(output).toContain("Not replied due to a pending review: thread-1");
+  });
+
   it("does not label non-rate-limit pending ids as rate limited", () => {
     const output = formatMutateResult(
       makeResult({

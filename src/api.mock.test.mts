@@ -513,6 +513,29 @@ describe("public API", () => {
     expect(mockRunMarkFilesAsViewed).not.toHaveBeenCalled();
   });
 
+  it("stops later apply operations when review mutations met a pending review", async () => {
+    const result = {
+      repliedThreads: [],
+      resolvedThreads: [],
+      minimizedComments: [],
+      dismissedReviews: [],
+      errors: ["Nothing was sent: this login holds a pending review on this PR."],
+      pendingReview: true as const,
+      unrepliedThreads: ["PRRT_pending"],
+    };
+    mockRunResolveMutate.mockResolvedValue(result);
+    const response = await createPrShepherd().apply({
+      pr: 7,
+      operations: [
+        { type: "review_mutations", replyThreadIds: ["PRRT_pending"], message: "Done" },
+        { type: "review_mutations", resolveThreadIds: ["PRRT_pending"] },
+      ],
+    });
+
+    expect(response).toEqual({ operations: [{ type: "review_mutations", result }] });
+    expect(mockRunResolveMutate).toHaveBeenCalledTimes(1);
+  });
+
   it("runs every operation in order and builds suggestion patches in the configured cwd", async () => {
     mockRunResolveMutate.mockResolvedValue({ resolvedThreads: ["PRRT_one"] });
     mockRunMarkFilesAsViewed.mockResolvedValue({ markedPaths: ["src/api.mts"] });

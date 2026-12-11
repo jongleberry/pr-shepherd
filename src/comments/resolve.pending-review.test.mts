@@ -73,6 +73,7 @@ describe("a PR where this login holds a pending review", () => {
     expect(result.undismissedReviews).toEqual(["PRR_old"]);
     expect(result.unminimizedComments).toEqual(["IC_old"]);
     expect(result.errors.some((error) => error.startsWith("Nothing was sent"))).toBe(true);
+    expect(result.pendingReview).toBe(true);
     expect(handsOff(result.instructions)).toBe(true);
   });
 
