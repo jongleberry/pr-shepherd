@@ -200,7 +200,7 @@ export async function applyResolveOptions(
         `GitHub refused the replies to ${landing.refused.join(", ")} because this login holds a pending review on this PR.`,
       );
     // A thread resolved in the same request stays resolved if the review is discarded, and
-    // Shepherd would not ask for its reply again.
+    // Shepherd would not ask for its reply again: reopening it does not resurface a seen thread.
     const resolvedToo = landing.pending.filter((id) => result.resolvedThreads.includes(id));
     result.instructions = [
       ...PENDING_REVIEW_HANDOFF,
@@ -211,7 +211,7 @@ export async function applyResolveOptions(
         : []),
       ...(resolvedToo.length
         ? [
-            `Tell the user that this command also resolved ${resolvedToo.join(", ")}: if they discard the review, those threads stay resolved with no visible reply, so they should reopen them before shepherding resumes.`,
+            `Tell the user that this command also resolved ${resolvedToo.join(", ")}: if they discard the review, those threads stay resolved with no visible reply and Shepherd will not ask for the replies again, so they should submit the review, or post those replies themselves.`,
           ]
         : []),
     ];
