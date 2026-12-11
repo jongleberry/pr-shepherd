@@ -44,7 +44,7 @@ export async function withUnboundHeads(
 ): Promise<ApplyMergeResult> {
   if (result.status !== "pending" && result.status !== "enqueued") return result;
   const record = await readMergeRequest(key).catch(() => null);
-  const unbound = record?.stackHeads?.filter((head) => head.pr !== result.pr) ?? [];
+  const unbound = record?.stackHeads?.filter((head) => head.pr !== result.pr && !head.merged) ?? [];
   if (unbound.length === 0) return result;
   return {
     ...result,

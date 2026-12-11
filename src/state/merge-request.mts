@@ -32,7 +32,7 @@ export interface MergeRequestRecord {
   /** Changes on every readable status write, so an older refused read can tell it was overtaken. */
   statusRevision?: string;
   /** Native-stack heads validated at submission, kept even without an `expectedStack`. */
-  stackHeads?: Array<{ pr: number; headRefOid: string }>;
+  stackHeads?: Array<{ pr: number; headRefOid: string; merged?: true }>;
 }
 type Key = { owner: string; repo: string; pr: number };
 export const mergeRequestPath = (key: Key) => resolvePrStatePath(key, "merge-async.json");

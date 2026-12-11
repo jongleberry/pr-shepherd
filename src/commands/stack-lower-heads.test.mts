@@ -130,6 +130,17 @@ describe("lower-layer heads at submission and resume", () => {
     expect(resumed.uncertain).toBeUndefined();
   });
 
+  it("leaves a merged predecessor GitHub still lists out of the unbound heads", async () => {
+    const fixture = await stackedServer();
+    fixture.bottomState = "closed";
+    fixture.bottomMergedAt = "2026-12-10T00:00:00Z";
+    fixture.upperBaseName = "main";
+    await certify([102]);
+    const result = await apply();
+    expect(result).toMatchObject({ status: "pending" });
+    expect(result).not.toHaveProperty("unbound_heads");
+  });
+
   it("names the lower heads GitHub does not bind, on submission and on resume", async () => {
     await stackedServer();
     await certify([101, 102]);

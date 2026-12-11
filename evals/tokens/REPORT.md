@@ -10,7 +10,7 @@ Change in cost when an agent uses pr-shepherd instead of a baseline. A negative 
 - **Fixed vs. variable.** The skill and playbooks are 22% of pr-shepherd's PR-session cost and 18% of its stack-session cost; on variable cost alone it is −52% vs. gh in a PR session and −51% in a stack session.
 - **GitHub rate limit (assumed).** In a PR session pr-shepherd spends 33.3 GraphQL points and 3.8 REST requests; gh 96.2 and 15; MCP 11.4 and 82. GraphQL points −65% vs. gh and +192% vs. MCP; REST requests −75% and −95%.
 - **Waiting on CI, per hour.** pr-shepherd spends 60 GraphQL points on the GraphQL transport (one fingerprint hit per 60s poll) and about 180 REST requests on the REST transport (180 on cloud REST), whose conditional reads charge only the check reads CI changes; an unchanged wait (no CI running) costs 0 REST requests an hour (0 on cloud REST, the CCR thread read) and 4 GraphQL points (a reconcile every 15 minutes between free conditional REST detector reads). A `gh pr checks --watch` refresh costs 360 points; an MCP re-check about 120 requests.
-- **Event arm (informational, assumed, not gated).** A background `pr-shepherd wait` with ETag change detectors (#544). PR session: 21.3 (poll 33.3, gh 96.2, MCP 11.4) GraphQL points, 37.7 (poll 3.8, gh 15, MCP 82) REST requests, 23.7 (poll 15.3, gh 18.7, MCP 49) turns, 7,124 (poll 7,182, gh 27,170, MCP 72,537) tool tokens and 86,391 (poll 59,647, gh 97,672, MCP 255,542) ITE. Stack session: 8 (poll 11, gh 27, MCP 12) GraphQL points, 11 (poll 1, gh 6, MCP 74) REST requests, 12 (poll 8, gh 13, MCP 19) turns, 4,943 (poll 4,900, gh 5,133, MCP 9,478) tool tokens and 45,778 (poll 33,186, gh 56,002, MCP 83,549) ITE. Each of its 8.4 PR-session wakes (4 on a stack) adds a request to read the background start, so it spends more turns and tokens than the blocking poll. The hypothetical hosted webhook proxy spends 11.5 GraphQL points and 0 REST core of the user's token in a PR session (0 and 1 on a stack), on the agent's own mutations and reads.
+- **Event arm (informational, assumed, not gated).** A background `pr-shepherd wait` with ETag change detectors (#544). PR session: 21.3 (poll 33.3, gh 96.2, MCP 11.4) GraphQL points, 37.7 (poll 3.8, gh 15, MCP 82) REST requests, 23.7 (poll 15.3, gh 18.7, MCP 49) turns, 7,124 (poll 7,182, gh 27,170, MCP 72,537) tool tokens and 86,391 (poll 59,647, gh 97,672, MCP 255,542) ITE. Stack session: 8 (poll 11, gh 27, MCP 12) GraphQL points, 11 (poll 1, gh 6, MCP 74) REST requests, 12 (poll 8, gh 13, MCP 19) turns, 5,017 (poll 4,974, gh 5,133, MCP 9,478) tool tokens and 45,870 (poll 33,278, gh 56,002, MCP 83,549) ITE. Each of its 8.4 PR-session wakes (4 on a stack) adds a request to read the background start, so it spends more turns and tokens than the blocking poll. The hypothetical hosted webhook proxy spends 11.5 GraphQL points and 0 REST core of the user's token in a PR session (0 and 1 on a stack), on the agent's own mutations and reads.
 - **Idle waiting, per hour (assumed).** The poll arm's blocking `--until-terminal` call (the background mode, and the comparison that counts) spends 4 GraphQL points (a reconcile snapshot every 15 minutes; between them 8 conditional REST detectors per poll answer 304, 472 in the first hour, when no check is running; entering the wait seeds them once, 8 REST requests in that hour's total when each detector's resource fits one 100-entry page and more when one does not; a non-READY PR that skips them but whose `BatchPr` fits its first page, for example one with a thread holding a reply, spends 60 points an hour, and one past a first-page window (more than 20 threads, 100 comments or 100 reviews) more, since each poll also reads the further pages; a READY PR adds one REST mergeability read a poll) and no turn; the bounded foreground `--timeout 4.5m` mode, which the Waiting playbook uses for hosts without wake-on-exit, spends 75 points (it returns every 240s, after 5 ticks) and 15 wakes (15 turns, 53,640 ITE). The event arm spends 4 points on 4 reconcile snapshots and no REST (300 conditional requests, all 304), with 8 turns (26,460 ITE). The hypothetical proxy spends nothing of the user's token, with the same wakes.
 - **Losses: none pending.** `bench.mjs --check` fails on any loss not accepted as structural. 92 are accepted as structural, each with its reason: an owner decision or a floor no plan can beat (Accepted structural losses below).
 
@@ -106,7 +106,7 @@ Losses accepted with a written reason (pending-losses.json `structural`): an own
 | `stack-queue-wait` | REST core requests (cloud REST transport) | gh CLI | 60 | 1 | +5900% | Without GraphQL any plan reads the stack (a cold 200, which gh also pays) and then a 200 that sees the layers merge, at least 2 REST requests, and gh spends 1 (the stack lookup; its queue polls are GraphQL). |
 | `stack-merge` | REST core requests (REST transport) | gh CLI | 31 | 3 | +933% | Owner decision (#525): gh merges with the stack lookup, the `merge-async` PUT and one poll, 3 REST requests, without reading any layer's state; the floor without GraphQL is 2 (the cold stack lookup and the merge write). pr-shepherd's REST stack tick reads each layer's snapshot (check suites, workflow runs and review state) before it prints the merge, and the owner keeps that snapshot rather than narrowing it to gh's reads. |
 | `stack-merge` | REST core requests (cloud REST transport) | gh CLI | 31 | 3 | +933% | Owner decision (#525): gh merges with the stack lookup, the `merge-async` PUT and one poll, 3 REST requests, without reading any layer's state; the floor without GraphQL is 2 (the cold stack lookup and the merge write). pr-shepherd's REST stack tick reads each layer's snapshot (check suites, workflow runs and review state) before it prints the merge, and the owner keeps that snapshot rather than narrowing it to gh's reads. |
-| `chars-per-token:session:stack` | tool tokens | gh CLI | 7,119 | 6,310 | +13% | Owner decision (2026-11-09): agents wrote their own gh and pr-shepherd polling loops and ran one Shepherd per PR, draining GraphQL quota. The skill description now covers watching a PR, PR status and merge-queue questions so the skill loads for them, and Dispatch and Recurrence make one batched Shepherd command the only poller. The always-loaded text puts setup a few tokens above this baseline. |
+| `chars-per-token:session:stack` | tool tokens | gh CLI | 7,232 | 6,310 | +15% | Owner decision (2026-11-09): agents wrote their own gh and pr-shepherd polling loops and ran one Shepherd per PR, draining GraphQL quota. The skill description now covers watching a PR, PR status and merge-queue questions so the skill loads for them, and Dispatch and Recurrence make one batched Shepherd command the only poller. The always-loaded text puts setup a few tokens above this baseline. |
 | `chars-per-token:review-thread` | cost (ITE) | gh CLI | 7,431 | 7,290 | +2% | Owner decision (2026-11-09): agents wrote their own gh and pr-shepherd polling loops, draining GraphQL quota. The skill description now covers watching a PR, PR status and merge-queue questions so the skill loads for them, and Recurrence makes Shepherd the only poller. The always-loaded text puts setup a few tokens above this baseline. |
 | `chars-per-token:review-thread` | tool tokens | gh CLI | 394 | 392 | +1% | Owner decision (2026-11-14): eval correctness first, token optimization later. The triage push step names the PR head so agents do not commit the review fix to the base branch (eval 29 plans checked out `main`); the extra words put this tick 2 tokens above the gh baseline. |
 | `chars-per-token:merge` | cost (ITE) | gh CLI | 7,255 | 7,190 | +1% | owner decision (2026-11-21, #808): the skill description sentence that makes the skill load after a queue ejection or removal (0 of 6 to 6 of 6 plugin runs) adds 56 tokens |
@@ -153,13 +153,13 @@ Weighted sum of the session's scenarios below, one-time setup included.
 
 | vs. baseline | tool calls | turns | tool tokens | cost (ITE) |
 | --- | --- | --- | --- | --- |
-| gh CLI | −58% | −38% | −5% | −41% |
+| gh CLI | −58% | −38% | −3% | −41% |
 | GitHub MCP | −81% | −58% | −48% | −60% |
-| GitHub MCP, eager tools | −81% | −56% | −41% | −68% |
+| GitHub MCP, eager tools | −81% | −56% | −40% | −68% |
 
 | arm | tool calls | turns | tool tokens | cost (ITE) | truncated calls |
 | --- | --- | --- | --- | --- | --- |
-| pr-shepherd | 14 | 8 | 4,900 | 33,186 | 0 |
+| pr-shepherd | 14 | 8 | 4,974 | 33,278 | 0 |
 | gh CLI | 33 | 13 | 5,133 | 56,002 | 0 |
 | GitHub MCP | 75 | 19 | 9,478 | 83,549 | 0 |
 | GitHub MCP, eager tools | 74 | 18 | 8,286 | 104,098 | 0 |
@@ -170,16 +170,16 @@ Fixed is setup (skill and playbooks, or MCP tool schemas) plus carrying it in co
 
 | arm | fixed tokens | fixed ITE | variable tokens | variable ITE | total ITE |
 | --- | --- | --- | --- | --- | --- |
-| pr-shepherd | 1,470 | 5,927 | 3,430 | 27,259 | 33,186 |
+| pr-shepherd | 1,470 | 5,927 | 3,504 | 27,351 | 33,278 |
 | gh CLI | 0 | 0 | 5,133 | 56,002 | 56,002 |
 | GitHub MCP | 1,192 | 6,731 | 8,286 | 76,818 | 83,549 |
 | GitHub MCP, eager tools | 0 | 27,280 | 8,286 | 76,818 | 104,098 |
 
 | vs. baseline | fixed ITE | variable tokens | variable ITE | total ITE |
 | --- | --- | --- | --- | --- |
-| gh CLI | +5,927 | −33% | −51% | −41% |
-| GitHub MCP | −804 | −59% | −65% | −60% |
-| GitHub MCP, eager tools | −21,353 | −59% | −65% | −68% |
+| gh CLI | +5,927 | −32% | −51% | −41% |
+| GitHub MCP | −804 | −58% | −64% | −60% |
+| GitHub MCP, eager tools | −21,353 | −58% | −64% | −68% |
 
 ## Scenarios
 
@@ -213,7 +213,7 @@ Each cell is `turns · tool tokens · cost (ITE)`. Saving columns compare cost.
 | `stack-setup` | 1 | 1 · 1,470 · 4,898 | 0 · 0 · 0 | 1 · 1,192 · 4,585 | n/a | +7% |
 | `stack-work` | 2 | 2 · 1,351 · 8,558 | 2 · 1,598 · 10,963 | 6 · 2,982 · 26,955 | −22% | −68% |
 | `stack-queue-wait` | 1 | 1 · 150 · 3,420 | 5 · 1,066 · 19,063 | 3 · 1,161 · 12,527 † | −82% | −73% |
-| `stack-merge` | 1 | 2 · 578 · 7,752 | 4 · 871 · 15,013 | 3 · 1,161 · 12,527 † | −48% | −38% |
+| `stack-merge` | 1 | 2 · 652 · 7,844 | 4 · 871 · 15,013 | 3 · 1,161 · 12,527 † | −48% | −37% |
 
 - ✂ marks a baseline call whose output the host truncated (Bash) or rejected (MCP).
 - † marks a baseline that cannot finish the step with its tools. Its cost covers only what it can do.
@@ -312,9 +312,9 @@ A local session where a background `pr-shepherd wait` replaces the blocking poll
 | Typical PR session | pr-shepherd polling | 33.3 | 3.8 | 15.3 | 15.3 | 7,182 | 59,647 |
 | Typical PR session | gh CLI | 96.2 | 15 | 18.7 | 36 | 27,170 | 97,672 |
 | Typical PR session | GitHub MCP | 11.4 | 82 | 49 | 88.3 | 72,537 | 255,542 |
-| Typical stack session | event | 8 | 11 | 12 | 14 | 4,943 | 45,778 |
-| Typical stack session | event, hosted webhook proxy (hypothetical) | 0 | 1 | 12 | 14 | 4,943 | 45,778 |
-| Typical stack session | pr-shepherd polling | 11 | 1 | 8 | 14 | 4,900 | 33,186 |
+| Typical stack session | event | 8 | 11 | 12 | 14 | 5,017 | 45,870 |
+| Typical stack session | event, hosted webhook proxy (hypothetical) | 0 | 1 | 12 | 14 | 5,017 | 45,870 |
+| Typical stack session | pr-shepherd polling | 11 | 1 | 8 | 14 | 4,974 | 33,278 |
 | Typical stack session | gh CLI | 27 | 6 | 13 | 33 | 5,133 | 56,002 |
 | Typical stack session | GitHub MCP | 12 | 74 | 19 | 75 | 9,478 | 83,549 |
 
@@ -365,10 +365,10 @@ The gated model above is deliberately simple: a 30k-token base context, a 1.25×
 | --- | --- | --- | --- | --- | --- |
 | gated model | 30,000 | 1.25× | 0 | −39% / −77% | −41% / −60% |
 | 1-hour cache write | 30,000 | 2× | 0 | −45% / −79% | −38% / −59% |
-| + measured output | 30,000 | 2× | 190 | −40% / −77% | −39% / −59% |
-| smaller context | 40,000 | 2× | 190 | −38% / −76% | −39% / −59% |
-| **central** | 60,000 | 2× | 190 | −34% / −75% | −39% / −59% |
-| **conservative** | 100,000 | 2× | 190 | −30% / −73% | −39% / −58% |
+| + measured output | 30,000 | 2× | 190 | −40% / −77% | −38% / −59% |
+| smaller context | 40,000 | 2× | 190 | −38% / −76% | −38% / −59% |
+| **central** | 60,000 | 2× | 190 | −34% / −75% | −38% / −59% |
+| **conservative** | 100,000 | 2× | 190 | −30% / −73% | −38% / −58% |
 | central + one cache expiry | 60,000 | 2× | 190 | −22% / −62% | −19% / −35% |
 | conservative + one cache expiry | 100,000 | 2× | 190 | −18% / −58% | −18% / −33% |
 
@@ -400,9 +400,9 @@ A baseline either fires every read in its first turn (parallel) or reads the PR'
 | Typical PR session | parallel | 59,647 | 108,756 | 267,263 |
 | Typical PR session | stateFirst | 59,647 | 123,572 | 278,800 |
 | Typical PR session | used | 59,647 | 97,672 | 255,542 |
-| Typical stack session | parallel | 33,186 | 56,002 | 83,549 |
-| Typical stack session | stateFirst | 33,186 | 56,002 | 83,549 |
-| Typical stack session | used | 33,186 | 56,002 | 83,549 |
+| Typical stack session | parallel | 33,278 | 56,002 | 83,549 |
+| Typical stack session | stateFirst | 33,278 | 56,002 | 83,549 |
+| Typical stack session | used | 33,278 | 56,002 | 83,549 |
 
 - State first was cheaper for `merged` (gh, MCP).
 
@@ -425,18 +425,18 @@ An arm that gains a truncated or rejected call at the measured ratios no longer 
 | Typical PR session | tool tokens | gh CLI | 2.26 / 2.53 | 10,518 | 37,003 | −72% |
 | Typical PR session | tool tokens | GitHub MCP | 3.5 for every arm | 4,352 | 22,161 | −80% |
 | Typical PR session | tool tokens | GitHub MCP | 2.26 / 2.53 (unmeasured) | 6,268 | 29,369 | −79% |
-| Typical stack session | cost (ITE) | gh CLI | 3.5 for every arm | 33,186 | 56,002 | −41% |
-| Typical stack session | cost (ITE) | gh CLI | 2.26 / 2.53 | 36,347 | 57,528 | −37% |
-| Typical stack session | cost (ITE) | GitHub MCP | 3.5 for every arm | 33,186 | 83,549 | −60% |
-| Typical stack session | cost (ITE) | GitHub MCP | 2.26 / 2.53 (unmeasured) | 36,347 | 86,528 | −58% |
-| Typical stack session | tool tokens | gh CLI | 3.5 for every arm | 4,900 | 5,133 | −5% |
-| Typical stack session | tool tokens | gh CLI | 2.26 / 2.53 | 7,119 | 6,310 | +13% |
-| Typical stack session | tool tokens | GitHub MCP | 3.5 for every arm | 4,900 | 9,478 | −48% |
-| Typical stack session | tool tokens | GitHub MCP | 2.26 / 2.53 (unmeasured) | 7,119 | 11,729 | −39% |
+| Typical stack session | cost (ITE) | gh CLI | 3.5 for every arm | 33,278 | 56,002 | −41% |
+| Typical stack session | cost (ITE) | gh CLI | 2.26 / 2.53 | 36,489 | 57,528 | −37% |
+| Typical stack session | cost (ITE) | GitHub MCP | 3.5 for every arm | 33,278 | 83,549 | −60% |
+| Typical stack session | cost (ITE) | GitHub MCP | 2.26 / 2.53 (unmeasured) | 36,489 | 86,528 | −58% |
+| Typical stack session | tool tokens | gh CLI | 3.5 for every arm | 4,974 | 5,133 | −3% |
+| Typical stack session | tool tokens | gh CLI | 2.26 / 2.53 | 7,232 | 6,310 | +15% |
+| Typical stack session | tool tokens | GitHub MCP | 3.5 for every arm | 4,974 | 9,478 | −48% |
+| Typical stack session | tool tokens | GitHub MCP | 2.26 / 2.53 (unmeasured) | 7,232 | 11,729 | −38% |
 
 Verdicts, per session and per scenario, that flip to a loss at the measured ratios. They are gated like any other loss, under `chars-per-token:` in `pending-losses.json`:
 
-- session:stack: tool tokens vs. gh CLI, 7,119 vs. 6,310 (#528)
+- session:stack: tool tokens vs. gh CLI, 7,232 vs. 6,310 (#528)
 - review-thread: cost (ITE) vs. gh CLI, 7,431 vs. 7,290 (#528)
 - review-thread: tool tokens vs. gh CLI, 394 vs. 392 (#528)
 - merge: cost (ITE) vs. gh CLI, 7,255 vs. 7,190 (#528)
