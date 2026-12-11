@@ -152,17 +152,32 @@ export async function applyResolveOptions(
     replyThreadIds,
     opts.dismissMessage ?? "",
   );
-  const adopted = [
-    ...known,
-    ...(opts.adoptExistingReplies
-      ? await findExistingReplies(
-          { repo, pr },
-          replyThreadIds.filter((id) => !known.includes(id)),
-          opts.dismissMessage ?? "",
-          preloadedEvidence,
-        )
-      : []),
-  ];
+  const scanned = opts.adoptExistingReplies
+    ? await findExistingReplies(
+        { repo, pr },
+        replyThreadIds.filter((id) => !known.adopted.includes(id) && !known.inDraft.includes(id)),
+        opts.dismissMessage ?? "",
+        preloadedEvidence,
+      )
+    : { found: [], inDraft: [] };
+  // Issue 948: a reply already sitting in this login's pending review is not published, so the
+  // batch stops before anything is sent, a resolve of that thread included.
+  const inDraft = [...known.inDraft, ...scanned.inDraft];
+  if (inDraft.length) {
+    setPendingOps(result, [
+      ...replyThreadIds.map((id) => ({ kind: "p" as const, id })),
+      ...resolveThreadIds.map((id) => ({ kind: "r" as const, id })),
+      ...dismissReviewIds.map((id) => ({ kind: "d" as const, id })),
+      ...minimizeCommentIds.map((id) => ({ kind: "m" as const, id })),
+    ]);
+    handOffPendingReview(
+      result,
+      { pending: inDraft, refused: [] },
+      `Nothing was sent: the earlier replies to ${inDraft.join(", ")} are in this login's pending review on this PR, where only this login can see them.`,
+    );
+    return result;
+  }
+  const adopted = [...known.adopted, ...scanned.found];
   result.repliedThreads.push(...adopted);
   trackAdoptedReplyThreads(result, adopted);
 
@@ -189,27 +204,32 @@ export async function applyResolveOptions(
       `GitHub denied ${result.deniedIds.map((id) => `\`${id}\``).join(", ")}. Shepherd omits ${result.deniedIds.length === 1 ? "it" : "them"} from later commands until edited, so do not retry, escalate, or route around ${result.deniedIds.length === 1 ? "it" : "them"}.`,
       "Rerun Shepherd with the same options and continue from its output.",
     ];
-  if (landing.pending.length || landing.refused.length) {
-    result.pendingReview = true;
-    if (landing.pending.length)
-      result.errors.push(
-        `GitHub added the replies to ${landing.pending.join(", ")} to this login's pending review on this PR, where only this login can see them.`,
-      );
-    if (landing.refused.length)
-      result.errors.push(
-        `GitHub refused the replies to ${landing.refused.join(", ")} because this login holds a pending review on this PR.`,
-      );
-    result.instructions = [
-      ...PENDING_REVIEW_HANDOFF,
-      ...(landing.pending.length
-        ? [
-            `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them, and discarding it deletes them, so to discard it, copy those replies first and post them on their threads afterwards.`,
-          ]
-        : []),
-    ];
-  }
+  if (landing.pending.length || landing.refused.length)
+    handOffPendingReview(
+      result,
+      landing,
+      `GitHub added the replies to ${landing.pending.join(", ")} to this login's pending review on this PR, where only this login can see them.`,
+    );
 
   return result;
+}
+
+/** Stop the batch and hand the PR to the user: replies met this login's pending review. */
+function handOffPendingReview(result: ResolveResult, landing: Landing, inDraft: string): void {
+  result.pendingReview = true;
+  if (landing.pending.length) result.errors.push(inDraft);
+  if (landing.refused.length)
+    result.errors.push(
+      `GitHub refused the replies to ${landing.refused.join(", ")} because this login holds a pending review on this PR.`,
+    );
+  result.instructions = [
+    ...PENDING_REVIEW_HANDOFF,
+    ...(landing.pending.length
+      ? [
+          `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them, and discarding it deletes them, so to discard it, copy those replies first and post them on their threads afterwards.`,
+        ]
+      : []),
+  ];
 }
 
 /**

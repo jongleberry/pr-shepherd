@@ -41,6 +41,18 @@ export interface GraphQlRequestOptions {
   allowPartialData?: boolean;
 }
 
+/**
+ * Reads of review-thread comments made with the user's token: GitHub includes this login's
+ * pending (unpublished) comments in them, so their response bodies stay out of the debug log.
+ */
+const UNPUBLISHED_COMMENT_READS = new Set([
+  "ApplyReviewPreflight",
+  "ReplyRecoveryEvidence",
+  "ReplyThreadTranscripts",
+  "ReplyThreadComments",
+]);
+const OMITTED_BODY = "(body not logged: it can hold this login's unpublished review comments)";
+
 function graphqlInner<T>(
   query: string,
   vars: Record<string, unknown>,
@@ -200,7 +212,9 @@ async function graphqlAttempt<T>(
       url,
       status: res.status,
       durationMs,
-      body: parsed,
+      ...(UNPUBLISHED_COMMENT_READS.has(/^\s*query\s+(\w+)/.exec(query)?.[1] ?? "")
+        ? { textBody: OMITTED_BODY }
+        : { body: parsed }),
       attempt: attempt > 1 ? attempt : undefined,
       authSource,
       rateLimit: rateLimit ?? undefined,

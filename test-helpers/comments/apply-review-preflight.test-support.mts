@@ -16,11 +16,19 @@ export interface Fixture {
   pendingReviews: number;
   failMutation: boolean;
   replied: boolean;
+  /** GitHub's `state` for the reply, when set: `PENDING` puts it in this login's draft. */
+  replyState?: string;
   /** Thread id -> comment count; more than 100 pages the comments connection. */
   threads: Record<string, number>;
 }
 
-function threadNode(id: string, count: number, cursor: string | null, replied: boolean) {
+function threadNode(
+  id: string,
+  count: number,
+  cursor: string | null,
+  replied: boolean,
+  replyState?: string,
+) {
   const all = Array.from({ length: count }, (_, index) =>
     comment(index + 1, index ? 1 : undefined),
   );
@@ -32,6 +40,7 @@ function threadNode(id: string, count: number, cursor: string | null, replied: b
             ...comment(9999, 1),
             body: addPrShepherdMarker(message),
             user: { login: "agent", type: "User" },
+            ...(replyState && { state: replyState }),
           },
         ]
       : []),
@@ -50,6 +59,7 @@ function threadNode(id: string, count: number, cursor: string | null, replied: b
         id: item.node_id,
         databaseId: item.id,
         body: item.body,
+        ...("state" in item && { state: item.state }),
         author: { login: item.user.login },
       })),
     },
@@ -78,6 +88,7 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
               fixture.threads[id]!,
               (variables.cursor as string) ?? null,
               fixture.replied,
+              fixture.replyState,
             )
           : null,
       );
@@ -107,6 +118,7 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
           fixture.threads[variables.id as string]!,
           variables.cursor as string,
           fixture.replied,
+          fixture.replyState,
         ),
       });
     else if (name === "BulkApply") {
@@ -127,6 +139,7 @@ export function applyReview(
   replyThreadIds: string[],
   requireSha?: string,
   adoptExistingReplies?: boolean,
+  resolveThreadIds?: string[],
 ) {
   return runWithGithubTransport("graphql", () =>
     runResolveMutate({
@@ -137,6 +150,7 @@ export function applyReview(
       dismissMessage: message,
       ...(requireSha && { requireSha }),
       ...(adoptExistingReplies && { adoptExistingReplies }),
+      ...(resolveThreadIds && { resolveThreadIds }),
     }),
   );
 }

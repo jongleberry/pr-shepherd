@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { mkdir, writeFile } from "../state/guarded-fs.mts";
+import { mkdir, unlink, writeFile } from "../state/guarded-fs.mts";
 import { dirname } from "node:path";
 import { resolvePrStatePath } from "../state/base.mts";
 import { resolveRestThreadRoot } from "../github/rest-identities.mts";
@@ -45,41 +45,48 @@ function uncertainMessage(undecided: { id: string; command: string }[]): string 
   );
 }
 
+interface IntentRecord {
+  id: string;
+  message: string;
+  viewer?: string;
+  beforeIds?: string[];
+  /** The recovered reply, confirmed published. */
+  adoptedCommentId?: string;
+  /** The recovered reply was last seen in this login's pending review (issue 947). */
+  seenInDraft?: true;
+}
+
+/** What the recorded intents say about each requested reply. */
+export interface ReplyOutcomes {
+  /** Published: count as replied, send nothing. */
+  adopted: string[];
+  /** In this login's pending review: send nothing, and hand the PR to the user. */
+  inDraft: string[];
+}
+
+/**
+ * Settle every recorded intent against complete thread evidence before anything is sent. A reply
+ * found once is checked again on each run, because a pending review that held it may since have
+ * been discarded, which deletes it (issue 947). One new reply by this login with the marked body
+ * decides: published is adopted, in a draft stops the batch. No such reply, after one was seen
+ * before, means it was deleted, so the record is removed and the reply is sent again. Any other
+ * outcome stays undecided and throws, unless a reply in a draft already stops the batch.
+ */
 export async function assertReplyOutcomeKnown(
   context: ReplyContext,
   ids: string[],
   message: string,
-): Promise<string[]> {
+): Promise<ReplyOutcomes> {
   await prepareUnmappedIntents(context, ids, message, paths);
-  const pending = new Map<
-    string,
-    {
-      paths: string[];
-      record: {
-        id: string;
-        message: string;
-        viewer?: string;
-        beforeIds?: string[];
-        adoptedCommentId?: string;
-      };
-    }
-  >();
+  const recorded = new Map<string, { paths: string[]; record: IntentRecord }>();
   for (const id of ids) {
     const present: string[] = [];
-    let record:
-      | {
-          id: string;
-          message: string;
-          viewer?: string;
-          beforeIds?: string[];
-          adoptedCommentId?: string;
-        }
-      | undefined;
+    let record: IntentRecord | undefined;
     for (const path of await paths(context, id, message)) {
       try {
         const raw = await readFile(path, "utf8");
         present.push(path);
-        const parsed = JSON.parse(raw) as typeof record;
+        const parsed = JSON.parse(raw) as IntentRecord | undefined;
         if (parsed && typeof parsed.id === "string" && typeof parsed.message === "string")
           record = parsed;
       } catch (error) {
@@ -87,71 +94,82 @@ export async function assertReplyOutcomeKnown(
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
     }
-    if (present.length) pending.set(id, { paths: present, record: record ?? { id, message } });
+    if (present.length) recorded.set(id, { paths: present, record: record ?? { id, message } });
   }
-  const adopted: string[] = [];
-  const pendingIds = [...pending.keys()].filter((id) => {
-    const record = pending.get(id)!.record;
-    if (
-      typeof record.adoptedCommentId === "string" &&
-      record.adoptedCommentId &&
-      record.message === message
-    ) {
-      adopted.push(id);
-      return false;
-    }
-    return true;
-  });
+  const outcomes: ReplyOutcomes = { adopted: [], inDraft: [] };
   const undecided: { id: string; command: string }[] = [];
-  for (let offset = 0; offset < pendingIds.length; offset += 10) {
-    let evidence = new Map<string, ReplyEvidence>();
+  const recordedIds = [...recorded.keys()];
+  for (let offset = 0; offset < recordedIds.length; offset += 10) {
+    const batch = recordedIds.slice(offset, offset + 10);
+    let evidence: Map<string, ReplyEvidence> | null = null;
     try {
-      evidence = await readReplyRecoveryEvidence(
-        context.repo,
-        context.pr,
-        pendingIds.slice(offset, offset + 10),
-      );
+      evidence = await readReplyRecoveryEvidence(context.repo, context.pr, batch);
     } catch {
       /* Failed reads cannot authorize a duplicate reply. */
     }
-    for (const id of pendingIds.slice(offset, offset + 10)) {
-      const item = pending.get(id)!;
-      const current = evidence.get(id);
+    for (const id of batch) {
+      const item = recorded.get(id)!;
       const record = item.record;
+      const published =
+        typeof record.adoptedCommentId === "string" &&
+        record.adoptedCommentId !== "" &&
+        record.message === message;
+      const current = evidence?.get(id);
+      const outcomePaths = [
+        ...new Set([...item.paths, ...(await paths(context, record.id, message))]),
+      ];
+      // Unreadable evidence: a published reply keeps its adoption, as before; a reply last seen
+      // in a draft, or never found, stays undecided.
+      if (!current && published && !record.seenInDraft) {
+        outcomes.adopted.push(id);
+        continue;
+      }
       const before = new Set(Array.isArray(record.beforeIds) ? record.beforeIds : []);
-      const matches =
+      const comparable = Boolean(
+        current &&
         record.id &&
         record.message === message &&
         typeof record.viewer === "string" &&
         record.viewer &&
         Array.isArray(record.beforeIds) &&
         record.beforeIds.every((value) => typeof value === "string") &&
-        current?.viewer.toLowerCase() === record.viewer.toLowerCase()
-          ? current.comments.filter(
-              (comment) =>
-                !before.has(comment.id) &&
-                comment.body === addPrShepherdMarker(message) &&
-                comment.author?.toLowerCase() === record.viewer!.toLowerCase(),
-            )
-          : [];
-      if (matches.length !== 1) {
-        const recoveryPaths = [
-          ...new Set([...item.paths, ...(await paths(context, record.id, message))]),
-        ];
-        const command = `rm -- ${recoveryPaths.map((path) => `'${path.replaceAll("'", "'\\''")}'`).join(" ")}`;
-        undecided.push({ id, command });
+        current.viewer.toLowerCase() === record.viewer.toLowerCase(),
+      );
+      const matches = comparable
+        ? current!.comments.filter(
+            (comment) =>
+              !before.has(comment.id) &&
+              comment.body === addPrShepherdMarker(message) &&
+              comment.author?.toLowerCase() === record.viewer!.toLowerCase(),
+          )
+        : [];
+      if (matches.length === 1) {
+        const reply = matches[0]!;
+        // Keep confirmed outcomes durable: another pending ID or a later resolve can still fail.
+        const { adoptedCommentId: _published, seenInDraft: _draft, ...base } = record;
+        const next: IntentRecord = reply.pending
+          ? { ...base, seenInDraft: true }
+          : { ...base, adoptedCommentId: reply.id };
+        for (const path of outcomePaths) await writeFile(path, JSON.stringify(next));
+        (reply.pending ? outcomes.inDraft : outcomes.adopted).push(id);
         continue;
       }
-      // Keep confirmed outcomes durable: another pending ID or a later resolve can still fail.
-      const outcomePaths = new Set([...item.paths, ...(await paths(context, record.id, message))]);
-      for (const path of outcomePaths)
-        await writeFile(path, JSON.stringify({ ...record, adoptedCommentId: matches[0]!.id }));
-      adopted.push(id);
+      if (comparable && matches.length === 0 && (published || record.seenInDraft)) {
+        // The reply was found before and is gone now: deleted with a discarded draft, or by hand.
+        for (const path of outcomePaths) await unlink(path).catch(ignoreMissing);
+        continue;
+      }
+      const command = `rm -- ${outcomePaths.map((path) => `'${path.replaceAll("'", "'\\''")}'`).join(" ")}`;
+      undecided.push({ id, command });
     }
   }
-  if (undecided.length) throw new Error(uncertainMessage(undecided));
+  if (undecided.length && !outcomes.inDraft.length) throw new Error(uncertainMessage(undecided));
   await prepareUnmappedIntents(context, ids, message, paths);
-  return adopted;
+  return outcomes;
+}
+
+function ignoreMissing(error: unknown): void {
+  if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }
 
 export async function rememberUncertainReplies(
