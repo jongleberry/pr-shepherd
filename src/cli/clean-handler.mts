@@ -21,7 +21,13 @@ export async function handleClean(args: string[]): Promise<void> {
 
   for (const a of rest) {
     if (!a.startsWith("--")) continue;
-    if (a === "--dry-run" || a === "--force" || a === "--format" || a.startsWith("--format="))
+    if (
+      a === "--dry-run" ||
+      a === "--force" ||
+      a === "--merge-request" ||
+      a === "--format" ||
+      a.startsWith("--format=")
+    )
       continue;
     process.stderr.write(`pr-shepherd: ${command}: unknown flag: "${a}"\n`);
     process.exitCode = EXIT.USAGE;
@@ -55,6 +61,14 @@ export async function handleClean(args: string[]): Promise<void> {
     process.exitCode = EXIT.USAGE;
     return;
   }
+  const mergeRequest = rest.includes("--merge-request");
+  if (mergeRequest && !SINGLE_PR_VARIANTS.has(variant)) {
+    process.stderr.write(
+      `pr-shepherd: ${command}: --merge-request applies to one PR only (pr, branch, current); got "${variant}"\n`,
+    );
+    process.exitCode = EXIT.USAGE;
+    return;
+  }
   // Skip values consumed by --format <value> so they aren't positionals.
   const flagConsumedIndices = new Set<number>();
   if (fmtIdx !== -1 && fmtIdx + 1 < rest.length && !rest[fmtIdx + 1]!.startsWith("--")) {
@@ -71,7 +85,13 @@ export async function handleClean(args: string[]): Promise<void> {
   }
   const value = positionals[0];
 
-  const result = await runClean({ variant: variant as CleanVariant, value, dryRun, force });
+  const result = await runClean({
+    variant: variant as CleanVariant,
+    value,
+    dryRun,
+    force,
+    mergeRequest,
+  });
 
   if (!result.ok) {
     process.stderr.write(`pr-shepherd: ${command}: ${result.error}\n`);

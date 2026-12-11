@@ -1,7 +1,11 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRepoStateDir, resolveStateBase } from "../state/base.mts";
-import { removeUnderLocks } from "./clean-locks.mts";
+import {
+  isMergeRequestFile,
+  removeMergeRequestUnderLock,
+  removeUnderLocks,
+} from "./clean-locks.mts";
 import {
   getRepoInfo,
   getCurrentPrNumber,
@@ -18,6 +22,8 @@ interface CleanOptions {
   dryRun?: boolean;
   /** Remove without the merge-request locks: the recovery for a lock a crashed process left. */
   force?: boolean;
+  /** Remove only the PR's merge request files (one PR only), keeping its READY receipt. */
+  mergeRequest?: boolean;
 }
 
 export interface CleanResult {
@@ -54,80 +60,44 @@ export async function runClean(opts: CleanOptions): Promise<CleanResult> {
     };
   }
 
-  let targetExists = false;
+  const done = (fields: Partial<CleanResult>): CleanResult => ({
+    ok: true,
+    variant: opts.variant,
+    dryRun,
+    base,
+    target,
+    deleted: [],
+    skipped: [],
+    ...fields,
+  });
+
   try {
     await stat(target);
-    targetExists = true;
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
-      return {
-        ok: false,
-        variant: opts.variant,
-        dryRun,
-        base,
-        target,
-        deleted: [],
-        skipped: [],
-        error: `Failed to stat target: ${(e as Error).message}`,
-      };
-    }
-  }
-
-  if (!targetExists) {
-    return {
-      ok: true,
-      variant: opts.variant,
-      dryRun,
-      base,
-      target,
-      deleted: [],
-      skipped: [target],
-    };
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT")
+      return done({ ok: false, error: `Failed to stat target: ${(e as Error).message}` });
+    return done({ skipped: [target] });
   }
 
   let entries: string[];
+  let names: string[] = [];
   try {
-    const names = await readdir(target);
+    names = await readdir(target);
+    if (opts.mergeRequest) names = names.filter(isMergeRequestFile);
     entries = names.map((n) => join(target, n));
   } catch {
-    entries = [target];
+    entries = opts.mergeRequest ? [] : [target];
   }
 
-  if (dryRun) {
-    return {
-      ok: true,
-      variant: opts.variant,
-      dryRun: true,
-      base,
-      target,
-      deleted: entries,
-      skipped: [],
-    };
-  }
+  if (dryRun) return done({ deleted: entries });
 
   try {
-    await removeUnderLocks(base, target, opts.force);
+    if (opts.mergeRequest) await removeMergeRequestUnderLock(base, target, names, opts.force);
+    else await removeUnderLocks(base, target, opts.force);
   } catch (e) {
-    return {
-      ok: false,
-      variant: opts.variant,
-      dryRun: false,
-      base,
-      target,
-      deleted: [],
-      skipped: [],
-      error: `Failed to remove target: ${(e as Error).message}`,
-    };
+    return done({ ok: false, error: `Failed to remove target: ${(e as Error).message}` });
   }
-  return {
-    ok: true,
-    variant: opts.variant,
-    dryRun: false,
-    base,
-    target,
-    deleted: entries,
-    skipped: [],
-  };
+  return done({ deleted: entries });
 }
 
 async function resolveTarget(base: string, opts: CleanOptions): Promise<string> {

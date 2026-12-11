@@ -109,3 +109,30 @@ export async function removeUnderLocks(base: string, target: string, force = fal
     await rm(path, { recursive: true, force: true });
   for (const path of [...removal.emptied, ...parents]) await rmdir(path).catch(() => {});
 }
+
+/** A PR's merge request record, its status files and any successor claim (`merge-async*`). */
+export const isMergeRequestFile = (name: string) => name.startsWith("merge-async");
+
+/**
+ * Removes only the merge request files of the PR directory `target`, under that PR's
+ * merge-request lock unless `force` is set, and keeps everything else, such as the READY
+ * receipt and seen markers (issue 955). Throws, removing nothing, when the lock is busy.
+ */
+export async function removeMergeRequestUnderLock(
+  base: string,
+  target: string,
+  names: string[],
+  force = false,
+): Promise<void> {
+  const key = prKey(relative(base, target).split(sep).filter(Boolean));
+  if (!key) throw new Error(`not a PR state directory: ${target}`);
+  const remove = async () => {
+    for (const name of names) await rm(join(target, name), { force: true });
+  };
+  if (force) return remove();
+  const done = await withMergeRequestLocks([key], remove);
+  if (!done.ok)
+    throw new Error(
+      `the merge-request lock of ${key.owner}/${key.repo}#${key.pr} is busy, so nothing was removed. Rerun this command once that merge request settles. If a crashed process left that lock behind, add --force.`,
+    );
+}

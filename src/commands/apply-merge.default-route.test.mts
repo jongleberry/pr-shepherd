@@ -306,7 +306,7 @@ describe("cached repository merge method", () => {
     expect(result).toMatchObject({ status: "failed", merge_route: "cached-method" });
     expect(result.details.message).toContain("could not be recorded");
     expect(result.details.message).toContain("If the original request record is still there");
-    expect(result.details.message).toContain("`pr-shepherd admin clean pr 1`");
+    expect(result.details.message).toContain("`pr-shepherd admin clean pr 1 --merge-request`");
     await expect(readMergeRequest(key)).resolves.not.toHaveProperty("response");
   });
 
@@ -316,7 +316,7 @@ describe("cached repository merge method", () => {
     await expect(apply()).rejects.toMatchObject({ status: 502 });
     const repeat = await apply();
     expect(repeat).toMatchObject({ status: "failed", uncertain: true });
-    expect(repeat.details.message).toContain("`pr-shepherd admin clean pr 1`");
+    expect(repeat.details.message).toContain("`pr-shepherd admin clean pr 1 --merge-request`");
     expect(repeat.details.message).toContain("checkout of owner/repo");
     expect(repeat.details.message).toContain("only after a person has confirmed on GitHub");
   });

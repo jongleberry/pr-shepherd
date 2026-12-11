@@ -14,7 +14,7 @@ export function staleRequestMessage(
   old: MergeRequestRecord,
   reason: string,
 ): string {
-  return `The earlier asynchronous merge request (UUID ${old.uuid}, head ${old.options.requireSha}) ${reason}. No new request was submitted. A PR that still reads open does not mean the earlier request failed: it may still merge the PR. Rerun this same command later, because each run reads that request's status from GitHub again; if it stays pending or unreadable, report the unconfirmed outcome to the user. Run \`pr-shepherd admin clean pr ${pr}\` from a checkout of ${repo.owner}/${repo.name} (it cleans the current checkout's repository) only after a person has confirmed on GitHub that the earlier request cannot still merge the PR, never because the PR merely reads open; it removes the request record so a new one can be submitted.`;
+  return `The earlier asynchronous merge request (UUID ${old.uuid}, head ${old.options.requireSha}) ${reason}. No new request was submitted. A PR that still reads open does not mean the earlier request failed: it may still merge the PR. Rerun this same command later, because each run reads that request's status from GitHub again; if it stays pending or unreadable, report the unconfirmed outcome to the user. Run \`pr-shepherd admin clean pr ${pr} --merge-request\` from a checkout of ${repo.owner}/${repo.name} (it cleans the current checkout's repository) only after a person has confirmed on GitHub that the earlier request cannot still merge the PR, never because the PR merely reads open; it removes only the request record, keeping the READY receipt, so a new one can be submitted.`;
 }
 
 /**
