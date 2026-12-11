@@ -1,4 +1,4 @@
-import { readdir, realpath, stat } from "node:fs/promises";
+import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRepoStateDir, resolveStateBase } from "../state/base.mts";
 import {
@@ -78,12 +78,18 @@ export async function runClean(opts: CleanOptions): Promise<CleanResult> {
       return done({ ok: false, error: `Failed to stat target: ${(e as Error).message}` });
     return done({ skipped: [target] });
   }
+  // A full clean removes a symlinked PR directory as a link; picking files out would follow it.
+  if (opts.mergeRequest && (await lstat(target)).isSymbolicLink())
+    return done({
+      ok: false,
+      error: `Refusing to follow a symlinked PR state directory: ${target}`,
+    });
 
   let entries: string[];
   let names: string[] = [];
   try {
     names = await readdir(target);
-    if (opts.mergeRequest) names = names.filter(isMergeRequestFile);
+    if (opts.mergeRequest) names = names.filter((name) => isMergeRequestFile(name, opts.force));
     entries = names.map((n) => join(target, n));
   } catch {
     entries = opts.mergeRequest ? [] : [target];

@@ -180,7 +180,8 @@ Use --force (pr, branch or current only) to remove one PR's state without its lo
 when a crashed process left that lock behind.
 Use --merge-request (pr, branch or current only) to remove just that PR's apply merge
 request record (merge-async*.json), under the same lock; the READY receipt and seen
-markers stay, so a rerun of apply merge needs no new ready delay.
+markers stay, so a rerun of apply merge needs no new ready delay. With --force it also
+removes that PR's merge-request lock, and it refuses a symlinked PR state directory.
 When CLAUDE_CODE_REMOTE=true, state is the durable copy under the git common directory.
 --help, -h                      Print this help and exit before any cleanup.`,
 

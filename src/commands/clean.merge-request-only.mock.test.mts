@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { readdir, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   registerHooks,
@@ -85,5 +86,53 @@ describe("clean pr --merge-request (issue 955)", () => {
     expect(await held(true)).toMatchObject({ ok: true });
     expect(await mergeFiles(dir)).toEqual([]);
     expect(await readdir(dir)).toContain("ready-receipt.json");
+  });
+
+  it("removes a lock a crashed process left behind only with --force", async () => {
+    const dir = await seed();
+    await writeFile(join(dir, "merge-request.lock"), JSON.stringify({ pid: 2 ** 30, token: "x" }));
+    await writeFile(join(dir, "merge-request.lock.takeover-abc"), "{}");
+
+    const plain = await runClean({ variant: "pr", value: "42", mergeRequest: true, dryRun: true });
+    expect(plain.deleted.some((path) => path.includes("merge-request.lock"))).toBe(false);
+
+    expect(
+      await runClean({ variant: "pr", value: "42", mergeRequest: true, force: true }),
+    ).toMatchObject({ ok: true });
+    expect((await readdir(dir)).sort()).toEqual([
+      "fix-attempts.json",
+      "ready-receipt.json",
+      "seen",
+    ]);
+    await expect(
+      withMergeRequestLock(
+        key,
+        async () => "acquired",
+        () => "busy",
+      ),
+    ).resolves.toBe("acquired");
+  });
+
+  it("refuses a symlinked PR state directory and leaves its target alone", async () => {
+    const outside = await mkdtemp(join(tmpdir(), "prs-clean-outside-"));
+    try {
+      await writeFile(join(outside, "merge-async.json"), "{}");
+      const parent = join(sd(), "acme", "widgets");
+      await seedPrDir(sd(), 1);
+      await symlink(outside, join(parent, "42"));
+
+      const result = await runClean({
+        variant: "pr",
+        value: "42",
+        mergeRequest: true,
+        force: true,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.error).toMatch(/symlink/);
+      expect(await readdir(outside)).toEqual(["merge-async.json"]);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });

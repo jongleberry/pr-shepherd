@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 import { existsSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import { readMergeRequest } from "../state/merge-request.mts";
 import { readRepoMergeMethod, writeRepoMergeMethod } from "../state/merge-method-cache.mts";
 import { formatApplyMergeResult } from "../cli/apply-merge-handler.mts";
 import { runApplyMerge } from "./apply-merge.mts";
+import { isMergeRequestFile, removeMergeRequestUnderLock } from "./clean-locks.mts";
 
 let harness: Awaited<ReturnType<typeof mergeWire>>;
 let directory: string;
@@ -319,6 +320,14 @@ describe("cached repository merge method", () => {
     expect(repeat.details.message).toContain("`pr-shepherd admin clean pr 1 --merge-request`");
     expect(repeat.details.message).toContain("checkout of owner/repo");
     expect(repeat.details.message).toContain("only after a person has confirmed on GitHub");
+    // The named recovery removes every file that held the stuck state, so a new request goes out.
+    const prDir = join(directory, "owner", "repo", "1");
+    const names = (await readdir(prDir)).filter((name) => isMergeRequestFile(name));
+    await removeMergeRequestUnderLock(directory, prDir, names);
+    harness.fixture.syncStatus = 200;
+    harness.fixture.syncBody = mergedBody;
+    await expect(apply()).resolves.toMatchObject({ status: "merged" });
+    expect(syncRequests()).toHaveLength(2);
   });
 
   it("holds the request claim during the synchronous merge and settles it afterwards", async () => {

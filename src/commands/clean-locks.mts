@@ -110,8 +110,12 @@ export async function removeUnderLocks(base: string, target: string, force = fal
   for (const path of [...removal.emptied, ...parents]) await rmdir(path).catch(() => {});
 }
 
-/** A PR's merge request record, its status files and any successor claim (`merge-async*`). */
-export const isMergeRequestFile = (name: string) => name.startsWith("merge-async");
+/**
+ * A PR's merge request record, its status files and any successor claim (`merge-async*`), plus,
+ * with `force`, the merge-request lock and any takeover claim a crashed process left behind.
+ */
+export const isMergeRequestFile = (name: string, force = false) =>
+  name.startsWith("merge-async") || (force && name.startsWith(MERGE_REQUEST_LOCK_FILE));
 
 /**
  * Removes only the merge request files of the PR directory `target`, under that PR's
