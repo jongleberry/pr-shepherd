@@ -141,6 +141,12 @@ In each case the result sets `pendingReview: true` ("Stopped: this login holds a
 
 The check covers commands that send replies, the only operation GitHub adds to a pending review. The preflight runs only when a command has reply IDs, all of them GraphQL thread IDs, at most 20; a batch without it relies on the other checks. The comment state comes from GraphQL; REST evidence has none, so a reply read over REST is judged as before. A command with only resolves, minimizes or dismisses runs as before. `iterate` escalates [`pending-review`](escalations.md#pending-review) on the same condition, so it never prints reply steps while the review exists.
 
+### One reply call at a time per PR
+
+Replies that name no review and reach GitHub at the same moment each open a review. GitHub can then leave one or more of those reviews pending, and every later reply joins it. A caller that ran several `apply review` calls in parallel on one PR, each with its own message, caused this ([#964](https://github.com/jongleberry/pr-shepherd/issues/964)). Six parallel calls on 3.2.2 left all six replies in pending reviews. The aliases inside a single request ran one after another in every test.
+
+So an `apply review` call with reply IDs holds a per-PR lock, `review-replies.lock` in the PR's state directory, from the preflight through its last reply. Calls on one machine that share a state directory, in one process or several, then run one at a time. A call without reply IDs takes no lock. A call that waits about 90 seconds for a live holder sends nothing. Its `errors` say another call was still running, every requested operation is listed as pending, it exits `69`, and the instructions say to wait for the other call and rerun the command unchanged. A lock left by a process that died is taken over. Replies from another machine or from the GitHub UI are not covered, and the checks above still catch them.
+
 ## Recovering an uncertain reply
 
 A GraphQL reply that loses its response or gets an ambiguous server error is not replayed through REST. Shepherd records the thread/message intent plus any pre-write viewer and comment-ID evidence.

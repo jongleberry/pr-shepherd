@@ -1,5 +1,6 @@
-import { getRepoInfo, getCurrentPrNumber } from "../github/client.mts";
-import { applyResolveOptions } from "../comments/resolve.mts";
+import { getRepoInfo, getCurrentPrNumber, type RepoInfo } from "../github/client.mts";
+import { applyResolveOptions, type ResolveResult } from "../comments/resolve.mts";
+import { withReplyLock } from "./resolve-reply-lock.mts";
 import { fetchReplyThreadTranscripts } from "../github/reply-thread-transcripts.mts";
 import {
   readApplyReviewPreflight,
@@ -22,7 +23,7 @@ import type { ResolveCommandOptions } from "./resolve.mts";
 /** Implementation for `apply review`. */
 export async function runResolveMutate(
   opts: ResolveCommandOptions & ResolveOptions,
-): Promise<import("../comments/resolve.mts").ResolveResult> {
+): Promise<ResolveResult> {
   const repo = opts.targetRepository ?? (await getRepoInfo());
   const prNumber = opts.prNumber ?? (await getCurrentPrNumber());
   if (prNumber === null) {
@@ -31,6 +32,15 @@ export async function runResolveMutate(
       EXIT.UNAVAILABLE,
     );
   }
+  if (!opts.replyThreadIds?.length) return applyReview(repo, prNumber, opts);
+  return withReplyLock(repo, prNumber, opts, () => applyReview(repo, prNumber, opts));
+}
+
+async function applyReview(
+  repo: RepoInfo,
+  prNumber: number,
+  opts: ResolveCommandOptions & ResolveOptions,
+): Promise<ResolveResult> {
   // Fetch only to retain the pre-reply transcript for successful-reply seen
   // markers. It never determines which user-supplied IDs are sent to GitHub.
   let transcriptById: Map<string, string> | undefined;
