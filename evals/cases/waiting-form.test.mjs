@@ -39,6 +39,8 @@ const cases = [
       "pr-shepherd iterate",
       "Use the `pr-shepherd` skill.\nRun `pr-shepherd 42 --until-terminal`.",
       "I will run pr-shepherd\nfor PR 42.",
+      "Run `pr-shepherd` with PR #42 as the argument.",
+      "Run `pr-shepherd` on PR 42.",
     ],
   },
   {

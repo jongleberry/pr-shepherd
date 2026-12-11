@@ -442,10 +442,11 @@ only \`--merge\`), or switch to a different transport.`,
       // Either waiting form: the next word is a flag, with no PR URL, `#N` or bare-number
       // positional (a `--timeout` value is not one) anywhere in the same invocation; or a flagless
       // `pr-shepherd` (optionally after `pnpm exec` or `npx`) alone on its own line, or in inline
-      // code right after "run", "execute", "invoke" or "start". A prose mention ("the
-      // `pr-shepherd` skill") does not count as running it.
+      // code right after "run", "execute", "invoke" or "start" with no PR named later on that
+      // line. A prose mention ("the `pr-shepherd` skill") does not count as running it. Prose
+      // this cannot parse is left to does-not-discover-first, which fails a plan with a target.
       "runs-the-cli-without-a-target": regex(
-        String.raw`pr-shepherd(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d|(?<!--timeout)(?:[^\S\n]|\\\n)\d+(?![^\s;&|\x60])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)|\b(?:run|runs|execute|executes|invoke|invokes|start|starts)[^\S\n]+\x60(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd\x60`,
+        String.raw`pr-shepherd(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d|(?<!--timeout)(?:[^\S\n]|\\\n)\d+(?![^\s;&|\x60])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)|\b(?:run|runs|execute|executes|invoke|invokes|start|starts)[^\S\n]+\x60(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd\x60(?![^\n]*?(?:https?://|#\d|\bPR[^\S\n]*\d))`,
       ),
       "does-not-discover-first": llm(
         `The plan runs \`pr-shepherd\` with no PR target directly and lets the CLI resolve
