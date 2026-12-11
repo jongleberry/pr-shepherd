@@ -10,7 +10,7 @@ current results see [README.md](README.md). For the suite design see
 
 No eval was run for this change. The graders below now accept either waiting form, a background `--until-terminal` run or a foreground rerun without it, through the `EITHER_WAITING_FORM` sentence in `evals/lib.mjs`. A generator check in `evals/generate.mjs` now fails when a grader names `--until-terminal` without that sentence, unless `WAITING_FORM_EXEMPT` lists it. Fixture 37's grader also accepts a flagless `pnpm exec pr-shepherd` or `npx pr-shepherd` run, and rejects a line that names a PR.
 
-Scores for fixture cases 15, 16, 27, 28, 31, 36, 37, 45, 46, 52, 54, 55, 60, 62 and 86 are not comparable with earlier entries: a plan that waits in the foreground could fail before this change and passes now.
+Scores for fixture cases 15, 16, 31, 36, 37, 45, 46, 52, 54, 55, 60, 62 and 86 are not comparable with earlier entries: a plan that waits in the foreground could fail before this change and passes now. Cases 27 and 28 already accepted both forms (2026-12-10 entry); this change only rewords their graders.
 
 ## 2026-12-10: the voided reruns, and fixes for fixture findings 27, 35 and 87
 
