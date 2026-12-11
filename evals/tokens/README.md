@@ -16,7 +16,7 @@ Latest numbers: [REPORT.md](REPORT.md). Estimated cost per session
 | session | cost vs. gh | cost vs. MCP | turns vs. gh / MCP | tool tokens vs. gh / MCP |
 | --- | --- | --- | --- | --- |
 | single PR | **−39%** | **−77%** | −18% / −69% | −74% / −90% |
-| PR stack | **−41%** | **−60%** | −38% / −58% | −3% / −48% |
+| PR stack | **−41%** | **−60%** | −38% / −58% | −3% / −47% |
 
 Realism sweep (REPORT.md; central at a 60k context, conservative at 100k, both with Claude Code's 1-hour cache write and measured output per turn), cost central / conservative: single PR **−34%** / −30% vs. gh and **−75%** / −73% vs. MCP; stack **−38%** / −38% and **−59%** / −58%. Every figure assumes a warm cache.
 
