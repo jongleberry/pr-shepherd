@@ -88,11 +88,15 @@ export function iterateResultToExitCode(result: IterateResult): number {
   }
 }
 
-/** Exit code for a completed `apply review` run: 77 on a session refusal, 75/69 on errors, else 0. */
+/**
+ * Exit code for a completed `apply review` run: 77 on a session refusal, 69 on a pending-review
+ * stop (it needs the user, so never the retryable 75), 75/69 on other errors, else 0.
+ */
 export function applyReviewResultToExitCode(
-  result: Pick<ResolveResult, "sessionRefusal" | "errors" | "rateLimit">,
+  result: Pick<ResolveResult, "sessionRefusal" | "pendingReview" | "errors" | "rateLimit">,
 ): number {
   if (result.sessionRefusal) return EXIT.NOPERM;
+  if (result.pendingReview) return EXIT.UNAVAILABLE;
   if (result.errors.length > 0) return result.rateLimit ? EXIT.TEMPFAIL : EXIT.UNAVAILABLE;
   return EXIT.OK;
 }

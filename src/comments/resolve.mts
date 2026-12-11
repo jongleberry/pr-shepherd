@@ -39,6 +39,8 @@ export interface ResolveResult {
   instructions?: string[];
   /** IDs GitHub denied (403/404); Shepherd omits them from later commands until edited. */
   deniedIds?: string[];
+  /** This login holds a pending review on the PR: the batch stopped, and the PR is the user's. */
+  pendingReview?: true;
   unrepliedThreads?: string[];
   unresolvedThreads?: string[];
   unminimizedComments?: string[];
@@ -96,7 +98,11 @@ export async function applyResolveOptions(
   pr: number,
   repo: RepoInfo,
   opts: ResolveOptions,
-  preflight?: { headSha?: string; evidence: Map<string, ReplyEvidence> },
+  preflight?: {
+    headSha?: string;
+    pendingReviews?: number;
+    evidence: Map<string, ReplyEvidence>;
+  },
 ): Promise<ResolveResult> {
   const resolveThreadIds = dedupeIds(opts.resolveThreadIds ?? []);
   const replyThreadIds = dedupeIds(opts.replyThreadIds ?? []);
@@ -113,6 +119,22 @@ export async function applyResolveOptions(
 
   if ((dismissReviewIds.length > 0 || replyThreadIds.length > 0) && !opts.dismissMessage) {
     throw new Error("--message is required when replying to threads or dismissing reviews");
+  }
+
+  // A known pending review hands off first: waiting for the head would only delay it.
+  if (preflight?.pendingReviews) {
+    setPendingOps(result, [
+      ...replyThreadIds.map((id) => ({ kind: "p" as const, id })),
+      ...resolveThreadIds.map((id) => ({ kind: "r" as const, id })),
+      ...dismissReviewIds.map((id) => ({ kind: "d" as const, id })),
+      ...minimizeCommentIds.map((id) => ({ kind: "m" as const, id })),
+    ]);
+    result.errors.push(
+      "Nothing was sent: this login holds a pending review on this PR, and GitHub would add these replies to it, where only this login can see them.",
+    );
+    result.pendingReview = true;
+    result.instructions = [...PENDING_REVIEW_HANDOFF];
+    return result;
   }
 
   // A preflight that already saw the required head stands in for the first poll; its
@@ -144,6 +166,7 @@ export async function applyResolveOptions(
   result.repliedThreads.push(...adopted);
   trackAdoptedReplyThreads(result, adopted);
 
+  const landing: Landing = { pending: [], refused: [] };
   await bulkApply(
     replyThreadIds.filter((id) => !adopted.includes(id)),
     resolveThreadIds,
@@ -153,6 +176,7 @@ export async function applyResolveOptions(
     result,
     { repo, pr },
     preloadedEvidence,
+    landing,
   );
 
   if (result.sessionRefusal)
@@ -165,8 +189,44 @@ export async function applyResolveOptions(
       `GitHub denied ${result.deniedIds.map((id) => `\`${id}\``).join(", ")}. Shepherd omits ${result.deniedIds.length === 1 ? "it" : "them"} from later commands until edited, so do not retry, escalate, or route around ${result.deniedIds.length === 1 ? "it" : "them"}.`,
       "Rerun Shepherd with the same options and continue from its output.",
     ];
+  if (landing.pending.length || landing.refused.length) {
+    result.pendingReview = true;
+    if (landing.pending.length)
+      result.errors.push(
+        `GitHub added the replies to ${landing.pending.join(", ")} to this login's pending review on this PR, where only this login can see them.`,
+      );
+    if (landing.refused.length)
+      result.errors.push(
+        `GitHub refused the replies to ${landing.refused.join(", ")} because this login holds a pending review on this PR.`,
+      );
+    result.instructions = [
+      ...PENDING_REVIEW_HANDOFF,
+      ...(landing.pending.length
+        ? [
+            `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them, and discarding it deletes them, so to discard it, copy those replies first and post them on their threads afterwards.`,
+          ]
+        : []),
+    ];
+  }
 
   return result;
+}
+
+/**
+ * Issue 943: a reply that names no review joins this login's pending review when one exists,
+ * where only the login can see it. A PR in that state is the user's to finish, not Shepherd's.
+ */
+const PENDING_REVIEW_HANDOFF = [
+  "Stop shepherding this PR: do not rerun Shepherd or this command.",
+  "Tell the user that this login holds a pending review on the PR, which GitHub adds every reply from this login to, and ask them to submit or discard it on GitHub before shepherding resumes.",
+];
+
+/** Replies that met this login's pending review, by thread ID. */
+interface Landing {
+  /** GraphQL added the reply to the pending review: written, but visible only to this login. */
+  pending: string[];
+  /** REST refused the reply because of the pending review: not written. */
+  refused: string[];
 }
 
 export async function autoResolveThreads(
@@ -216,7 +276,7 @@ function buildBulkMutation(
 
   for (let i = 0; i < replyIds.length; i++) {
     ops.push(
-      `  p${i}: addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: ${JSON.stringify(replyIds[i])}, body: ${JSON.stringify(replyBody)} }) { comment { id } }`,
+      `  p${i}: addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: ${JSON.stringify(replyIds[i])}, body: ${JSON.stringify(replyBody)} }) { comment { id state } }`,
     );
   }
 
@@ -250,6 +310,7 @@ async function bulkApply(
   result: ResolveResult,
   context?: { repo: RepoInfo; pr: number },
   firstChunkEvidence?: Map<string, ReplyEvidence>,
+  landing?: Landing,
 ): Promise<void> {
   const allOps: ResolveMutationOp[] = [
     ...replyIds.map((id) => ({ kind: "p" as const, id })),
@@ -271,6 +332,7 @@ async function bulkApply(
       i + BULK_CHUNK_SIZE < allOps.length,
       context,
       i === 0 ? firstChunkEvidence : undefined,
+      landing,
     );
     if (stopped) {
       setPendingOps(result, allOps.slice(i));
@@ -289,6 +351,7 @@ async function bulkApplyChunk(
   hasPendingAfter: boolean,
   context?: { repo: RepoInfo; pr: number },
   preloadedEvidence?: Map<string, ReplyEvidence>,
+  landing?: Landing,
 ): Promise<boolean> {
   let data: Record<string, unknown> = {};
   let graphQlErrors: GraphQlErrorLike[] = [];
@@ -345,6 +408,8 @@ async function bulkApplyChunk(
       (result.deniedIds ??= []).push(...(resp.deniedIds as string[]));
     if ("sessionRefusal" in resp && typeof resp.sessionRefusal === "string")
       result.sessionRefusal = resp.sessionRefusal;
+    if ("pendingReviewRefused" in resp && landing)
+      landing.refused.push(...(resp.pendingReviewRefused as string[]));
     data = resp.data;
     graphQlErrors = (resp.errors ?? []) as GraphQlErrorLike[];
     const graphQlErrorMessages = graphQlErrors.map((e) => e.message);
@@ -385,9 +450,11 @@ async function bulkApplyChunk(
   for (let i = 0; i < replyIds.length; i++) {
     const id = replyIds[i];
     if (id === undefined) continue;
-    const p = data[`p${i}`] as { comment?: { id?: string } } | null | undefined;
-    if (p?.comment?.id) result.repliedThreads.push(id);
-    else if (!suppressCurrentChunkErrors || mutationErrorMessage(graphQlErrors, `p${i}`))
+    const p = data[`p${i}`] as { comment?: { id?: string; state?: string } } | null | undefined;
+    if (p?.comment?.id) {
+      result.repliedThreads.push(id);
+      if (p.comment.state === "PENDING") landing?.pending.push(id);
+    } else if (!suppressCurrentChunkErrors || mutationErrorMessage(graphQlErrors, `p${i}`))
       result.errors.push(
         `${id}: ${mutationErrorMessage(graphQlErrors, `p${i}`) ?? "reply returned null or comment not created"}`,
       );
@@ -451,7 +518,9 @@ async function bulkApplyChunk(
 
   if (result.sessionRefusal) return true;
 
-  return restStopped || internalFailure || uncertainIds.length > 0;
+  // A reply that joined a pending review means every later one would too: stop the batch.
+  const joinedPending = !!landing && landing.pending.length > 0;
+  return restStopped || internalFailure || uncertainIds.length > 0 || joinedPending;
 }
 
 function dismissErrorAliasIndex(error: GraphQlErrorLike): number | undefined {

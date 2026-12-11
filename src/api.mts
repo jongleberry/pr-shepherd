@@ -409,7 +409,8 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
                   format: "json",
                 });
                 results.push({ type: operation.type, result });
-                if (result.sessionRefusal) return { operations: results };
+                // Later operations must not resolve or dismiss what this stop left pending.
+                if (result.sessionRefusal || result.pendingReview) return { operations: results };
                 break;
               }
               case "mark_files_viewed": {

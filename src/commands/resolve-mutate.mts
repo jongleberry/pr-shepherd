@@ -41,6 +41,22 @@ export async function runResolveMutate(
     } catch {
       // The standalone reads below and in applyResolveOptions cover everything it would have.
     }
+    // A counted pending review hands off now: no transcript read, dismissal guard or SHA wait
+    // may stand between the count and the handoff, and every requested operation stays pending.
+    if (preflight?.pendingReviews)
+      return applyResolveOptions(
+        prNumber,
+        repo,
+        {
+          resolveThreadIds: opts.resolveThreadIds,
+          replyThreadIds: opts.replyThreadIds,
+          minimizeCommentIds: opts.minimizeCommentIds,
+          dismissReviewIds: opts.dismissReviewIds,
+          dismissMessage: opts.dismissMessage,
+          requireSha: opts.requireSha,
+        },
+        preflight,
+      );
     transcriptById = new Map(preflight?.transcripts);
     const missing = [...new Set(opts.replyThreadIds)].filter((id) => !transcriptById!.has(id));
     try {
@@ -104,8 +120,13 @@ export async function runResolveMutate(
     ...(preflight ? [preflight] : []),
   );
   if (blockedErrors.length > 0) {
-    result.errors.push(...blockedErrors);
-    result.instructions = [...(result.instructions ?? []), BLOCKED_REVIEW_INSTRUCTION];
+    // The pending-review handoff says not to rerun; the blocked-review steps would contradict it.
+    if (result.pendingReview)
+      result.errors.push(...formatBlockedReviewErrors(blockedByReview, false));
+    else {
+      result.errors.push(...blockedErrors);
+      result.instructions = [...(result.instructions ?? []), BLOCKED_REVIEW_INSTRUCTION];
+    }
   }
   const adopted = new Set(adoptedReplyThreads(result));
   let adoptedTranscripts: Map<string, string> | undefined;
