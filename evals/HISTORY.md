@@ -8,7 +8,7 @@ current results see [README.md](README.md). For the suite design see
 
 ## 2026-12-11: unbound lower heads in the stack merge step (no run)
 
-No eval was run for this change (#963, issue 951). The printed native-stack merge step gained one sentence when lower layers land with the top one: GitHub binds the request only to the top PR's head, Shepherd re-reads the lower layers right before submitting and on each pending resume, and the caller pushes nothing to them until the merge lands or a rerun reports `failed` without `uncertain: true`. `node evals/generate.mjs` copied it into the prompts of cases 19, 52, 67 and 71, and `node evals/tokens/bench.mjs` regenerated the token report for the longer stack session.
+No eval was run for this change (#963, issue 951). The printed native-stack merge step gained one sentence when lower layers land with the top one: GitHub binds the request only to the top PR's head, Shepherd re-reads the lower layers right before submitting and on each pending resume, and the caller pushes nothing to them while that request can still merge (until the layers merge, or GitHub shows the request is gone). `node evals/generate.mjs` copied it into the prompts of cases 19, 52, 67 and 71, and `node evals/tokens/bench.mjs` regenerated the token report for the longer stack session.
 
 Cases 19, 52, 67 and 71 were not re-measured. Their scores are not comparable with earlier entries: the added sentence is new guidance a plan can follow or contradict.
 
