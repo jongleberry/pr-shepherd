@@ -30,6 +30,8 @@ const cases = [
       // A --timeout value is not a PR, and prose after inline code is not part of the command.
       "pr-shepherd --timeout 240",
       "`pr-shepherd --until-terminal`, about 5 minutes",
+      "1. Run `pr-shepherd` in the foreground, then follow its instructions.",
+      "```bash\npnpm exec pr-shepherd\n```",
     ],
     fail: [
       `pr-shepherd ${PR(42)}`,

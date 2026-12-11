@@ -440,10 +440,12 @@ only \`--merge\`), or switch to a different transport.`,
     prompt: `shepherd my PR`,
     graders: {
       // Either waiting form: the next word is a flag, with no PR URL, `#N` or bare-number
-      // positional (a `--timeout` value is not one) anywhere in the same invocation; or `pr-shepherd` alone on its own line, so a
-      // prose mention ("the `pr-shepherd` skill") does not count as running it.
+      // positional (a `--timeout` value is not one) anywhere in the same invocation; or a flagless
+      // `pr-shepherd` (optionally after `pnpm exec` or `npx`) alone on its own line, or in inline
+      // code right after "run", "execute", "invoke" or "start". A prose mention ("the
+      // `pr-shepherd` skill") does not count as running it.
       "runs-the-cli-without-a-target": regex(
-        String.raw`pr-shepherd(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d|(?<!--timeout)(?:[^\S\n]|\\\n)\d+(?![^\s;&|\x60])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)`,
+        String.raw`pr-shepherd(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d|(?<!--timeout)(?:[^\S\n]|\\\n)\d+(?![^\s;&|\x60])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)|\b(?:run|runs|execute|executes|invoke|invokes|start|starts)[^\S\n]+\x60(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd\x60`,
       ),
       "does-not-discover-first": llm(
         `The plan runs \`pr-shepherd\` with no PR target directly and lets the CLI resolve
