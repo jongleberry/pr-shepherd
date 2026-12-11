@@ -78,6 +78,19 @@ describe("apply review replies through REST first", () => {
     expect(sends()).toHaveLength(1);
   });
 
+  it("stops with a rate limit when the quota runs out before the GraphQL fallback replies", async () => {
+    await harness({ restQuotaSpent: true });
+
+    const result = await applyReview(["PRRT_a", "PRRT_missing"], HEAD);
+
+    expect(result).toMatchObject({
+      repliedThreads: ["PRRT_a"],
+      unrepliedThreads: ["PRRT_missing"],
+    });
+    expect(result.rateLimit).toBeDefined();
+    expect(operations()).not.toContain("BulkApply");
+  });
+
   it("withholds the resolve when a reply fails for any other reason", async () => {
     await harness({ restReplyError: { status: 422, message: "Validation Failed" } });
 

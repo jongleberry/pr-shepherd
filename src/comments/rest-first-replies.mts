@@ -57,7 +57,8 @@ export async function sendRepliesThroughRest(
     message,
   });
   // A spent quota is reported without a path: it is a rate-limit stop only while work is left,
-  // later in the batch or among these replies, so only the replies' own errors can name one.
+  // later in the batch, among these replies, or among the GraphQL fallback replies. So only the
+  // replies' own errors can name one.
   const messages = response.errors
     .filter((error) => error.path.length > 0)
     .map((error) => error.message);
@@ -82,7 +83,7 @@ export async function sendRepliesThroughRest(
   const rateLimit = rateLimitFromGraphQlResult(messages, {
     rateLimit: response.rateLimit,
     retryAfterSeconds: response.retryAfterSeconds,
-    stopOnZeroRemaining: moreAfter || failed,
+    stopOnZeroRemaining: moreAfter || failed || graphqlIds.length > 0,
   });
   if (rateLimit) {
     result.errors.push(`rate limit: ${rateLimit.message}`);
