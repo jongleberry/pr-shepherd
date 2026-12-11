@@ -6,8 +6,11 @@ import type { ResolveOptions } from "../types.mts";
 
 /** The lock file that serializes `apply review` calls with replies on one PR. */
 const REPLY_LOCK_FILE = "review-replies.lock";
-/** About 90 seconds: under a typical 120-second agent command timeout. */
-const REPLY_LOCK_WAIT = { attempts: 450, retryMs: 200 };
+/**
+ * About 30 seconds. Most MCP hosts end a tool call at about 60 seconds without telling the
+ * server, so a longer wait could send replies for a call nobody is waiting on anymore.
+ */
+const REPLY_LOCK_WAIT = { attempts: 150, retryMs: 200 };
 
 /**
  * Issue 964: replies that name no review and reach GitHub at the same time open reviews side by
@@ -21,7 +24,8 @@ export function withReplyLock(
   fn: () => Promise<ResolveResult>,
 ): Promise<ResolveResult> {
   return withPrFileLock(
-    { owner: repo.owner, repo: repo.name, pr },
+    // GitHub names are case-insensitive; one PR must map to one lock however it was spelled.
+    { owner: repo.owner.toLowerCase(), repo: repo.name.toLowerCase(), pr },
     REPLY_LOCK_FILE,
     REPLY_LOCK_WAIT,
     fn,
@@ -37,10 +41,10 @@ function replyLockBusy(opts: ResolveOptions): ResolveResult {
     dismissedReviews: [],
     replyLockBusy: true,
     errors: [
-      "Nothing was sent: another `apply review` with replies on this PR was still running after about 90 seconds.",
+      "Nothing was sent: another `apply review` with replies on this PR was still running after about 30 seconds.",
     ],
     instructions: [
-      "Wait for the other `apply review` on this PR to finish, then rerun this command unchanged.",
+      "Wait for the other `apply review` on this PR to finish, then retry only the pending IDs listed above.",
       "Run `apply review` calls that reply on one PR one at a time, not in parallel.",
     ],
   };

@@ -56,6 +56,34 @@ describe("runResolveMutate — one reply call at a time per PR", () => {
     await second;
   });
 
+  it("shares one lock between differently cased references to the same PR", async () => {
+    mockFetchReplyThreadTranscripts.mockResolvedValue(new Map());
+    const { started, releases } = gatedApply();
+    const first = runResolveMutate({
+      ...BASE_OPTS,
+      targetRepository: { owner: "Acme", name: "Widgets" },
+      prNumber: 42,
+      replyThreadIds: ["t-1"],
+      dismissMessage: "a",
+    });
+    await until(() => started.length === 1);
+    const second = runResolveMutate({
+      ...BASE_OPTS,
+      targetRepository: { owner: "acme", name: "widgets" },
+      prNumber: 42,
+      replyThreadIds: ["t-2"],
+      dismissMessage: "b",
+    });
+    await until(() => vi.mocked(withPrFileLock).mock.calls.length === 2);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(started).toEqual(["t-1"]);
+    releases[0]!();
+    await first;
+    await until(() => started.length === 2);
+    releases[1]!();
+    await second;
+  });
+
   it("does not hold a call without replies behind one with replies", async () => {
     mockFetchReplyThreadTranscripts.mockResolvedValue(new Map());
     const { started, releases } = gatedApply();
@@ -94,6 +122,6 @@ describe("runResolveMutate — one reply call at a time per PR", () => {
       undismissedReviews: ["r-1"],
     });
     expect(result.errors[0]).toMatch(/^Nothing was sent: another `apply review`/);
-    expect(result.instructions?.[0]).toContain("then rerun this command unchanged");
+    expect(result.instructions?.[0]).toContain("retry only the pending IDs");
   });
 });
