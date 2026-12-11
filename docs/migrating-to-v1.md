@@ -179,7 +179,7 @@ These printed deprecation warnings in 0.x; in v1 they are unknown subcommands (e
 | `--poll-mode auto\|poll\|event` | `pr-shepherd iterate` for one tick; the default command to loop                                  |
 | `--no-auto-cancel-actionable`   | None. It was a no-op; Shepherd never cancels runs itself (see `actions.cancel-runs-before-push`) |
 
-`--no-auto-cancel-actionable` and other unknown flags exit `64`. `iterate` and `apply review` reject an unknown flag before they resolve the PR.
+`--no-auto-cancel-actionable` and other unknown flags exit `64`. `iterate` and `apply review` reject an unknown flag before they resolve the PR. `apply review` also rejects any bare argument besides the one PR, such as IDs separated by spaces instead of commas.
 
 ## Actions, output, and exit codes
 

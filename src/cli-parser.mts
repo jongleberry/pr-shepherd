@@ -28,6 +28,7 @@ import {
   warnPrrcThreadIds,
   validateRequireSha,
   rejectPrrcMinimizeIds,
+  rejectStrayArguments,
 } from "./cli/resolve-validators.mts";
 import { handleWatchStatus } from "./cli/watch-status-handler.mts";
 import { handleCheckBlocker } from "./cli/check-blocker-handler.mts";
@@ -266,6 +267,7 @@ async function handleResolve(args: string[]): Promise<void> {
   const command = "apply review";
   if (rejectUnknownFlags(args, command, APPLY_REVIEW_FLAGS)) return;
   const { prNumber, global: globalOpts, extra } = parseCommonArgs(args);
+  if (rejectStrayArguments(extra)) return;
 
   const resolveThreadIds = parseList(getFlag(extra, "--resolve-thread-ids"));
   const replyThreadIds = parseList(getFlag(extra, "--reply-thread-ids"));
