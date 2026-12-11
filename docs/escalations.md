@@ -139,6 +139,9 @@ Native-stack membership is not an escalation.
 The per-tick GraphQL read (`BatchPr`, or `BatchPrViewer` when the PR data came from a GitHub App) counts this login's pending reviews on the PR (`reviews(states: PENDING)`, which GitHub answers only for the token's own login). A positive count escalates on any open PR, before any other action is chosen ([#948](https://github.com/jongleberry/pr-shepherd/issues/948)). GitHub adds every reply from this login to that review, where only this login can see it, so the PR is the user's to finish.
 
 - The tick lists no review items, and `check` writes no review seen markers for it, so every first-look item is shown once the review is gone.
+- Edited PR comments are held too, and shown on the next tick that is not `WAIT`, `READY`, or this escalation.
+- A native-stack layer that starts from a routing handoff reads the same count from the stack summary.
+- Automatic cleanup that `check` already runs (outdated-thread auto-resolve, rule-based minimize) still happens: it adds no comment, so it cannot join the pending review.
 - An unknown count is not a hold: REST has no equivalent field, and a `BatchPrViewer` answer without the PR's node leaves it unknown.
 - `apply review` stops on the same condition with its own checks; see [comments.md](comments.md#replies-that-join-a-pending-review).
 

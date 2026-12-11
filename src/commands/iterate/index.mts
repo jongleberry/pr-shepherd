@@ -72,6 +72,9 @@ async function attachEditedComments(
     return result;
   if (result.action === "cancel" && (result.reason === "merged" || result.reason === "closed"))
     return result;
+  // A pending-review pause shows no review items, so edited comments wait for the next action.
+  if (result.action === "escalate" && result.escalate.triggers.includes("pending-review"))
+    return result;
   const [owner, repo] = result.repo.split("/");
   if (!owner || !repo) return result;
   const key = { owner, repo, pr: result.pr };

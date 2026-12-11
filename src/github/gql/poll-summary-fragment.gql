@@ -17,6 +17,9 @@ fragment PollSummaryPr on PullRequest {
   viewerDidAuthor
   viewerCanEnableAutoMerge
   viewerCanEditFiles
+  viewerPendingReviews: reviews(states: PENDING) {
+    totalCount
+  }
   headRepository {
     nameWithOwner
     viewerPermission

@@ -8,6 +8,7 @@ import {
 } from "../../test-helpers/commands/iterate-test-support.mts";
 import { makeThread } from "../../test-helpers/commands/iterate-thread-test-support.mts";
 import type { ViewerAuthorization } from "../types/github.mts";
+import { hashBody, loadSeenMap, markSeen } from "../state/seen-comments.mts";
 import { runIterate } from "./iterate/index.mts";
 
 registerIterateHooks();
@@ -59,5 +60,38 @@ describe("runIterate — this login holds a pending review (issue 948)", () => {
       const result = await runIterate(makeOpts());
       expect(result.action).not.toBe("escalate");
     }
+  });
+
+  it("holds an edited PR comment, writing no marker, while the review is pending", async () => {
+    const key = { owner: "owner", repo: "repo", pr: 42 };
+    await markSeen(key, "c-pending", "original");
+    mockRunCheck.mockResolvedValue(
+      makeReport({
+        status: "READY",
+        viewerAuthorization: authorization(1),
+        comments: {
+          actionable: [],
+          firstLook: [],
+          edited: [
+            {
+              id: "c-pending",
+              isMinimized: true,
+              author: "coderabbitai",
+              authorType: "Bot",
+              body: "regenerated",
+              url: "",
+              createdAtUnix: 0,
+              edited: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    const result = await runIterate(makeOpts());
+
+    expect(result.action).toBe("escalate");
+    expect(result).not.toHaveProperty("editedComments");
+    expect((await loadSeenMap(key)).get("c-pending")?.bodyHash).toBe(hashBody("original"));
   });
 });
