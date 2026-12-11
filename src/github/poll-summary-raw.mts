@@ -109,6 +109,8 @@ export interface RawSummaryPr {
   viewerDidAuthor?: boolean;
   viewerCanEnableAutoMerge?: boolean;
   viewerCanEditFiles?: boolean;
+  /** This login's pending reviews; carried into a stack handoff (issue 948). */
+  viewerPendingReviews?: { totalCount?: number } | null;
   headRepository?: { nameWithOwner: string; viewerPermission: string | null } | null;
   isMergeQueueEnabled?: boolean;
   batchAutoMergeRequest?: {

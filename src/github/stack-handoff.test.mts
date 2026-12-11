@@ -87,6 +87,7 @@ describe("batchResponseFromSummary", () => {
     delete (layer.reviews.nodes[0] as { commit?: unknown }).commit;
     delete layer.headRepository;
     delete layer.baseRef;
+    delete layer.viewerPendingReviews;
     const runs = new Map(runsOf(model));
     runs.set("CR_2", { title: null, summary: null, annotations: undefined } as never);
     const built = batchResponseFromSummary(layer, source, runs)!.repository!.pullRequest!;
@@ -105,6 +106,7 @@ describe("batchResponseFromSummary", () => {
     expect(built.changesRequestedReviews.nodes[0]).not.toHaveProperty("commit");
     expect(built.headRepository).toBeNull();
     expect(built.baseRef).toBeNull();
+    expect(built.viewerPendingReviews).toBeNull();
     expect(built.stack!.trunkEntry!.nodes[0]!.pullRequest!.baseRef).toBeNull();
 
     const bare = sourceOf(model);
@@ -119,6 +121,15 @@ describe("batchResponseFromSummary", () => {
       batchResponseFromSummary(top, bare, runsOf(model))!.repository!.pullRequest!.commits.nodes[0]!
         .commit.statusCheckRollup,
     ).toBeNull();
+  });
+
+  it("carries this login's pending-review count into the handoff (issue 948)", () => {
+    const model = stackModel();
+    const source = sourceOf(model);
+    const layer = source.layers[0]!;
+    layer.viewerPendingReviews = { totalCount: 1 };
+    const built = batchResponseFromSummary(layer, source, runsOf(model))!.repository!.pullRequest!;
+    expect(built.viewerPendingReviews).toEqual({ totalCount: 1 });
   });
 
   it("drops a check run's workflow when the summary has none", () => {

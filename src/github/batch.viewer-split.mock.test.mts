@@ -65,6 +65,7 @@ describe("fetchPrBatch — viewer split with a covering GitHub App", () => {
           viewerCanUpdate: true,
           viewerCanEnableAutoMerge: true,
           viewerCanEditFiles: false,
+          viewerPendingReviews: { totalCount: 2 },
           headRepository: { viewerPermission: "ADMIN" },
         },
         { id: "T1", viewerCanReply: true, viewerCanResolve: true },
@@ -75,6 +76,8 @@ describe("fetchPrBatch — viewer split with a covering GitHub App", () => {
     const { data, rateLimit } = await fetchPrBatch(42, REPO);
     expect(mockGraphqlWithRateLimit).toHaveBeenCalledTimes(2);
     expect(mockGraphqlWithRateLimit.mock.calls[0]![0]).toBe(BATCH_PR_DATA_QUERY);
+    expect(BATCH_PR_DATA_QUERY).not.toContain("viewerPendingReviews");
+    expect(BATCH_PR_VIEWER_QUERY).toContain("viewerPendingReviews");
     const [query, variables] = mockGraphqlWithRateLimit.mock.calls[1]!;
     expect(query).toBe(BATCH_PR_VIEWER_QUERY);
     expect(variables).toMatchObject({ ids: ["PR_kgDOAAA", "T1", "T2", "IC1", "RS1", "AR1"] });
@@ -86,6 +89,7 @@ describe("fetchPrBatch — viewer split with a covering GitHub App", () => {
       viewerCanUpdate: true,
       viewerCanEnableAutoMerge: true,
       viewerCanEditFiles: false,
+      viewerPendingReviews: 2,
       headRepositoryPermission: "ADMIN",
     });
     const [t1, t2] = data.reviewThreads;

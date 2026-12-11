@@ -19,6 +19,7 @@ interface ViewerNode {
   viewerCanUpdate?: boolean;
   viewerCanEnableAutoMerge?: boolean;
   viewerCanEditFiles?: boolean;
+  viewerPendingReviews?: { totalCount?: number } | null;
   headRepository?: { viewerPermission?: string | null } | null;
   viewerCanReply?: boolean;
   viewerCanResolve?: boolean;
@@ -94,6 +95,7 @@ export async function applyBatchViewer(
   raw.viewerCanUpdate = prNode?.viewerCanUpdate === true;
   raw.viewerCanEnableAutoMerge = prNode?.viewerCanEnableAutoMerge === true;
   raw.viewerCanEditFiles = prNode?.viewerCanEditFiles === true;
+  raw.viewerPendingReviews = prNode?.viewerPendingReviews ?? null;
   if (raw.headRepository) {
     raw.headRepository.viewerPermission = prNode?.headRepository?.viewerPermission ?? null;
   }

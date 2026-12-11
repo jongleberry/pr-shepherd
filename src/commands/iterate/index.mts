@@ -42,6 +42,7 @@ import { buildUnreportedFixResult, planUnreportedRequired } from "./unreported-r
 import { createCheckExecutionContext } from "../check-execution-context.mts";
 import { reportReadinessGaps } from "./report-gaps.mts";
 import { buildEscalateHumanMessage } from "./escalate.mts";
+import { pendingReviewResult } from "./pending-review.mts";
 import { markEditedCommentsSeen } from "./edited-comment-markers.mts";
 
 export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> {
@@ -70,6 +71,9 @@ async function attachEditedComments(
   if (candidates.length === 0 || result.action === "wait" || result.action === "ready")
     return result;
   if (result.action === "cancel" && (result.reason === "merged" || result.reason === "closed"))
+    return result;
+  // A pending-review pause shows no review items, so edited comments wait for the next action.
+  if (result.action === "escalate" && result.escalate.triggers.includes("pending-review"))
     return result;
   const [owner, repo] = result.repo.split("/");
   if (!owner || !repo) return result;
@@ -254,6 +258,8 @@ async function runIterateCore(
   );
 
   const base = buildIterateBase(reportForWork, readyState);
+  const pendingReview = pendingReviewResult(base, report);
+  if (pendingReview) return pendingReview;
   const unreportedPlan = await planUnreportedRequired({
     report,
     base,

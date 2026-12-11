@@ -70,6 +70,11 @@ export interface ViewerAuthorization {
   viewerCanUpdate?: boolean;
   viewerCanEnableAutoMerge?: boolean;
   viewerCanEditFiles?: boolean;
+  /**
+   * This login's pending reviews on the PR (GraphQL, user token). Absent when unknown: REST has no
+   * equivalent. A positive count escalates `pending-review`.
+   */
+  viewerPendingReviews?: number;
   headRepositoryPermission: RepositoryPermission | null;
 }
 

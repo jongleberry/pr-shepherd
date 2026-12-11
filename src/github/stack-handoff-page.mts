@@ -167,6 +167,7 @@ export function batchResponseFromSummary(
     viewerCanUpdate: layer.viewerCanUpdate === true,
     viewerCanEnableAutoMerge: layer.viewerCanEnableAutoMerge === true,
     viewerCanEditFiles: layer.viewerCanEditFiles === true,
+    viewerPendingReviews: layer.viewerPendingReviews ?? null,
     mergeable: layer.mergeable,
     mergeStateStatus: layer.mergeStateStatus,
     reviewDecision: layer.reviewDecision,

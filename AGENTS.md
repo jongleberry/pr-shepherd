@@ -193,6 +193,12 @@ marked seen while hidden, then silently and permanently excluded from
 `actionable`/`firstLook` once its body stops changing — even after the PR
 leaves the queue.
 
+**Pending-review exception:** while this login holds a pending review on the
+PR, `iterate` escalates `pending-review` and shows no review items, so
+`check.mts` writes no review seen markers on that tick (see
+[`docs/escalations.md`](docs/escalations.md#pending-review)). They are shown
+once the review is submitted or discarded.
+
 **Review output budget exception:** when `iterate.review-output-max-chars`
 holds review items back on a `triage` tick (see `### Review output budget`
 in [`docs/actions.md`](docs/actions.md)), the held items are absent from the

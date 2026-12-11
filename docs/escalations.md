@@ -12,6 +12,7 @@
 | `triage-thrash`               | A retryable, located review thread stays unchanged and unresolved after `iterate.triage-attempts-per-thread` caller-visible `TRIAGE` results.                                                         | Decide the thread; optionally run the retained pending review commands.                                    |
 | `merge-queue-removed`         | Merge mode is on, GitHub reports a current queue removal on an unchanged head, nothing is queued or auto-merging, no actionable failure explains it, and one investigation `TRIAGE` tick already ran. | Read GitHub's raw removal reason and decide whether to requeue.                                            |
 | `merge-method-unavailable`    | Merge mode is on and the method Shepherd would print is disabled on the repository, or the repository enables no merge method. No merge command is printed.                                           | Fix `merge.method` / `merge.command-args` or repository merge settings.                                    |
+| `pending-review`              | This login holds a pending review on the PR (GraphQL, user token).                                                                                                                                    | Submit or discard the pending review on GitHub, then resume.                                               |
 | `stall-timeout`               | An enabled timeout expires: CI never starts, a `WAIT`/`TRIAGE` fingerprint stays unchanged, or a `stack` selection's layers can only wait.                                                            | Investigate why nothing moves.                                                                             |
 | `required-checks-unreported`  | Required merge-target contexts still have no check run after one close/reopen of the current head, and no Actions workflow is running.                                                                | Report what the investigation found. Repository, CI-config, or branch-policy changes are a human decision. |
 | `stall-state-unavailable`     | An enabled stall timeout cannot read or write its timer file, and the one repair tick already ran; or an investigation marker cannot be saved.                                                        | Fix `PR_SHEPHERD_STATE_DIR` or its permissions, then resume.                                               |
@@ -132,6 +133,17 @@ Native-stack membership is not an escalation.
 
 - REST queue requests omit the direct method, so a disabled method never escalates them.
 - When REST cannot read queue policy, a configured direct method cannot safely be applied to a `default` request. That is not this trigger: the tick is `WAIT` (a `stack` selection returns `WAIT` under the stack stall timer) and rereads policy on the next poll, and `stall-timeout` escalates if it stays unreadable.
+
+### `pending-review`
+
+The per-tick GraphQL read (`BatchPr`, or `BatchPrViewer` when the PR data came from a GitHub App) counts this login's pending reviews on the PR (`reviews(states: PENDING)`, which GitHub answers only for the token's own login). A positive count escalates on any open PR, before any other action is chosen ([#948](https://github.com/jongleberry/pr-shepherd/issues/948)). GitHub adds every reply from this login to that review, where only this login can see it, so the PR is the user's to finish.
+
+- The tick lists no review items, and `check` writes no review seen markers for it, so every first-look item is shown once the review is gone.
+- Edited PR comments are held too, and shown on the next tick that is not `WAIT`, `READY`, or this escalation.
+- A native-stack layer that starts from a routing handoff reads the same count from the stack summary.
+- Automatic cleanup that `check` already runs (outdated-thread auto-resolve, rule-based minimize) still happens: it adds no comment, so it cannot join the pending review.
+- An unknown count is not a hold: REST has no equivalent field, and a `BatchPrViewer` answer without the PR's node leaves it unknown.
+- `apply review` stops on the same condition with its own checks; see [comments.md](comments.md#replies-that-join-a-pending-review).
 
 ### `stall-timeout`
 

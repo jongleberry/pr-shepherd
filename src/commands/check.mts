@@ -722,20 +722,23 @@ async function runScopedCheck(
     const successfulAnnotations = [...merged.passing, ...merged.skipped, ...merged.filtered]
       .filter((check) => check.conclusion === "SUCCESS")
       .flatMap((check) => check.annotations ?? []);
-    const deferredMarkSeen = deferWhileQueued
-      ? []
-      : [
-          ...budgeted.firstLookComments.map((c) => markSeen(stateKey, c.id, c.body)),
-          ...budgeted.threads.toMarkSeen.map((t) =>
-            markSeen(stateKey, t.id, threadTranscriptBody(t)),
-          ),
-          ...budgeted.comments.toMarkSeen.map((c) => markSeen(stateKey, c.id, c.body)),
-          ...[...budgeted.firstLookSummaries, ...budgeted.editedSummaries].map((r) =>
-            markSeen(stateKey, r.id, r.body),
-          ),
-          ...budgeted.changesRequested.toMarkSeen.map((r) => markSeen(stateKey, r.id, r.body)),
-          ...approvedReviewVisibility.toMarkSeen.map((r) => markSeen(stateKey, r.id, r.body)),
-        ];
+    // Issue 948: a tick that escalates `pending-review` shows no review items, so they stay unseen.
+    const pendingReviewHold = (batchData.viewerAuthorization?.viewerPendingReviews ?? 0) > 0;
+    const deferredMarkSeen =
+      deferWhileQueued || pendingReviewHold
+        ? []
+        : [
+            ...budgeted.firstLookComments.map((c) => markSeen(stateKey, c.id, c.body)),
+            ...budgeted.threads.toMarkSeen.map((t) =>
+              markSeen(stateKey, t.id, threadTranscriptBody(t)),
+            ),
+            ...budgeted.comments.toMarkSeen.map((c) => markSeen(stateKey, c.id, c.body)),
+            ...[...budgeted.firstLookSummaries, ...budgeted.editedSummaries].map((r) =>
+              markSeen(stateKey, r.id, r.body),
+            ),
+            ...budgeted.changesRequested.toMarkSeen.map((r) => markSeen(stateKey, r.id, r.body)),
+            ...approvedReviewVisibility.toMarkSeen.map((r) => markSeen(stateKey, r.id, r.body)),
+          ];
     await Promise.allSettled([
       // A queued conflict defers annotation fixes too (path (a)), so they stay unseen.
       ...(queuedConflict ? [] : successfulAnnotations).map((a) =>

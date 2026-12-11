@@ -29,6 +29,8 @@ export interface RawPr extends RawPrMergeFields {
   viewerCanUpdate: boolean;
   viewerCanEnableAutoMerge: boolean;
   viewerCanEditFiles: boolean;
+  /** Absent on a viewer-free (GitHub App) read until `BatchPrViewer` fills it. */
+  viewerPendingReviews?: { totalCount?: number } | null;
   mergeable: string;
   mergeStateStatus: string;
   reviewDecision: string | null;

@@ -273,6 +273,9 @@ export function parseRawPr(
       viewerCanUpdate: raw.viewerCanUpdate === true,
       viewerCanEnableAutoMerge: raw.viewerCanEnableAutoMerge === true,
       viewerCanEditFiles: raw.viewerCanEditFiles === true,
+      ...(typeof raw.viewerPendingReviews?.totalCount === "number" && {
+        viewerPendingReviews: raw.viewerPendingReviews.totalCount,
+      }),
       headRepositoryPermission:
         (raw.headRepository?.viewerPermission as ViewerAuthorization["headRepositoryPermission"]) ??
         null,
