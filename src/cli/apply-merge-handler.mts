@@ -69,6 +69,10 @@ export function formatApplyMergeResult(result: ApplyMergeResult): string {
   if (result.uncertain) lines.push("uncertain: true");
   if (result.note) lines.push(`note: ${result.note}`);
   if (result.merge_route) lines.push(`merge_route: ${result.merge_route}`);
+  if (result.unbound_heads)
+    lines.push(
+      `unbound_heads: ${result.unbound_heads.map(({ pr, head_sha }) => `#${pr} ${head_sha}`).join(", ")} (checked before submission; GitHub binds only #${result.pr}'s head, so a push to these before the merge lands is not prevented)`,
+    );
   for (const [name, value] of Object.entries(result.details)) {
     if (value !== undefined)
       lines.push(`- ${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`);

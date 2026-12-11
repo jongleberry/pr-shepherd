@@ -7,6 +7,7 @@ import {
   stackedServer,
   mutations,
 } from "../../test-helpers/github/rest-stack-merge-readiness.test-support.mts";
+import { formatApplyMergeResult } from "../cli/apply-merge-handler.mts";
 import { readMergeRequest } from "../state/merge-request.mts";
 
 describe("lower-layer heads at submission and resume", () => {
@@ -127,6 +128,18 @@ describe("lower-layer heads at submission and resume", () => {
     const resumed = await apply();
     expect(resumed).toMatchObject({ status: "pending" });
     expect(resumed.uncertain).toBeUndefined();
+  });
+
+  it("names the lower heads GitHub does not bind, on submission and on resume", async () => {
+    await stackedServer();
+    await certify([101, 102]);
+    const unbound = [{ pr: 101, head_sha: expect.stringMatching(/^[0-9a-f]{40}$/) }];
+    const submitted = await apply();
+    expect(submitted).toMatchObject({ status: "pending", unbound_heads: unbound });
+    expect(formatApplyMergeResult(submitted)).toMatch(
+      /^unbound_heads: #101 [0-9a-f]{40} \(checked before submission; GitHub binds only #102's head/m,
+    );
+    await expect(apply()).resolves.toMatchObject({ unbound_heads: unbound });
   });
 
   it("reports a pending request whose lower layer moved since validation", async () => {
