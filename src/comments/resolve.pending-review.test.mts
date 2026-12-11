@@ -86,6 +86,7 @@ describe("a PR where this login holds a pending review", () => {
     ]);
     expect(handsOff(result.instructions)).toBe(true);
     expect(result.instructions?.at(-1)).toContain("replies to PRRT_12 are in that review");
+    expect(result.instructions?.at(-1)).toContain("copy those replies first");
   });
 
   it("sends no later chunk after a reply joins the pending review", async () => {

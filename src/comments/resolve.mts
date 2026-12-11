@@ -203,7 +203,7 @@ export async function applyResolveOptions(
       ...PENDING_REVIEW_HANDOFF,
       ...(landing.pending.length
         ? [
-            `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them, and discarding it deletes them.`,
+            `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them, and discarding it deletes them, so to discard it, copy those replies first and post them on their threads afterwards.`,
           ]
         : []),
     ];
