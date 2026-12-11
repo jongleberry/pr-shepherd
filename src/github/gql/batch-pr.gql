@@ -29,6 +29,10 @@ query BatchPr($owner: String!, $repo: String!, $pr: Int!) {
       viewerCanUpdate
       viewerCanEnableAutoMerge
       viewerCanEditFiles
+      viewerPendingReviews: reviews(states: PENDING) {
+        # This login's own pending reviews: a reply would join one (issue 948).
+        totalCount
+      }
       mergeable
       mergeStateStatus
       reviewDecision

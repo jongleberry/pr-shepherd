@@ -13,6 +13,7 @@ export type EscalateTrigger =
   | "authorization-required"
   | "merge-queue-removed"
   | "merge-method-unavailable"
+  | "pending-review"
   | "unowned-stack-layers"
   | "unapproved-stack-layer"
   | "merge-through-target-closed"

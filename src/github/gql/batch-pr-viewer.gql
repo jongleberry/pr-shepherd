@@ -25,6 +25,9 @@ query BatchPrViewer($owner: String!, $repo: String!, $ids: [ID!]!, $includeViewe
       viewerCanUpdate
       viewerCanEnableAutoMerge
       viewerCanEditFiles
+      viewerPendingReviews: reviews(states: PENDING) {
+        totalCount
+      }
       headRepository {
         viewerPermission
       }

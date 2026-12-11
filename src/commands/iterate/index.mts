@@ -42,6 +42,7 @@ import { buildUnreportedFixResult, planUnreportedRequired } from "./unreported-r
 import { createCheckExecutionContext } from "../check-execution-context.mts";
 import { reportReadinessGaps } from "./report-gaps.mts";
 import { buildEscalateHumanMessage } from "./escalate.mts";
+import { pendingReviewResult } from "./pending-review.mts";
 import { markEditedCommentsSeen } from "./edited-comment-markers.mts";
 
 export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> {
@@ -254,6 +255,8 @@ async function runIterateCore(
   );
 
   const base = buildIterateBase(reportForWork, readyState);
+  const pendingReview = pendingReviewResult(base, report);
+  if (pendingReview) return pendingReview;
   const unreportedPlan = await planUnreportedRequired({
     report,
     base,
