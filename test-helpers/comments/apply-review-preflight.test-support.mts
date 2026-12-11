@@ -18,6 +18,8 @@ export interface Fixture {
   replied: boolean;
   /** GitHub's `state` for the reply, when set: `PENDING` puts it in this login's draft. */
   replyState?: string;
+  /** The reply's text after the user edits it; the marked message when unset. */
+  replyBody?: string;
   /** Thread id -> comment count; more than 100 pages the comments connection. */
   threads: Record<string, number>;
 }
@@ -28,6 +30,7 @@ function threadNode(
   cursor: string | null,
   replied: boolean,
   replyState?: string,
+  replyBody?: string,
 ) {
   const all = Array.from({ length: count }, (_, index) =>
     comment(index + 1, index ? 1 : undefined),
@@ -38,7 +41,7 @@ function threadNode(
       ? [
           {
             ...comment(9999, 1),
-            body: addPrShepherdMarker(message),
+            body: replyBody ?? addPrShepherdMarker(message),
             user: { login: "agent", type: "User" },
             ...(replyState && { state: replyState }),
           },
@@ -89,6 +92,7 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
               (variables.cursor as string) ?? null,
               fixture.replied,
               fixture.replyState,
+              fixture.replyBody,
             )
           : null,
       );
@@ -119,6 +123,7 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
           variables.cursor as string,
           fixture.replied,
           fixture.replyState,
+          fixture.replyBody,
         ),
       });
     else if (name === "BulkApply") {

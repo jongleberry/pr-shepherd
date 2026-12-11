@@ -52,8 +52,8 @@ interface IntentRecord {
   beforeIds?: string[];
   /** The recovered reply, confirmed published. */
   adoptedCommentId?: string;
-  /** The recovered reply was last seen in this login's pending review (issue 947). */
-  seenInDraft?: true;
+  /** The recovered reply, last seen in this login's pending review (issue 947). */
+  draftCommentId?: string;
 }
 
 /** What the recorded intents say about each requested reply. */
@@ -65,12 +65,11 @@ export interface ReplyOutcomes {
 }
 
 /**
- * Settle every recorded intent against complete thread evidence before anything is sent. A reply
- * found once is checked again on each run, because a pending review that held it may since have
- * been discarded, which deletes it (issue 947). One new reply by this login with the marked body
- * decides: published is adopted, in a draft stops the batch. No such reply, after one was seen
- * before, means it was deleted, so the record is removed and the reply is sent again. Any other
- * outcome stays undecided and throws, unless a reply in a draft already stops the batch.
+ * Settle every recorded intent against complete thread evidence before anything is sent; a found
+ * reply is rechecked each run, since a discarded draft deletes it (issue 947). A known reply is
+ * followed by comment ID (an edit keeps it), a new one by its marked body. Published is adopted,
+ * a draft stops the batch, and a known reply gone with no new match is deleted, so it is resent.
+ * Anything else throws as undecided, unless a reply in a draft already stops the batch.
  */
 export async function assertReplyOutcomeKnown(
   context: ReplyContext,
@@ -120,7 +119,7 @@ export async function assertReplyOutcomeKnown(
       ];
       // Unreadable evidence: a published reply keeps its adoption, as before; a reply last seen
       // in a draft, or never found, stays undecided.
-      if (!current && published && !record.seenInDraft) {
+      if (!current && published && !record.draftCommentId) {
         outcomes.adopted.push(id);
         continue;
       }
@@ -143,20 +142,23 @@ export async function assertReplyOutcomeKnown(
               comment.author?.toLowerCase() === record.viewer!.toLowerCase(),
           )
         : [];
-      if (matches.length === 1) {
-        const reply = matches[0]!;
+      const knownId = (published && record.adoptedCommentId) || record.draftCommentId;
+      const known =
+        comparable && knownId ? current!.comments.find((c) => c.id === knownId) : undefined;
+      const reply = known ?? (matches.length === 1 ? matches[0] : undefined);
+      if (reply) {
         // Keep confirmed outcomes durable: another pending ID or a later resolve can still fail.
-        const { adoptedCommentId: _published, seenInDraft: _draft, ...base } = record;
+        const { adoptedCommentId: _published, draftCommentId: _draft, ...base } = record;
         const next: IntentRecord = reply.pending
-          ? { ...base, seenInDraft: true }
+          ? { ...base, draftCommentId: reply.id }
           : { ...base, adoptedCommentId: reply.id };
         for (const path of outcomePaths) await writeFile(path, JSON.stringify(next));
         (reply.pending ? outcomes.inDraft : outcomes.adopted).push(id);
         continue;
       }
-      if (comparable && matches.length === 0 && (published || record.seenInDraft)) {
+      if (comparable && knownId && matches.length === 0) {
         // The reply was found before and is gone now: deleted with a discarded draft, or by hand.
-        for (const path of outcomePaths) await unlink(path).catch(ignoreMissing);
+        for (const path of outcomePaths) await unlink(path).catch(() => undefined);
         continue;
       }
       const command = `rm -- ${outcomePaths.map((path) => `'${path.replaceAll("'", "'\\''")}'`).join(" ")}`;
@@ -166,10 +168,6 @@ export async function assertReplyOutcomeKnown(
   if (undecided.length && !outcomes.inDraft.length) throw new Error(uncertainMessage(undecided));
   await prepareUnmappedIntents(context, ids, message, paths);
   return outcomes;
-}
-
-function ignoreMissing(error: unknown): void {
-  if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }
 
 export async function rememberUncertainReplies(

@@ -49,6 +49,21 @@ describe("apply review with an earlier reply in this login's draft", () => {
     expect(resent).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
     expect(operations().filter((name) => name === "BulkApply")).toHaveLength(2);
   });
+
+  it("keeps a recovered reply the user edited, and does not post it again", async () => {
+    const fixture = await harness({ failMutation: true });
+    await applyReview(["PRRT_a"], HEAD);
+    fixture.failMutation = false;
+    await expect(applyReview(["PRRT_a"], HEAD)).resolves.toMatchObject({
+      repliedThreads: ["PRRT_a"],
+    });
+
+    // The user edits the published reply; its comment ID stays.
+    fixture.replyBody = "Fixed, with a follow-up.";
+    const retried = await applyReview(["PRRT_a"], HEAD);
+    expect(retried).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
+    expect(operations().filter((name) => name === "BulkApply")).toHaveLength(1);
+  });
 });
 
 describe("the debug log", () => {
