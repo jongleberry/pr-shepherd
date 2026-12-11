@@ -1,9 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { wire, serve, repo, comment } from "../../test-helpers/github/rest-read.test-support.mts";
+import { describe, expect, it, vi } from "vitest";
+import { wire, repo } from "../../test-helpers/github/rest-read.test-support.mts";
+import {
+  harness,
+  message,
+} from "../../test-helpers/comments/graphql-internal-recovery.test-support.mts";
 import { applyResolveOptions } from "./resolve.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
-import { addPrShepherdMarker } from "./marker.mts";
-const message = "Fixed.";
+import { repliesViaGraphqlFallback } from "../../test-helpers/comments/graphql-reply-fallback.mts";
+
+vi.mock("./rest-first-replies.mts", { spy: true }); // GraphQL replies are REST's fallback (#967)
+repliesViaGraphqlFallback();
 const ids = Array.from({ length: 11 }, (_, index) => `PRRT_${index + 11}`);
 const mutations = () =>
   wire.requests.filter(({ body }) => String(body.query).includes("mutation BulkApply"));
@@ -11,65 +17,6 @@ const apply = (transport: "graphql" | "rest", replyThreadIds = ids) =>
   runWithGithubTransport(transport, () =>
     applyResolveOptions(101, repo, { replyThreadIds, dismissMessage: message }),
   );
-
-async function harness(payload: string) {
-  const state = { failed: false };
-  await serve((request, response) => {
-    if (request.path === "/user") return response.end('{"login":"agent"}');
-    if (request.path !== "/graphql")
-      return response.end(
-        JSON.stringify([
-          comment(11),
-          { ...comment(1011, 11), body: addPrShepherdMarker(message), user: { login: "agent" } },
-        ]),
-      );
-    if (String(request.body.query).includes("ReplyRecoveryEvidence")) {
-      const requested = (request.body.variables as { ids: string[] }).ids;
-      return response.end(
-        JSON.stringify({
-          data: {
-            viewer: { login: "agent" },
-            nodes: requested.map((id) => {
-              const root = Number(id.split("_")[1]);
-              const comments = [
-                {
-                  id: `PRRC_${root}`,
-                  databaseId: root,
-                  body: "root",
-                  author: { login: "reviewer" },
-                },
-                ...(state.failed
-                  ? [
-                      {
-                        id: `PRRC_${root + 1000}`,
-                        databaseId: root + 1000,
-                        body: addPrShepherdMarker(message),
-                        author: { login: "agent" },
-                      },
-                    ]
-                  : []),
-              ];
-              return {
-                id,
-                pullRequest: { number: 101, repository: { nameWithOwner: "octocat/hello-world" } },
-                comments: {
-                  totalCount: comments.length,
-                  pageInfo: { hasNextPage: false, endCursor: null },
-                  nodes: comments,
-                },
-              };
-            }),
-          },
-        }),
-      );
-    }
-    if (!state.failed) {
-      state.failed = true;
-      return response.end(payload);
-    }
-    return response.end('{"data":{"p0":{"comment":{"id":"new"}}}}');
-  });
-}
 
 describe("HTTP 200 ambiguous GraphQL mutation outcomes", () => {
   it.each([

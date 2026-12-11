@@ -14,6 +14,7 @@ import { waitForSha } from "./sha-poll.mts";
 import { githubOperation, getGithubTransport } from "../github/transport.mts";
 import { resolveGraphqlThreadId } from "../github/rest-identities.mts";
 import { applyRestReviewChunk, isAmbiguousMutationError } from "./rest-review-mutations.mts";
+import { sendRepliesThroughRest } from "./rest-first-replies.mts";
 import {
   assertReplyOutcomeKnown,
   rememberUncertainReplies,
@@ -382,6 +383,21 @@ async function bulkApplyChunk(
   let restStopped = false;
   let graphqlMutationAttempted = false;
   let replyEvidence = new Map<string, ReplyEvidence>();
+  if (context && replyIds.length && getGithubTransport() === "graphql") {
+    const others = resolveIds.length + minimizeIds.length + dismissIds.length > 0;
+    const sent = await sendRepliesThroughRest(
+      context,
+      replyIds,
+      dismissMessage,
+      result,
+      landing?.refused ?? [],
+      hasPendingAfter || others,
+    );
+    // A stop withholds the chunk's resolves too: one could hide a reply that was never posted.
+    if (sent.stopped) return true;
+    replyIds = sent.graphqlIds;
+    if (!replyIds.length && !others) return false;
+  }
   if (context && replyIds.length && getGithubTransport() === "graphql") {
     // Evidence is all-or-nothing per batch, as the standalone read is.
     if (replyIds.every((id) => preloadedEvidence?.has(id)))

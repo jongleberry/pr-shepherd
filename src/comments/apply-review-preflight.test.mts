@@ -23,7 +23,7 @@ describe("apply review preflight", () => {
     const result = await applyReview(["PRRT_a"], HEAD);
 
     expect(result).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
-    expect(operations()).toEqual(["ApplyReviewPreflight", "BulkApply"]);
+    expect(operations()).toEqual(["ApplyReviewPreflight", "RestReply"]);
     expect(await readSeenMarker(key, "PRRT_a")).toMatchObject({
       bodyHash: hashBody(threadTranscriptBodies([comment(1).body, addPrShepherdMarker(message)])),
     });
@@ -34,12 +34,7 @@ describe("apply review preflight", () => {
 
     await applyReview(["PRRT_a"], HEAD);
 
-    expect(operations()).toEqual([
-      "ApplyReviewPreflight",
-      "GetPrHeadSha",
-      "ReplyRecoveryEvidence",
-      "BulkApply",
-    ]);
+    expect(operations()).toEqual(["ApplyReviewPreflight", "GetPrHeadSha", "RestReply"]);
   });
 
   it("still refuses to mutate when the required head never arrives", async () => {
@@ -64,7 +59,8 @@ describe("apply review preflight", () => {
       "ReplyRecoveryEvidence",
       "ReplyThreadTranscripts",
       "ReplyThreadComments",
-      "BulkApply",
+      "RestReply",
+      "RestReply",
     ]);
     const bodies = Array.from({ length: 150 }, (_, index) => comment(index + 1).body);
     expect(await readSeenMarker(key, "PRRT_long")).toMatchObject({
@@ -82,8 +78,9 @@ describe("apply review preflight", () => {
       "ApplyReviewPreflight",
       "ReplyThreadTranscripts",
       "GetPrHeadSha",
+      // The failed preflight recorded no root comment: this read records it for the REST reply.
       "ReplyRecoveryEvidence",
-      "BulkApply",
+      "RestReply",
     ]);
   });
 
@@ -95,22 +92,22 @@ describe("apply review preflight", () => {
     expect(operations()).toEqual([
       "ApplyReviewPreflight",
       "ReplyThreadTranscripts",
+      // PRRT_missing has no root comment REST can address, even after this read: it falls back
+      // to the GraphQL reply.
+      "ReplyRecoveryEvidence",
+      "RestReply",
       "ReplyRecoveryEvidence",
       "BulkApply",
     ]);
   });
 
-  it("records an uncertain reply from preflight evidence and adopts it on retry", async () => {
-    const fixture = await harness({ failMutation: true });
+  it("finds a REST reply whose response was lost in the PR's comments", async () => {
+    await harness({ failMutation: true });
 
-    const first = await applyReview(["PRRT_a"]);
-    expect(first).toMatchObject({ repliedThreads: [], unrepliedThreads: ["PRRT_a"] });
-    expect(operations()).toEqual(["ApplyReviewPreflight", "BulkApply"]);
+    const result = await applyReview(["PRRT_a"]);
 
-    fixture.failMutation = false;
-    const retry = await applyReview(["PRRT_a"]);
-    expect(retry).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
-    expect(operations().filter((name) => name === "BulkApply")).toHaveLength(1);
+    expect(result).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
+    expect(operations()).toEqual(["ApplyReviewPreflight", "RestReply"]);
   });
 
   it("skips the preflight for REST thread handles and more than 20 threads", async () => {
@@ -144,8 +141,7 @@ describe("apply review preflight", () => {
       "ApplyReviewPreflight",
       "GetPrHeadSha",
       "ReplyRecoveryEvidence",
-      "ReplyRecoveryEvidence",
-      "BulkApply",
+      "RestReply",
     ]);
   });
 

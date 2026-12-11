@@ -9,6 +9,11 @@ import { rememberUncertainReplies } from "./uncertain-replies.mts";
 import { runResolveMutate } from "../commands/resolve-mutate.mts";
 import { readSeenMarker, hashBody } from "../state/seen-comments.mts";
 import { threadTranscriptBodies } from "../threads/transcript.mts";
+import { repliesViaGraphqlFallback } from "../../test-helpers/comments/graphql-reply-fallback.mts";
+
+// These tests cover the GraphQL reply, which runs only as REST's fallback (issue 967).
+vi.mock("./rest-first-replies.mts", { spy: true });
+repliesViaGraphqlFallback();
 
 const opaque = "PRRT_opaque";
 const message = "Fixed.";
