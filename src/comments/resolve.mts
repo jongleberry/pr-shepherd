@@ -41,6 +41,8 @@ export interface ResolveResult {
   deniedIds?: string[];
   /** This login holds a pending review on the PR: the batch stopped, and the PR is the user's. */
   pendingReview?: true;
+  /** Another `apply review` with replies on this PR held the reply lock: nothing was sent. */
+  replyLockBusy?: true;
   unrepliedThreads?: string[];
   unresolvedThreads?: string[];
   unminimizedComments?: string[];

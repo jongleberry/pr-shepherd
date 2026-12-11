@@ -10,4 +10,12 @@ describe("applyReviewResultToExitCode", () => {
     });
     expect(code).toBe(EXIT.UNAVAILABLE);
   });
+
+  it("exits 75 when another reply call held the PR's reply lock, since a rerun clears it", () => {
+    const code = applyReviewResultToExitCode({
+      replyLockBusy: true,
+      errors: ["Nothing was sent: another `apply review` with replies on this PR was running."],
+    });
+    expect(code).toBe(EXIT.TEMPFAIL);
+  });
 });

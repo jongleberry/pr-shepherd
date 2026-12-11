@@ -172,6 +172,8 @@ Retrying an uncertain GraphQL reply reconciles a fresh transcript against pre-wr
 
 When the caller holds a pending review on the PR, the batch stops: replies would join that review, where only the caller sees them. The result sets `pendingReview: true`, `errors` says why, the instructions hand the PR to the user, and `apply` runs no later operation, as after a session refusal. See [replies that join a pending review](comments.md#replies-that-join-a-pending-review).
 
+A review operation with reply IDs waits for any other one with replies on the same PR, in this process or another, to finish. After about 30 seconds it sends nothing: the result sets `replyLockBusy: true`, lists every requested ID as pending, and `apply` runs no later operation. Retry only those pending IDs: earlier operations in the call already ran. See [one reply call at a time per PR](comments.md#one-reply-call-at-a-time-per-pr).
+
 ### `getJournal`
 
 Fetches one PR body through the selected transport and returns the same result as `extractShepherdJournal(body)`, without exposing the body or PR node ID.

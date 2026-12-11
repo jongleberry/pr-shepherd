@@ -90,13 +90,18 @@ export function iterateResultToExitCode(result: IterateResult): number {
 
 /**
  * Exit code for a completed `apply review` run: 77 on a session refusal, 69 on a pending-review
- * stop (it needs the user, so never the retryable 75), 75/69 on other errors, else 0.
+ * stop (it needs the user, so never the retryable 75), 75 when another reply call held the PR's
+ * reply lock (a rerun clears it), 75/69 on other errors, else 0.
  */
 export function applyReviewResultToExitCode(
-  result: Pick<ResolveResult, "sessionRefusal" | "pendingReview" | "errors" | "rateLimit">,
+  result: Pick<
+    ResolveResult,
+    "sessionRefusal" | "pendingReview" | "replyLockBusy" | "errors" | "rateLimit"
+  >,
 ): number {
   if (result.sessionRefusal) return EXIT.NOPERM;
   if (result.pendingReview) return EXIT.UNAVAILABLE;
+  if (result.replyLockBusy) return EXIT.TEMPFAIL;
   if (result.errors.length > 0) return result.rateLimit ? EXIT.TEMPFAIL : EXIT.UNAVAILABLE;
   return EXIT.OK;
 }

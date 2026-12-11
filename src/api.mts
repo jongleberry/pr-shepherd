@@ -410,7 +410,8 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
                 });
                 results.push({ type: operation.type, result });
                 // Later operations must not resolve or dismiss what this stop left pending.
-                if (result.sessionRefusal || result.pendingReview) return { operations: results };
+                if (result.sessionRefusal || result.pendingReview || result.replyLockBusy)
+                  return { operations: results };
                 break;
               }
               case "mark_files_viewed": {
