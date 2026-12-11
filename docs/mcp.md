@@ -186,6 +186,8 @@ Each `expectedStack.prefix` entry carries `{ pr, headRefName, headRefOid, baseRe
 | `message`            | string       | yes when replying or dismissing                                     |
 | `requireSha`         | string       | no; `HEAD` (the server checkout's commit) or a full SHA to poll for |
 
+A pending review of this login stops the batch and any later operations too: an `apply` call of `review_mutations` then `append_journal` returns only the review result, with `pendingReview: true`, and the journal item is not written. See [replies that join a pending review](comments.md#replies-that-join-a-pending-review).
+
 A REST proxy session refusal stops the batch and any later operations. Both channels preserve successful IDs and the pending ID lists, with the proxy's message in `sessionRefusal`. Repair session access and retry only pending IDs; an unchanged item stays eligible because no denied marker is written. See [API partial review results](api.md).
 
 **`acknowledge_queue_removal`** — record a validated local native-stack CI removal acknowledgment. GraphQL only; REST reports it as transport-unsupported.

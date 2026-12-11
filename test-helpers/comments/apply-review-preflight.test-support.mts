@@ -12,6 +12,8 @@ export interface Fixture {
   /** Head returned by GetPrHeadSha, when it differs from the preflight's view. */
   polledHead?: string;
   failPreflight: boolean;
+  /** This login's pending reviews, as the preflight counts them. */
+  pendingReviews: number;
   failMutation: boolean;
   replied: boolean;
   /** Thread id -> comment count; more than 100 pages the comments connection. */
@@ -58,6 +60,7 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
   const fixture: Fixture = {
     head: HEAD,
     failPreflight: false,
+    pendingReviews: 0,
     failMutation: false,
     replied: false,
     threads: { PRRT_a: 1 },
@@ -84,7 +87,12 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
         response.end('{"data":null,"errors":[{"message":"Something went wrong"}]}');
       } else
         send({
-          repository: { pullRequest: { headRefOid: fixture.head } },
+          repository: {
+            pullRequest: {
+              headRefOid: fixture.head,
+              pendingReviews: { totalCount: fixture.pendingReviews },
+            },
+          },
           viewer: { login: "agent" },
           nodes: nodes(variables.ids),
         });

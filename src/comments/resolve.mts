@@ -121,16 +121,7 @@ export async function applyResolveOptions(
     throw new Error("--message is required when replying to threads or dismissing reviews");
   }
 
-  // A preflight that already saw the required head stands in for the first poll; its
-  // recovery evidence is used only when no poll wait separated it from the mutation.
-  const headConfirmed = !opts.requireSha || preflight?.headSha === opts.requireSha;
-  const preloadedEvidence = headConfirmed ? preflight?.evidence : undefined;
-  if (opts.requireSha && !headConfirmed) {
-    // Verify GitHub received the commit before resolving — prevents auto-merge
-    // before reviewers see the fix.
-    await waitForSha(pr, repo, opts.requireSha);
-  }
-
+  // A known pending review hands off first: waiting for the head would only delay it.
   if (preflight?.pendingReviews) {
     setPendingOps(result, [
       ...replyThreadIds.map((id) => ({ kind: "p" as const, id })),
@@ -144,6 +135,16 @@ export async function applyResolveOptions(
     result.pendingReview = true;
     result.instructions = [...PENDING_REVIEW_HANDOFF];
     return result;
+  }
+
+  // A preflight that already saw the required head stands in for the first poll; its
+  // recovery evidence is used only when no poll wait separated it from the mutation.
+  const headConfirmed = !opts.requireSha || preflight?.headSha === opts.requireSha;
+  const preloadedEvidence = headConfirmed ? preflight?.evidence : undefined;
+  if (opts.requireSha && !headConfirmed) {
+    // Verify GitHub received the commit before resolving — prevents auto-merge
+    // before reviewers see the fix.
+    await waitForSha(pr, repo, opts.requireSha);
   }
 
   const known = await assertReplyOutcomeKnown(
@@ -198,11 +199,19 @@ export async function applyResolveOptions(
       result.errors.push(
         `GitHub refused the replies to ${landing.refused.join(", ")} because this login holds a pending review on this PR.`,
       );
+    // A thread resolved in the same request stays resolved if the review is discarded, and
+    // Shepherd would not ask for its reply again.
+    const resolvedToo = landing.pending.filter((id) => result.resolvedThreads.includes(id));
     result.instructions = [
       ...PENDING_REVIEW_HANDOFF,
       ...(landing.pending.length
         ? [
             `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them, and discarding it deletes them.`,
+          ]
+        : []),
+      ...(resolvedToo.length
+        ? [
+            `Tell the user that this command also resolved ${resolvedToo.join(", ")}: if they discard the review, those threads stay resolved with no visible reply, so they should reopen them before shepherding resumes.`,
           ]
         : []),
     ];

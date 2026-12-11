@@ -52,6 +52,25 @@ describe("apply review preflight", () => {
     expect(operations()).not.toContain("BulkApply");
   });
 
+  it("hands off without a mutation when the preflight counts a pending review", async () => {
+    await harness({ pendingReviews: 1 });
+
+    const result = await applyReview(["PRRT_a"], HEAD);
+
+    expect(String(wire.requests[0]?.body.query)).toContain("reviews(states: PENDING)");
+    expect(operations()).toEqual(["ApplyReviewPreflight"]);
+    expect(result).toMatchObject({ pendingReview: true, unrepliedThreads: ["PRRT_a"] });
+  });
+
+  it("hands off before waiting for a head the preflight has not seen yet", async () => {
+    await harness({ head: "b".repeat(40), pendingReviews: 1 });
+
+    const result = await applyReview(["PRRT_a"], HEAD);
+
+    expect(operations()).toEqual(["ApplyReviewPreflight"]);
+    expect(result.pendingReview).toBe(true);
+  });
+
   it("pages long threads through the standalone reads", async () => {
     await harness({ threads: { PRRT_a: 1, PRRT_long: 150 } });
 
