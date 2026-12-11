@@ -68,6 +68,30 @@ describe("apply review replies through REST first", () => {
     expect(result.rateLimit).toBeUndefined();
   });
 
+  it("stops with a rate limit when the quota runs out before the chunk's last reply", async () => {
+    await harness({ restQuotaSpent: true, threads: { PRRT_a: 1, PRRT_b: 1 } });
+
+    const result = await applyReview(["PRRT_a", "PRRT_b"], HEAD);
+
+    expect(result).toMatchObject({ repliedThreads: ["PRRT_a"], unrepliedThreads: ["PRRT_b"] });
+    expect(result.rateLimit).toBeDefined();
+    expect(sends()).toHaveLength(1);
+  });
+
+  it("withholds the resolve when a reply fails for any other reason", async () => {
+    await harness({ restReplyError: { status: 422, message: "Validation Failed" } });
+
+    const result = await applyReview(["PRRT_a"], HEAD, false, ["PRRT_a"]);
+
+    expect(result).toMatchObject({
+      repliedThreads: [],
+      resolvedThreads: [],
+      unresolvedThreads: ["PRRT_a"],
+    });
+    expect(result.pendingReview).toBeUndefined();
+    expect(operations()).not.toContain("BulkApply");
+  });
+
   it("names the record to clear when an uncertain reply did not land, then sends it once cleared", async () => {
     const fixture = await harness({
       restReplyError: { status: 503, message: "Service Unavailable" },

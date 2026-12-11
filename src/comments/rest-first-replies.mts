@@ -56,17 +56,23 @@ export async function sendRepliesThroughRest(
     dismissIds: [],
     message,
   });
-  // A spent quota after the last reply is reported without a path; `moreAfter` decides whether it
-  // stops the batch, so only the replies' own errors can name a rate limit.
+  // A spent quota is reported without a path: it is a rate-limit stop only while work is left,
+  // later in the batch or among these replies, so only the replies' own errors can name one.
   const messages = response.errors
     .filter((error) => error.path.length > 0)
     .map((error) => error.message);
+  const unsent: string[] = [];
   restIds.forEach((id, index) => {
     const alias = `p${index}`;
     if (response.data[alias]) result.repliedThreads.push(id);
+    else unsent.push(id);
     const failure = response.errors.find((error) => error.path.includes(alias));
     if (failure) result.errors.push(`${id}: ${failure.message}`);
   });
+  // A denial is a one-look skip; any other reply that did not go out withholds the chunk's
+  // resolves, which could otherwise hide it.
+  const denied = new Set(response.deniedIds);
+  const failed = unsent.some((id) => !denied.has(id));
   if (response.deniedIds?.length) (result.deniedIds ??= []).push(...response.deniedIds);
   if (response.pendingReviewRefused?.length) refused.push(...response.pendingReviewRefused);
   if (response.sessionRefusal) {
@@ -76,12 +82,12 @@ export async function sendRepliesThroughRest(
   const rateLimit = rateLimitFromGraphQlResult(messages, {
     rateLimit: response.rateLimit,
     retryAfterSeconds: response.retryAfterSeconds,
-    stopOnZeroRemaining: moreAfter,
+    stopOnZeroRemaining: moreAfter || failed,
   });
   if (rateLimit) {
     result.errors.push(`rate limit: ${rateLimit.message}`);
     result.rateLimit = rateLimit;
     return { graphqlIds, stopped: true };
   }
-  return { graphqlIds, stopped: response.restStopped === true };
+  return { graphqlIds, stopped: response.restStopped === true || failed };
 }
