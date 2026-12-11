@@ -33,6 +33,14 @@ export function answerRestReply(
     return true;
   }
   fixture.replied = true;
+  if (fixture.restQuotaSpent)
+    for (const [name, value] of [
+      ["x-ratelimit-remaining", "0"],
+      ["x-ratelimit-limit", "5000"],
+      ["x-ratelimit-reset", "4102444800"],
+      ["x-ratelimit-resource", "core"],
+    ])
+      response.setHeader(name!, value!);
   if (fixture.failMutation) {
     response.statusCode = 503;
     response.end('{"message":"Service Unavailable"}');

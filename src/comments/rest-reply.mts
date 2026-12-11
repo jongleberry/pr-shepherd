@@ -48,7 +48,7 @@ function uncertainMessage(path: string): string {
     "Previous reply outcome is uncertain; no duplicate reply was sent.\n" +
     "1. Inspect the thread's complete transcript and verify whether the previous reply was delivered. If it was, rerun the same generated command with `--adopt-existing-replies`.\n" +
     `2. If you verified it was not delivered, with no request still in flight, clear only this reply's record:\n   rm -- '${path.replaceAll("'", "'\\''")}'\n` +
-    "3. Rerun the original reply command; do not clear all PR state to bypass this check."
+    "3. Rerun the reply command with only the pending reply IDs this result lists, so replies that already landed are not posted again; do not clear all PR state to bypass this check."
   );
 }
 

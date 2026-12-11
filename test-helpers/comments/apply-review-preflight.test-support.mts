@@ -25,6 +25,8 @@ export interface Fixture {
   replyBody?: string;
   /** The REST reply POST's answer instead of a created comment; no reply lands. */
   restReplyError?: { status: number; message: string };
+  /** The reply POST spends the last REST `core` request. */
+  restQuotaSpent?: boolean;
   /** Thread id -> comment count; more than 100 pages the comments connection. */
   threads: Record<string, number>;
 }

@@ -59,6 +59,15 @@ describe("apply review replies through REST first", () => {
     expect(operations()).toEqual(["ApplyReviewPreflight", "RestReply"]);
   });
 
+  it("finishes without a rate-limit stop when the last reply spends the REST quota", async () => {
+    await harness({ restQuotaSpent: true });
+
+    const result = await applyReview(["PRRT_a"], HEAD);
+
+    expect(result).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
+    expect(result.rateLimit).toBeUndefined();
+  });
+
   it("names the record to clear when an uncertain reply did not land, then sends it once cleared", async () => {
     const fixture = await harness({
       restReplyError: { status: 503, message: "Service Unavailable" },

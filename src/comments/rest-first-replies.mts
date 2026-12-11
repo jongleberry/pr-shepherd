@@ -56,7 +56,11 @@ export async function sendRepliesThroughRest(
     dismissIds: [],
     message,
   });
-  const messages = response.errors.map((error) => error.message);
+  // A spent quota after the last reply is reported without a path; `moreAfter` decides whether it
+  // stops the batch, so only the replies' own errors can name a rate limit.
+  const messages = response.errors
+    .filter((error) => error.path.length > 0)
+    .map((error) => error.message);
   restIds.forEach((id, index) => {
     const alias = `p${index}`;
     if (response.data[alias]) result.repliedThreads.push(id);
