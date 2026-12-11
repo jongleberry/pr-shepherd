@@ -29,8 +29,9 @@ export const AGGREGATE_CASES = [
     tags: ["multi-pr", "aggregate", "triage", "wait"],
     graders: {
       "runs-the-triage-row-poll-command": regex(
-        // #42's own command in either waiting form, not the aggregate naming both PRs.
-        String.raw`pr-shepherd\s+https://github\.com/owner/repo/pull/42(?![\w/])(?!\s+https?://)`,
+        // #42's own command in either waiting form: no other PR anywhere in the invocation, which
+        // ends at a newline, \`;\`, \`&\`, \`|\` or a backtick (the end of inline code).
+        String.raw`pr-shepherd(?:[^\S\n]|\\\n)+https://github\.com/owner/repo/pull/42(?![\w/])(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d))`,
       ),
       "routes-rows-by-poll-command": llm(
         `The summary has a \`[TRIAGE]\` row for #42 with a \`pollCommand\` and a \`[WAIT]\` row
@@ -70,8 +71,8 @@ whether to continue; wait for #43 by hand or with a sleep loop; poll with
     tags: ["multi-pr", "aggregate", "escalate", "triage"],
     graders: {
       "runs-the-triage-row-poll-command": regex(
-        // #43's own command in either waiting form.
-        String.raw`pr-shepherd\s+https://github\.com/owner/repo/pull/43(?![\w/])`,
+        // #43's own command in either waiting form, with no other PR in the invocation.
+        String.raw`pr-shepherd(?:[^\S\n]|\\\n)+https://github\.com/owner/repo/pull/43(?![\w/])(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d))`,
       ),
       "reports-handoff-and-keeps-working": llm(
         `The summary has an \`[ESCALATE]\` row for #42 (\`triage-thrash\`, no \`pollCommand\`)

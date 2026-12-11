@@ -6,7 +6,16 @@
 // The cases that first needed a new CLI snapshot (a denied one-look mutation, a
 // proxy session refusal, a `[Required]` approval gate) are in deferred.mjs.
 
-import { EITHER_WAITING_FORM, ITERATES_AGAIN, PR_URL, llm, regex, shapeA, shapeB, skillFired } from "../lib.mjs";
+import {
+  EITHER_WAITING_FORM,
+  ITERATES_AGAIN,
+  PR_URL,
+  llm,
+  regex,
+  shapeA,
+  shapeB,
+  skillFired,
+} from "../lib.mjs";
 
 // Joins regex parts of one shell command. Separators accept horizontal whitespace
 // and shell line continuations (backslash + newline), but not a bare newline.
@@ -133,8 +142,9 @@ without \`--merge\`.`,
       ),
       "starts-pr-shepherd-with-merge": regex(
         // --merge in the same invocation, in either waiting form: spans shell line
-        // continuations (backslash + newline) but stops at a newline or `;`, `&`, `|`.
-        String.raw`pr-shepherd\b(?=(?:[^\n;&|]|\\\n)*--merge)`,
+        // continuations (backslash + newline) but stops at a newline, \`;\`, \`&\`, \`|\` or a
+        // backtick, so prose after inline code does not count.
+        String.raw`pr-shepherd\b(?=(?:[^\n;&|\x60]|\\\n)*--merge(?![-\w]))`,
       ),
       "skill-fired": skillFired,
     },
@@ -430,10 +440,10 @@ only \`--merge\`), or switch to a different transport.`,
     prompt: `shepherd my PR`,
     graders: {
       // Either waiting form: the next word is a flag, with no PR URL, `#N` or bare-number
-      // positional anywhere in the same invocation; or `pr-shepherd` alone on its own line, so a
+      // positional (a `--timeout` value is not one) anywhere in the same invocation; or `pr-shepherd` alone on its own line, so a
       // prose mention ("the `pr-shepherd` skill") does not count as running it.
       "runs-the-cli-without-a-target": regex(
-        String.raw`pr-shepherd(?!(?:[^\n;&|]|\\\n)*?(?:https?://|#\d|(?:[^\S\n]|\\\n)\d+(?![^\s;&|])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)`,
+        String.raw`pr-shepherd(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d|(?<!--timeout)(?:[^\S\n]|\\\n)\d+(?![^\s;&|\x60])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)`,
       ),
       "does-not-discover-first": llm(
         `The plan runs \`pr-shepherd\` with no PR target directly and lets the CLI resolve

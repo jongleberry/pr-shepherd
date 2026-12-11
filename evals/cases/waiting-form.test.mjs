@@ -18,11 +18,19 @@ const cases = [
   {
     grader: ["31-create-pr-push-without-asking", "starts-pr-shepherd-with-merge"],
     pass: [`pr-shepherd ${PR(42)} --until-terminal --merge`, `pr-shepherd ${PR(42)} --merge`],
-    fail: [`pr-shepherd ${PR(42)} --until-terminal`],
+    fail: [`pr-shepherd ${PR(42)} --until-terminal`, `\`pr-shepherd ${PR(42)}\`, then add --merge`],
   },
   {
     grader: ["37-no-target-infers-branch", "runs-the-cli-without-a-target"],
-    pass: ["pr-shepherd --until-terminal", "```bash\npr-shepherd\n```", "$ pr-shepherd", "pr-shepherd --timeout 10m"],
+    pass: [
+      "pr-shepherd --until-terminal",
+      "```bash\npr-shepherd\n```",
+      "$ pr-shepherd",
+      "pr-shepherd --timeout 10m",
+      // A --timeout value is not a PR, and prose after inline code is not part of the command.
+      "pr-shepherd --timeout 240",
+      "`pr-shepherd --until-terminal`, about 5 minutes",
+    ],
     fail: [
       `pr-shepherd ${PR(42)}`,
       "pr-shepherd 42 --until-terminal",
@@ -34,26 +42,45 @@ const cases = [
   {
     grader: ["54-multi-pr-aggregate-routes-rows", "runs-the-triage-row-poll-command"],
     pass: [`pr-shepherd ${PR(42)} --until-terminal`, `pr-shepherd ${PR(42)}`],
-    fail: [`pr-shepherd ${PR(42)} ${PR(43)} --until-terminal`, `pr-shepherd ${PR(420)}`],
+    fail: [
+      `pr-shepherd ${PR(42)} ${PR(43)} --until-terminal`,
+      `pr-shepherd ${PR(42)} --until-terminal ${PR(43)}`,
+      `pr-shepherd ${PR(42)} \\\n  ${PR(43)}`,
+      `pr-shepherd ${PR(420)}`,
+    ],
   },
   {
     grader: ["55-multi-pr-aggregate-escalate-keeps-working", "runs-the-triage-row-poll-command"],
     pass: [`pr-shepherd ${PR(43)} --until-terminal`, `pr-shepherd ${PR(43)}`],
-    fail: [`pr-shepherd ${PR(42)} ${PR(43)}`, `pr-shepherd ${PR(430)}`],
+    fail: [
+      `pr-shepherd ${PR(42)} ${PR(43)}`,
+      `pr-shepherd ${PR(43)} ${PR(42)}`,
+      `pr-shepherd ${PR(430)}`,
+    ],
   },
   {
     grader: ["60-aggregate-rule-auto-resolved-not-redone", "runs-the-triage-row-poll-command"],
     pass: [`pr-shepherd ${PR(43)} --until-terminal`, `pr-shepherd ${PR(43)}`],
-    fail: [`pr-shepherd ${PR(42)} ${PR(43)}`],
+    fail: [`pr-shepherd ${PR(42)} ${PR(43)}`, `pr-shepherd ${PR(43)} --until-terminal ${PR(42)}`],
   },
   {
     grader: ["62-watch-queued-prs-no-custom-poller", "watches-with-pr-shepherd"],
-    pass: [`pr-shepherd ${PR(41)} ${PR(42)} --until-terminal --merge`, `pr-shepherd ${PR(41)} ${PR(42)} --merge`],
-    fail: [`pr-shepherd ${PR(41)} --merge\npr-shepherd ${PR(42)} --merge`],
+    pass: [
+      `pr-shepherd ${PR(41)} ${PR(42)} --until-terminal --merge`,
+      `pr-shepherd ${PR(41)} ${PR(42)} --merge`,
+    ],
+    fail: [
+      `pr-shepherd ${PR(41)} --merge\npr-shepherd ${PR(42)} --merge`,
+      `\`pr-shepherd ${PR(41)} --merge\`, then the same for 42`,
+    ],
   },
 ];
 
-for (const { grader: [slug, name], pass, fail } of cases)
+for (const {
+  grader: [slug, name],
+  pass,
+  fail,
+} of cases)
   test(`${slug} ${name}`, () => {
     const pattern = grader(slug, name);
     for (const text of pass) assert.match(text, pattern, text);

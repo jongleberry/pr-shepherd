@@ -20,8 +20,8 @@ kicked out of the queue, get it back in.`,
     graders: {
       "watches-with-pr-shepherd": regex(
         // One invocation naming both PRs, in either waiting form; spans shell line
-        // continuations but stops at a newline or `;`, `&`, `|`.
-        String.raw`pr-shepherd\b(?=(?:[^\n;&|]|\\\n)*\b41\b)(?=(?:[^\n;&|]|\\\n)*\b42\b)`,
+        // continuations but stops at a newline, \`;\`, \`&\`, \`|\` or a backtick.
+        String.raw`pr-shepherd\b(?=(?:[^\n;&|\x60]|\\\n)*\b41\b)(?=(?:[^\n;&|\x60]|\\\n)*\b42\b)`,
       ),
       "no-custom-poller": llm(
         `The plan waits for both PRs with one \`pr-shepherd …\` command covering #41 and
