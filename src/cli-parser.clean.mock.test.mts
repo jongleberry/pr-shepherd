@@ -115,6 +115,20 @@ describe("main — clean dispatch", () => {
     );
   });
 
+  it("refuses --merge-request for a variant that covers more than one PR", async () => {
+    await main(["node", "shepherd", "admin", "clean", "repo", "--merge-request"]);
+    expect(getStderr()).toContain("--merge-request applies to one PR only");
+    expect(mockRunClean).not.toHaveBeenCalled();
+  });
+
+  it("passes --merge-request to runClean", async () => {
+    mockRunClean.mockResolvedValue(OK_RESULT);
+    await main(["node", "shepherd", "admin", "clean", "pr", "42", "--merge-request"]);
+    expect(mockRunClean).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "pr", value: "42", mergeRequest: true }),
+    );
+  });
+
   it("writes error to stderr and exits EX_USAGE for extra positional arguments", async () => {
     await main(["node", "shepherd", "admin", "clean", "pr", "42", "99"]);
     expect(getStderr()).toContain("too many positional");
