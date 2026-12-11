@@ -153,8 +153,13 @@ export async function applyRestReviewChunk(input: {
       }
       const message = error instanceof Error ? error.message : String(error);
       result.errors.push({ message, path: [op.alias] });
-      if (op.kind === "reply" && isPendingReviewRefusal(error))
+      // Every later reply would meet the same pending review, and resolving this thread would
+      // hide a reply that was never posted: stop the batch here.
+      if (op.kind === "reply" && isPendingReviewRefusal(error)) {
         (result.pendingReviewRefused ??= []).push(op.id);
+        result.restStopped = true;
+        break;
+      }
       const stop = rateLimitFromError(error, message);
       if (!stop && error instanceof GitHubRequestError && [403, 404].includes(error.status)) {
         await rememberDenied(input, op.id, op.kind);

@@ -1,127 +1,120 @@
 import { describe, expect, it, vi } from "vitest";
-import { wire, serve, prefix } from "../../test-helpers/github/rest-read.test-support.mts";
-import {
-  apply,
-  graphqlHarness,
-  message,
-  ours,
-  pendingReads,
-  submits,
-} from "../../test-helpers/comments/pending-review.test-support.mts";
-import { addPrShepherdMarker } from "./marker.mts";
+import { repo, serve, wire } from "../../test-helpers/github/rest-read.test-support.mts";
+import { runWithGithubTransport } from "../github/transport.mts";
+import { applyResolveOptions } from "./resolve.mts";
 
-describe("replies that join a pending review", () => {
-  it("publishes a pending review that holds only pr-shepherd replies", async () => {
-    await graphqlHarness({
-      replyState: "PENDING",
-      pending: [{ id: "PRR_ours", bodies: [ours, addPrShepherdMarker(message)] }],
+// Issue 943: a reply that names no review joins this login's pending review, where only the
+// login can see it. Shepherd stops and hands such a PR to the user instead of shepherding it.
+const message = "Fixed in the current head";
+const refusal =
+  '{"message":"Validation Failed","errors":[{"message":"user_id can only have one pending review per pull request"}]}';
+
+const bulkApplies = () =>
+  wire.requests.filter(({ body }) => String(body.query ?? "").includes("mutation BulkApply"));
+
+/** A GraphQL GitHub whose replies come back in `states`, one per reply. */
+async function graphqlGithub(states: string[]) {
+  await serve((request, response) => {
+    if (request.path === "/user") return response.end('{"login":"agent"}');
+    const data = Object.fromEntries(
+      states.map((state, i) => [`p${i}`, { comment: { id: `PRRC_p${i}`, state } }]),
+    );
+    if (String(request.body.query ?? "").includes("mutation BulkApply"))
+      return response.end(
+        JSON.stringify({ data: { ...data, r0: { thread: { isResolved: true } } } }),
+      );
+    return response.end('{"data":{}}');
+  });
+}
+
+const apply = (
+  transport: "graphql" | "rest",
+  replyThreadIds: string[],
+  options: {
+    resolve?: string[];
+    dismiss?: string[];
+    minimize?: string[];
+    pendingReviews?: number;
+  } = {},
+) =>
+  runWithGithubTransport(transport, () =>
+    applyResolveOptions(
+      101,
+      repo,
+      {
+        replyThreadIds,
+        resolveThreadIds: options.resolve,
+        dismissReviewIds: options.dismiss,
+        minimizeCommentIds: options.minimize,
+        dismissMessage: message,
+      },
+      ...(options.pendingReviews === undefined
+        ? []
+        : [{ pendingReviews: options.pendingReviews, evidence: new Map() }]),
+    ),
+  );
+
+const handsOff = (instructions: string[] | undefined) =>
+  instructions?.[0] === "Stop shepherding this PR: do not rerun Shepherd or this command.";
+
+describe("a PR where this login holds a pending review", () => {
+  it("sends nothing when the preflight counted one, and lists every operation as pending", async () => {
+    await graphqlGithub(["SUBMITTED"]);
+    const result = await apply("graphql", ["PRRT_11"], {
+      resolve: ["PRRT_11"],
+      dismiss: ["PRR_old"],
+      minimize: ["IC_old"],
+      pendingReviews: 1,
     });
-    const result = await apply("graphql");
-    expect(result.repliedThreads).toEqual(["PRRT_11"]);
-    expect(result.publishedPendingReviews).toEqual(["PRR_ours"]);
-    expect(result.errors).toEqual([]);
-    expect(submits().map(({ body }) => body.variables)).toEqual([{ id: "PRR_ours" }]);
+    expect(bulkApplies()).toHaveLength(0);
+    expect(result.repliedThreads).toEqual([]);
+    expect(result.unrepliedThreads).toEqual(["PRRT_11"]);
+    expect(result.unresolvedThreads).toEqual(["PRRT_11"]);
+    expect(result.undismissedReviews).toEqual(["PRR_old"]);
+    expect(result.unminimizedComments).toEqual(["IC_old"]);
+    expect(result.errors.some((error) => error.startsWith("Nothing was sent"))).toBe(true);
+    expect(handsOff(result.instructions)).toBe(true);
   });
 
-  it("leaves a person's draft unsubmitted and reports it without resending the reply", async () => {
-    await graphqlHarness({
-      replyState: "PENDING",
-      pending: [
-        {
-          id: "PRR_draft",
-          bodies: ["A reviewer's own draft comment"],
-          joined: [0],
-          drafted: true,
-        },
-        { id: "PRR_empty", bodies: [] },
-      ],
-    });
-    const result = await apply("graphql");
-    expect(result.repliedThreads).toEqual(["PRRT_11"]);
-    expect(result.unrepliedThreads).toBeUndefined();
-    expect(result.publishedPendingReviews).toBeUndefined();
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toContain("PRR_draft, PRR_empty");
-    expect(result.instructions?.[0]).toContain("PRR_draft, PRR_empty");
-    expect(result.instructions?.[1]).toContain("--reply-thread-ids PRRT_11 ");
-    expect(submits()).toHaveLength(0);
+  it("reports a reply GitHub added to the pending review and stops", async () => {
+    await graphqlGithub(["SUBMITTED", "PENDING"]);
+    const result = await apply("graphql", ["PRRT_11", "PRRT_12"]);
+    expect(result.repliedThreads).toEqual(["PRRT_11", "PRRT_12"]);
+    expect(result.errors).toEqual([
+      "GitHub added the replies to PRRT_12 to this login's pending review on this PR, where only this login can see them.",
+    ]);
+    expect(handsOff(result.instructions)).toBe(true);
+    expect(result.instructions?.at(-1)).toContain("replies to PRRT_12 are in that review");
   });
 
-  it("reads no pending reviews when GitHub reports the reply as submitted", async () => {
-    await graphqlHarness({ replyState: "SUBMITTED", pending: [] });
-    const result = await apply("graphql");
-    expect(result.repliedThreads).toEqual(["PRRT_11"]);
-    expect(pendingReads()).toHaveLength(0);
+  it("changes nothing when the preflight counted none and every reply was submitted", async () => {
+    await graphqlGithub(["SUBMITTED"]);
+    const result = await apply("graphql", ["PRRT_11"], { pendingReviews: 0 });
+    expect(result).toMatchObject({ repliedThreads: ["PRRT_11"], errors: [] });
+    expect(result.instructions).toBeUndefined();
+    expect(bulkApplies()).toHaveLength(1);
   });
 
-  it("accepts a submit that fails because another process already published the review", async () => {
-    await graphqlHarness({
-      replyState: "PENDING",
-      pending: [{ id: "PRR_ours", bodies: [ours] }],
-      submit: () => '{"data":null,"errors":[{"message":"Can not submit a non-pending review"}]}',
-      pendingAfterSubmit: [],
-    });
-    const result = await apply("graphql");
-    expect(result.publishedPendingReviews).toEqual(["PRR_ours"]);
-    expect(result.errors).toEqual([]);
-  });
-
-  it("reports a review that stays pending after a failed submit", async () => {
-    await graphqlHarness({
-      replyState: "PENDING",
-      pending: [{ id: "PRR_ours", bodies: [ours] }],
-      submit: () => '{"data":null,"errors":[{"message":"Something went wrong"}]}',
-      pendingAfterSubmit: [{ id: "PRR_ours", bodies: [ours] }],
-    });
-    const result = await apply("graphql");
-    expect(result.repliedThreads).toEqual(["PRRT_11"]);
-    expect(result.publishedPendingReviews).toBeUndefined();
-    expect(result.errors.some((error) => error.includes("PRR_ours"))).toBe(true);
-    expect(result.instructions?.some((step) => step.includes("Do not resend"))).toBe(true);
-  });
-
-  it("publishes pr-shepherd's pending review when REST refuses a reply because of it", async () => {
+  it("on REST, stops at a refused reply before resolving its thread", async () => {
     vi.stubEnv("CLAUDE_CODE_REMOTE", "true");
     await serve((request, response) => {
       if (request.path === "/user") return response.end('{"login":"agent"}');
       if (request.path.endsWith("/replies")) {
         response.statusCode = 422;
-        return response.end(
-          '{"message":"Validation Failed","errors":[{"resource":"PullRequestReview","field":"user_id","message":"user_id can only have one pending review per pull request"}]}',
-        );
+        return response.end(refusal);
       }
-      if (request.method === "POST") return response.end('{"state":"COMMENTED"}');
-      if (request.path.startsWith(`${prefix}/pulls/101/reviews/77/comments`))
-        return response.end(JSON.stringify([{ body: ours }]));
-      if (request.path.startsWith(`${prefix}/pulls/101/reviews`))
-        return response.end(
-          JSON.stringify([
-            { id: 76, state: "COMMENTED" },
-            { id: 77, state: "PENDING" },
-          ]),
-        );
+      if (request.method === "POST") return response.end('{"resolved":true}');
       return response.end("[]");
     });
-    const result = await apply("rest", "rest-thread-11");
-    expect(result.repliedThreads).toEqual([]);
-    expect(result.publishedPendingReviews).toEqual(["77"]);
-    expect(result.instructions?.at(-1)).toContain("--reply-thread-ids rest-thread-11");
+    const result = await apply("rest", ["rest-thread-11"], { resolve: ["rest-thread-11"] });
+    expect(result.unrepliedThreads).toEqual(["rest-thread-11"]);
+    expect(result.unresolvedThreads).toEqual(["rest-thread-11"]);
+    expect(wire.requests.some(({ path }) => path.endsWith("/resolve"))).toBe(false);
     expect(
-      wire.requests.filter(({ method, path }) => method === "POST" && path.includes("/reviews/")),
-    ).toMatchObject([
-      { path: `${prefix}/pulls/101/reviews/77/events`, body: { event: "COMMENT" } },
-    ]);
-  });
-
-  it("reads no pending reviews after a REST reply that GitHub accepted", async () => {
-    vi.stubEnv("CLAUDE_CODE_REMOTE", "true");
-    await serve((request, response) => {
-      if (request.path === "/user") return response.end('{"login":"agent"}');
-      if (request.method === "POST") return response.end('{"id":14}');
-      return response.end("[]");
-    });
-    const result = await apply("rest", "rest-thread-11");
-    expect(result.repliedThreads).toEqual(["rest-thread-11"]);
-    expect(wire.requests.filter(({ path }) => path.includes("/reviews"))).toHaveLength(0);
+      result.errors.some((error) =>
+        error.startsWith("GitHub refused the replies to rest-thread-11"),
+      ),
+    ).toBe(true);
+    expect(handsOff(result.instructions)).toBe(true);
   });
 });

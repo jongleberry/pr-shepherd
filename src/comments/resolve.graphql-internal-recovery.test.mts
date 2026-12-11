@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { wire, serve, repo, comment } from "../../test-helpers/github/rest-read.test-support.mts";
-import { answerViewerReads } from "../../test-helpers/github/rest-read.test-support.mts";
 import { applyResolveOptions } from "./resolve.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { addPrShepherdMarker } from "./marker.mts";
@@ -12,10 +11,11 @@ const apply = (transport: "graphql" | "rest", replyThreadIds = ids) =>
   runWithGithubTransport(transport, () =>
     applyResolveOptions(101, repo, { replyThreadIds, dismissMessage: message }),
   );
+
 async function harness(payload: string) {
   const state = { failed: false };
   await serve((request, response) => {
-    if (answerViewerReads(request, response, "agent")) return;
+    if (request.path === "/user") return response.end('{"login":"agent"}');
     if (request.path !== "/graphql")
       return response.end(
         JSON.stringify([

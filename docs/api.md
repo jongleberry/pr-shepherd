@@ -169,7 +169,7 @@ A proxy session refusal stops the current review batch and every later `apply` o
 
 Retrying an uncertain GraphQL reply reconciles a fresh transcript against pre-write evidence; see [uncertain reply recovery](comments.md#recovering-an-uncertain-reply).
 
-A reply that joined the caller's pending review is published when that review holds only Shepherd replies, and the review is listed in `publishedPendingReviews`; any other pending review is reported in `errors`. See [replies that join a pending review](comments.md#replies-that-join-a-pending-review).
+When the caller holds a pending review on the PR, the batch stops: replies would join that review, where only the caller sees them. `errors` says why, and the instructions hand the PR to the user. See [replies that join a pending review](comments.md#replies-that-join-a-pending-review).
 
 ### `getJournal`
 

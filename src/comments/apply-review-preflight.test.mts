@@ -111,8 +111,6 @@ describe("apply review preflight", () => {
     const retry = await applyReview(["PRRT_a"]);
     expect(retry).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
     expect(operations().filter((name) => name === "BulkApply")).toHaveLength(1);
-    // The recovered reply may postdate the preflight's count of 0, so it is checked.
-    expect(operations()).toContain("PendingReviews");
   });
 
   it("skips the preflight for REST thread handles and more than 20 threads", async () => {
