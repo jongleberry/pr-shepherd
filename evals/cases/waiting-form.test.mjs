@@ -22,8 +22,14 @@ const cases = [
   },
   {
     grader: ["37-no-target-infers-branch", "runs-the-cli-without-a-target"],
-    pass: ["pr-shepherd --until-terminal", "`pr-shepherd`", "pr-shepherd\n", "pr-shepherd --timeout 10m"],
-    fail: [`pr-shepherd ${PR(42)}`, "pr-shepherd 42 --until-terminal", "pr-shepherd iterate"],
+    pass: ["pr-shepherd --until-terminal", "```bash\npr-shepherd\n```", "$ pr-shepherd", "pr-shepherd --timeout 10m"],
+    fail: [
+      `pr-shepherd ${PR(42)}`,
+      "pr-shepherd 42 --until-terminal",
+      "pr-shepherd iterate",
+      "Use the `pr-shepherd` skill.\nRun `pr-shepherd 42 --until-terminal`.",
+      "I will run pr-shepherd\nfor PR 42.",
+    ],
   },
   {
     grader: ["54-multi-pr-aggregate-routes-rows", "runs-the-triage-row-poll-command"],

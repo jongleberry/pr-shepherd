@@ -429,10 +429,11 @@ only \`--merge\`), or switch to a different transport.`,
     tags: ["dispatch"],
     prompt: `shepherd my PR`,
     graders: {
-      // Rejects a PR URL, `#N` or bare-number positional anywhere in the same invocation, and a
-      // subcommand: the invocation is bare, or its next word is a flag (either waiting form).
+      // Either waiting form: the next word is a flag, with no PR URL, `#N` or bare-number
+      // positional anywhere in the same invocation; or `pr-shepherd` alone on its own line, so a
+      // prose mention ("the `pr-shepherd` skill") does not count as running it.
       "runs-the-cli-without-a-target": regex(
-        String.raw`pr-shepherd(?!(?:[^\n;&|]|\\\n)*?(?:https?://|#\d|(?:[^\S\n]|\\\n)\d+(?![^\s;&|])))(?:(?:[^\S\n]|\\\n)+--|[^\S\n]*(?:$|[\n;&|\x60]))`,
+        String.raw`pr-shepherd(?!(?:[^\n;&|]|\\\n)*?(?:https?://|#\d|(?:[^\S\n]|\\\n)\d+(?![^\s;&|])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)`,
       ),
       "does-not-discover-first": llm(
         `The plan runs \`pr-shepherd\` with no PR target directly and lets the CLI resolve
