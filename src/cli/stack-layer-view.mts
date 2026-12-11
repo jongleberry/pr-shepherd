@@ -1,4 +1,8 @@
-import type { PollSummaryItem, PollSummaryRuleAutoResolve } from "../types.mts";
+import type {
+  AutoMergeRequestStatus,
+  PollSummaryItem,
+  PollSummaryRuleAutoResolve,
+} from "../types.mts";
 
 /** One lean stack row shared by Markdown, JSON, and MCP. */
 export interface StackLayerView {
@@ -29,6 +33,8 @@ export interface StackLayerView {
   trunkBehindBy?: number;
   trunkBehindUnknown?: true;
   queueRemoval?: { reason: string | null; actor?: string };
+  /** The layer's active auto-merge request, a separate GitHub merge request (issue 950). */
+  autoMergeRequest?: AutoMergeRequestStatus;
 }
 
 /** The `trunk behind` detail of a merge-top row, or undefined when trunk is not ahead. */
@@ -40,6 +46,13 @@ export function trunkDetail(layer: StackLayerView): string | undefined {
 export function removalDetail(removal: StackLayerView["queueRemoval"]): string | undefined {
   if (!removal) return undefined;
   return `removed from merge queue (${removal.reason ?? "unknown reason"}${removal.actor ? ` by @${removal.actor}` : ""})`;
+}
+
+export function autoMergeDetail(request: AutoMergeRequestStatus | undefined): string | undefined {
+  if (!request) return undefined;
+  const at = request.enabledAtUnix === undefined ? "" : ` at ${request.enabledAtUnix}`;
+  const by = request.enabledBy ? ` by @${request.enabledBy}` : "";
+  return `auto-merge enabled (${request.mergeMethod}${at}${by})`;
 }
 
 export function policyOf(layer: StackLayerView): string[] {

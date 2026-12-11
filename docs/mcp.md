@@ -147,7 +147,7 @@ Supply exactly one of `pr` or `prs`. The call always runs one tick and returns `
 Aggregate commands return one compact summary tick whose only GitHub mutation is rule-driven [classification auto-resolve](actions.md#classification-auto-resolve), reported as `ruleAutoResolve` on the affected row or layer:
 
 - **`prs`** keeps per-PR raw state, bounded check/review counts, routing hints, and `pollCommand`s in both channels.
-- **`stack`** (the [`stack` tool](#stack)) projects each layer to `shepherded` (when true), mergeable or one blocker (open layers only), author, `owned` only when the caller listed its PRs (whole-stack ownership omits it), position, and the layer's own base branch. It also surfaces `stackMergeable` (when true), `nextAction`, and raw ancestry mismatches. One-PR sessions run only for layers marked `owned`.
+- **`stack`** (the [`stack` tool](#stack)) projects each layer to `shepherded` (when true), mergeable or one blocker (open layers only), author, `owned` only when the caller listed its PRs (whole-stack ownership omits it), an active `autoMergeRequest`, position, and the layer's own base branch. It also surfaces `stackMergeable` (when true), `nextAction`, and raw ancestry mismatches. One-PR sessions run only for layers marked `owned`.
 - The compact tick reuses singular check/review classification but keeps no ready-delay state. Bounded overflow is surfaced as incomplete context, not as a permanent action.
 
 ### `stack`

@@ -1,7 +1,7 @@
 import type { ApiUsage, GraphqlQuotaWarning } from "./api-usage.mts";
 import type { EventSubscription } from "./event-subscription.mts";
 import type { MergeableState, MergeStateStatus, ReviewDecision } from "./github.mts";
-import type { MergeQueueRemovalStatus } from "./merge-requirements.mts";
+import type { AutoMergeRequestStatus, MergeQueueRemovalStatus } from "./merge-requirements.mts";
 import type { ShepherdAction } from "./iterate.mts";
 import type { NextCheck } from "./next-check.mts";
 import type { AutoMinimizedItem } from "./report.mts";
@@ -89,6 +89,8 @@ export interface PollSummaryItem {
   /** The base branch requires linear history, so a direct merge cannot use a merge commit; omitted otherwise. */
   requiresLinearHistory?: true;
   queueRemoval?: MergeQueueRemovalStatus;
+  /** The PR's active auto-merge request, read with the row, so a caller can tell a request made after its last look (issue 950). */
+  autoMergeRequest?: AutoMergeRequestStatus;
   blockingReviewerInProgress?: true;
   remainingSeconds?: number;
   checks?: PollSummaryChecks;

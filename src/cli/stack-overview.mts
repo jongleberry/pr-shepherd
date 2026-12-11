@@ -11,7 +11,13 @@ import { formatEventSubscriptionBlock } from "./event-subscriptions-format.mts";
 import type { ApiUsage, GraphqlQuotaWarning } from "../types/api-usage.mts";
 import { formatApiUsage, formatQuotaWarning } from "./api-usage-formatter.mts";
 import { formatTransportEvidence, projectTransportEvidence } from "./transport-formatter.mts";
-import { policyOf, removalDetail, trunkDetail, type StackLayerView } from "./stack-layer-view.mts";
+import {
+  autoMergeDetail,
+  policyOf,
+  removalDetail,
+  trunkDetail,
+  type StackLayerView,
+} from "./stack-layer-view.mts";
 import type { NextCheck } from "../types/next-check.mts";
 import { formatNextCheckLines } from "./next-check-format.mts";
 import { formatPrUrl } from "../pr-reference.mts";
@@ -83,6 +89,7 @@ function projectLayer(item: PollSummaryItem, stale: boolean): StackLayerView {
     ...(item.owned && { owned: true as const }),
     ...(item.isDraft && { isDraft: true as const }),
     ...(item.isInMergeQueue && { isInMergeQueue: true as const }),
+    ...(item.autoMergeRequest && { autoMergeRequest: item.autoMergeRequest }),
     ...(item.requiresMergeQueue !== undefined && { requiresMergeQueue: item.requiresMergeQueue }),
     ...(item.requiresLinearHistory && { requiresLinearHistory: true as const }),
     ...(item.stack && { position: item.stack.position, stackSize: item.stack.size }),
@@ -179,6 +186,7 @@ function formatLayerLines(layer: StackLayerView, index: number, overview: StackO
     layer.state,
     layer.isDraft ? "draft" : undefined,
     layer.isInMergeQueue ? "in merge queue" : undefined,
+    autoMergeDetail(layer.autoMergeRequest),
     ...policyOf(layer),
     !inOrder && layer.position !== undefined && layer.stackSize !== undefined
       ? `position ${layer.position}/${layer.stackSize}`
