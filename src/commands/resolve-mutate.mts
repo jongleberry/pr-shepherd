@@ -120,10 +120,13 @@ export async function runResolveMutate(
     ...(preflight ? [preflight] : []),
   );
   if (blockedErrors.length > 0) {
-    result.errors.push(...blockedErrors);
-    // The pending-review handoff says not to rerun; the blocked-review step would contradict it.
-    if (!result.pendingReview)
+    // The pending-review handoff says not to rerun; the blocked-review steps would contradict it.
+    if (result.pendingReview)
+      result.errors.push(...formatBlockedReviewErrors(blockedByReview, false));
+    else {
+      result.errors.push(...blockedErrors);
       result.instructions = [...(result.instructions ?? []), BLOCKED_REVIEW_INSTRUCTION];
+    }
   }
   const adopted = new Set(adoptedReplyThreads(result));
   let adoptedTranscripts: Map<string, string> | undefined;

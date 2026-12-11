@@ -159,6 +159,7 @@ describe("runResolveMutate — unresolved inline thread guard", () => {
       result.errors.some((error) => error.includes("Refused to dismiss/hide review PRR_1")),
     ).toBe(true);
     expect(result.instructions).toEqual(handoff);
+    expect(result.errors.join("\n")).not.toContain("separate command");
   });
 
   it("falls back to findUnresolvedThreadsByReviewId only on cold cache and caches the result", async () => {

@@ -50,6 +50,15 @@ describe("apply review preflight with a pending review", () => {
     });
   });
 
+  it("reads no further page of a long thread once the count is positive", async () => {
+    await harness({ pendingReviews: 1, threads: { PRRT_a: 150 } });
+
+    const result = await applyReview(["PRRT_a"], HEAD);
+
+    expect(operations()).toEqual(["ApplyReviewPreflight"]);
+    expect(result.pendingReview).toBe(true);
+  });
+
   it("hands off before waiting for a head the preflight has not seen yet", async () => {
     await harness({ head: "b".repeat(40), pendingReviews: 1 });
 

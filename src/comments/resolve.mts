@@ -203,8 +203,7 @@ export async function applyResolveOptions(
       ...PENDING_REVIEW_HANDOFF,
       ...(landing.pending.length
         ? [
-            // Shepherd has seen these threads, so reopening one does not bring it back.
-            `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them. Discarding it deletes them, and Shepherd will not ask for them again, even on a thread that is open or reopened, so if they discard it they should post those replies themselves.`,
+            `Tell the user that the replies to ${landing.pending.join(", ")} are in that review: submitting it publishes them, and discarding it deletes them.`,
           ]
         : []),
     ];

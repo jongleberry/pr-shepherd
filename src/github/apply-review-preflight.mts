@@ -67,6 +67,14 @@ export function readApplyReviewPreflight(
       });
       const headSha = data.repository?.pullRequest?.headRefOid;
       const pendingReviews = data.repository?.pullRequest?.pendingReviews?.totalCount;
+      // The batch stops on a positive count, so no further page is worth a request.
+      if (typeof pendingReviews === "number" && pendingReviews > 0)
+        return {
+          ...(typeof headSha === "string" && headSha && { headSha }),
+          pendingReviews,
+          transcripts: new Map(),
+          evidence: new Map(),
+        };
       const evidence = await mapPool(ids, 4, async (id) => {
         try {
           return [id, await threadReplyEvidence(repo, pr, id, data)] as const;

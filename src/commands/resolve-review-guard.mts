@@ -19,10 +19,15 @@ export function collectReviewIdsToGuard(
 
 export function formatBlockedReviewErrors(
   blockedByReview: ReadonlyMap<string, string[]>,
+  /** False when another handoff owns the next step, such as a pending-review stop. */
+  withNextStep = true,
 ): string[] {
   return [...blockedByReview.entries()].map(([reviewId, threadIds]) => {
     const noun = threadIds.length === 1 ? "thread remains" : "threads remain";
-    return `Refused to dismiss/hide review ${reviewId}: ${threadIds.length} unresolved inline ${noun} (${threadIds.join(", ")}). Resolve all inline threads first, then dismiss/hide the review in a separate command.`;
+    const next = withNextStep
+      ? " Resolve all inline threads first, then dismiss/hide the review in a separate command."
+      : "";
+    return `Refused to dismiss/hide review ${reviewId}: ${threadIds.length} unresolved inline ${noun} (${threadIds.join(", ")}).${next}`;
   });
 }
 
