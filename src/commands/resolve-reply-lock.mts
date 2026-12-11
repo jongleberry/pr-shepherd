@@ -24,8 +24,9 @@ export function withReplyLock(
   fn: () => Promise<ResolveResult>,
 ): Promise<ResolveResult> {
   return withPrFileLock(
-    // GitHub names are case-insensitive; one PR must map to one lock however it was spelled.
-    { owner: repo.owner.toLowerCase(), repo: repo.name.toLowerCase(), pr },
+    // The PR's own state directory, so `admin clean` removes a lock a crash left behind. Like all
+    // PR state, it follows the reference's casing (see issue 969).
+    { owner: repo.owner, repo: repo.name, pr },
     REPLY_LOCK_FILE,
     REPLY_LOCK_WAIT,
     fn,
