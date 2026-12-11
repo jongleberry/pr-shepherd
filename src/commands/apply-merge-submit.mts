@@ -64,7 +64,7 @@ export async function submitClaimedRequest(ctx: SubmitContext): Promise<ApplyMer
   return {
     ...project(response),
     ...(record.supersededUuid && {
-      note: `Superseded the unreadable default request ${record.supersededUuid}; it may still execute, and both requests are guarded by the same head SHA.`,
+      note: `Superseded the unreadable request ${record.supersededUuid}; it may still execute, but only on the head SHA it was made for.`,
     }),
   };
 }

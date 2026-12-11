@@ -20,15 +20,21 @@ export function staleRequestMessage(
 /**
  * A request recorded `pending` for an older head than the one now requested. GitHub's own status
  * is the evidence it finished: only a terminal answer for that same UUID is recorded, after which
- * the ordinary replacement rules for a finished request apply. A still-pending, unreadable, or
- * mismatching status records nothing, so the request stays blocking. Returns the record to use.
+ * the ordinary replacement rules for a finished request apply. A still-pending or mismatching
+ * status records nothing, so the request stays blocking. Returns the record to use.
+ *
+ * An unreadable status (403, or 404 for an expired UUID) on a request with no stack baseline or
+ * stack guard returns `supersede`: the request is SHA-guarded on its own head, which the PR no
+ * longer has, so it cannot merge this head. The caller still confirms the PR is standalone before
+ * it replaces the record, because `merge-async` on a stack can merge lower layers whatever the top
+ * head is, and an older record may predate its stack baseline.
  */
 export async function refreshStalePending(
   repo: RepoInfo,
   key: Key,
   existing: MergeRequestRecord | null,
   options: RestMergeOptions,
-): Promise<{ record: MergeRequestRecord | null; blockedReason?: string }> {
+): Promise<{ record: MergeRequestRecord | null; blockedReason?: string; supersede?: true }> {
   if (
     !existing ||
     existing.uncertain ||
@@ -42,7 +48,9 @@ export async function refreshStalePending(
     response = await getRestMerge(repo, key.pr, existing.uuid);
   } catch (error) {
     if (error instanceof GitHubRequestError && (error.status === 403 || error.status === 404))
-      return { record: existing, blockedReason: "has an unreadable status" };
+      return existing.stackHeads || existing.options.expectedStack || options.expectedStack
+        ? { record: existing, blockedReason: "has an unreadable status" }
+        : { record: existing, supersede: true };
     throw error;
   }
   if (response.status === "pending") return { record: existing, blockedReason: "is still pending" };

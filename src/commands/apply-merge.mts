@@ -81,12 +81,13 @@ async function submitApplyMerge(
     return failed("Current PR head does not match --require-sha; no merge request was submitted.");
   if (pull.state !== "open" || pull.draft !== false)
     return failed("Pull request must be open and ready for review.");
-  const supersede = supersedesUnreadableDefault(existing, options);
+  let supersede = supersedesUnreadableDefault(existing, options);
   let staleReason: string | undefined;
   if (!supersede) {
     const refreshed = await refreshStalePending(repo, key, existing, options);
     existing = refreshed.record;
     staleReason = refreshed.blockedReason;
+    supersede = refreshed.supersede === true;
   }
   const removalAcknowledged = await acknowledgedQueueRemoval(key, existing, options);
   const replaceFailed =

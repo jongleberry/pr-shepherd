@@ -10,7 +10,11 @@ import {
 import { mergeUuid, pendingMerge } from "../../test-helpers/github/merge-wire.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { resolvePrStatePath } from "../state/base.mts";
-import { readMergeRequest } from "../state/merge-request.mts";
+import {
+  readMergeRequest,
+  writeMergeRequest,
+  writeMergeRequestStatus,
+} from "../state/merge-request.mts";
 import { runApplyMerge } from "./apply-merge.mts";
 
 const nextHead = "c".repeat(40);
@@ -60,8 +64,45 @@ describe("a pending request recorded for an older head", () => {
     expect((await readMergeRequest(key))?.options.requireSha).toBe(input.requireSha);
   });
 
-  it("fails closed when the old request's status cannot be read", async () => {
+  it.each([403, 404])(
+    "is superseded on a standalone PR when its status answers %i, keeping its UUID on record",
+    async (pollStatus) => {
+      await apply();
+      harness.fixture.pollStatus = pollStatus;
+      moveHead();
+      const result = await applyNext();
+      expect(result).toMatchObject({ status: "pending" });
+      expect(result.note).toContain(`Superseded the unreadable request ${mergeUuid}`);
+      expect(submissions()).toHaveLength(2);
+      expect(submissions()[1]?.body["sha"]).toBe(nextHead);
+      expect(await readMergeRequest(key)).toMatchObject({
+        options: { requireSha: nextHead },
+        supersededUuid: mergeUuid,
+      });
+    },
+  );
+
+  it("fails closed with an unreadable status when the PR belongs to a native stack", async () => {
     await apply();
+    harness.fixture.pollStatus = 404;
+    harness.fixture.stack = {
+      number: 7,
+      node_id: "S_7",
+      base: { ref: "main" },
+      pull_requests: [{ number: 1 }, { number: 2 }],
+    };
+    moveHead();
+    await expect(applyNext()).resolves.toMatchObject({ status: "failed", uncertain: true });
+    expect(submissions()).toHaveLength(1);
+    expect((await readMergeRequest(key))?.options.requireSha).toBe(input.requireSha);
+  });
+
+  it("fails closed with an unreadable status when the request was recorded with a stack baseline", async () => {
+    await apply();
+    const recorded = (await readMergeRequest(key))!;
+    const withBaseline = { ...recorded, stackHeads: [{ pr: 1, headRefOid: input.requireSha }] };
+    await writeMergeRequest(key, withBaseline);
+    await writeMergeRequestStatus(key, withBaseline);
     harness.fixture.pollStatus = 404;
     moveHead();
     const result = await applyNext();
