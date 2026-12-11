@@ -188,6 +188,8 @@ Each `expectedStack.prefix` entry carries `{ pr, headRefName, headRefOid, baseRe
 
 A pending review of this login that `apply review` detects (it checks only operations that send replies; see the link below) stops the batch and any later operations too: an `apply` call of `review_mutations` then `append_journal` returns only the review result, with `pendingReview: true`, and the journal item is not written. See [replies that join a pending review](comments.md#replies-that-join-a-pending-review).
 
+`review_mutations` with reply IDs waits for any other reply call on the same PR to finish. After about 90 seconds it sends nothing, and the result carries `replyLockBusy: true` with every requested ID pending. Later operations in the call do not run, and a rerun of the same call is safe. See [one reply call at a time per PR](comments.md#one-reply-call-at-a-time-per-pr).
+
 A REST proxy session refusal stops the batch and any later operations. Both channels preserve successful IDs and the pending ID lists, with the proxy's message in `sessionRefusal`. Repair session access and retry only pending IDs; an unchanged item stays eligible because no denied marker is written. See [API partial review results](api.md).
 
 **`acknowledge_queue_removal`** — record a validated local native-stack CI removal acknowledgment. GraphQL only; REST reports it as transport-unsupported.

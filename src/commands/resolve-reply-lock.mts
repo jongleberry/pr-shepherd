@@ -35,6 +35,7 @@ function replyLockBusy(opts: ResolveOptions): ResolveResult {
     resolvedThreads: [],
     minimizedComments: [],
     dismissedReviews: [],
+    replyLockBusy: true,
     errors: [
       "Nothing was sent: another `apply review` with replies on this PR was still running after about 90 seconds.",
     ],

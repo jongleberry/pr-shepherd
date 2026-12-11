@@ -513,6 +513,29 @@ describe("public API", () => {
     expect(mockRunMarkFilesAsViewed).not.toHaveBeenCalled();
   });
 
+  it("stops later apply operations when another reply call held the PR's reply lock", async () => {
+    const result = {
+      repliedThreads: [],
+      resolvedThreads: [],
+      minimizedComments: [],
+      dismissedReviews: [],
+      errors: ["Nothing was sent: another `apply review` with replies on this PR was running."],
+      replyLockBusy: true as const,
+      unrepliedThreads: ["PRRT_busy"],
+    };
+    mockRunResolveMutate.mockResolvedValue(result);
+    const response = await createPrShepherd().apply({
+      pr: 7,
+      operations: [
+        { type: "review_mutations", replyThreadIds: ["PRRT_busy"], message: "Done" },
+        { type: "review_mutations", resolveThreadIds: ["PRRT_busy"] },
+      ],
+    });
+
+    expect(response).toEqual({ operations: [{ type: "review_mutations", result }] });
+    expect(mockRunResolveMutate).toHaveBeenCalledTimes(1);
+  });
+
   it("stops later apply operations when review mutations met a pending review", async () => {
     const result = {
       repliedThreads: [],

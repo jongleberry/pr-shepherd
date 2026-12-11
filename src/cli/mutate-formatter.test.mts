@@ -106,6 +106,18 @@ describe("formatMutateResult", () => {
     expect(output).toContain("Not replied due to a pending review: thread-1");
   });
 
+  it("renders a reply-lock stop with the IDs it left pending", () => {
+    const output = formatMutateResult(
+      makeResult({ replyLockBusy: true, unrepliedThreads: ["thread-1"] }),
+    );
+
+    expect(output).toContain(
+      "Stopped: another `apply review` with replies on this PR is still running",
+    );
+    expect(output).toContain("Not replied due to another apply review call: thread-1");
+    expect(output).not.toContain("earlier error");
+  });
+
   it("does not label non-rate-limit pending ids as rate limited", () => {
     const output = formatMutateResult(
       makeResult({

@@ -44,7 +44,9 @@ describe("runResolveMutate — one reply call at a time per PR", () => {
     const first = runResolveMutate({ ...BASE_OPTS, replyThreadIds: ["t-1"], dismissMessage: "a" });
     await until(() => started.length === 1);
     const second = runResolveMutate({ ...BASE_OPTS, replyThreadIds: ["t-2"], dismissMessage: "b" });
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // The second call is in the lock's retry loop; give it two retries (200 ms each) to get past.
+    await until(() => vi.mocked(withPrFileLock).mock.calls.length === 2);
+    await new Promise((resolve) => setTimeout(resolve, 450));
     expect(started).toEqual(["t-1"]);
     releases[0]!();
     await first;

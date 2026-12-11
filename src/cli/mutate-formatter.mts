@@ -33,6 +33,8 @@ export function formatMutateResult(result: ResolveResult): string {
   if (result.sessionRefusal)
     lines.push(`Stopped: GitHub session access refused — ${result.sessionRefusal}`);
   if (result.pendingReview) lines.push("Stopped: this login holds a pending review on this PR");
+  if (result.replyLockBusy)
+    lines.push("Stopped: another `apply review` with replies on this PR is still running");
   pushIds(lines, "Replied to threads", result.repliedThreads);
   pushIds(lines, "Resolved threads", result.resolvedThreads);
   pushIds(lines, "Minimized comments", result.minimizedComments);
@@ -43,9 +45,11 @@ export function formatMutateResult(result: ResolveResult): string {
     ? "session access"
     : result.pendingReview
       ? "a pending review"
-      : result.rateLimit
-        ? "rate limit"
-        : "an earlier error";
+      : result.replyLockBusy
+        ? "another apply review call"
+        : result.rateLimit
+          ? "rate limit"
+          : "an earlier error";
   pushIds(lines, `Not replied due to ${pendingReason}`, result.unrepliedThreads);
   pushIds(lines, `Not resolved due to ${pendingReason}`, result.unresolvedThreads);
   pushIds(lines, `Not minimized due to ${pendingReason}`, result.unminimizedComments);
