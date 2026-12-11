@@ -64,7 +64,8 @@ Flags:
                                   instead of posting it again. Omit it to forward every reply ID.
   --format text|json              Output format. Default: text.
 
-At least one action flag is required.
+At least one action flag is required. Any other bare argument (a second PR, or IDs separated
+by spaces instead of commas) exits 64.
 --help, -h                      Print this help and exit before GitHub I/O.`,
 
   "apply files": `pr-shepherd apply files

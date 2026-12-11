@@ -1,4 +1,25 @@
 import { EXIT } from "../exit-codes.mts";
+import { FLAGS_WITH_VALUES } from "./arg-flags.mts";
+
+/**
+ * Issue 946: `apply review` takes one PR and comma-separated IDs, so any other bare word is a
+ * mistake, most often space-separated IDs. Refuse it instead of dropping it.
+ */
+export function rejectStrayArguments(extra: string[]): boolean {
+  for (let i = 0; i < extra.length; i += 1) {
+    const arg = extra[i]!;
+    if (arg.startsWith("-")) {
+      if (FLAGS_WITH_VALUES.has(arg)) i += 1;
+      continue;
+    }
+    process.stderr.write(
+      `pr-shepherd: apply review: unexpected argument "${arg}". Separate IDs with commas (--resolve-thread-ids A,B), and name one PR. See pr-shepherd apply review --help.\n`,
+    );
+    process.exitCode = EXIT.USAGE;
+    return true;
+  }
+  return false;
+}
 
 export function rejectPrrcMinimizeIds(ids: string[]): string[] {
   const prrcIds = ids.filter((id) => id.startsWith("PRRC_"));

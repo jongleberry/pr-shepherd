@@ -32,6 +32,18 @@ describe("main — resolve", () => {
       EXIT.USAGE,
     ],
     [
+      "space-separated IDs",
+      ["--resolve-thread-ids", "PRRT_1", "PRRT_2"],
+      'unexpected argument "PRRT_2"',
+      EXIT.USAGE,
+    ],
+    [
+      "a second PR",
+      ["43", "--resolve-thread-ids", "PRRT_1"],
+      'unexpected argument "43"',
+      EXIT.USAGE,
+    ],
+    [
       "short SHA",
       ["--resolve-thread-ids", "PRRT_1", "--require-sha", "abc1234"],
       "40-character",
