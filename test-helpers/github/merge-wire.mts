@@ -51,13 +51,24 @@ export async function mergeWire() {
     syncBody: { message: "Pull Request is not mergeable" } as Record<string, unknown>,
     failMutation: false,
     mergedOnExpiry: false,
+    /** The native stack the PR belongs to; null answers the membership read with no stack. */
+    stack: null as null | {
+      number: number;
+      node_id: string;
+      base: { ref: string };
+      pull_requests: Array<{ number: number }>;
+    },
   };
   const wire = await githubWire((request, response) => {
     if (request.path.includes("/stacks?")) {
-      response.end("[]");
+      response.end(JSON.stringify(fixture.stack ? [{ number: fixture.stack.number }] : []));
       return;
     }
     const route = request.path.split("?")[0]!;
+    if (fixture.stack && route === `/repos/owner/repo/stacks/${fixture.stack.number}`) {
+      response.end(JSON.stringify(fixture.stack));
+      return;
+    }
     if (route === "/repos/owner/repo") {
       const reply = () => {
         response.statusCode = fixture.repoStatus;

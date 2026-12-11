@@ -6,8 +6,10 @@ import {
   type RestMergeOptions,
   type RestMergeResponse,
 } from "../github/rest-merge.mts";
+import { randomUUID } from "node:crypto";
 import { writeMergeRequest, type MergeRequestRecord } from "../state/merge-request.mts";
 import type { mergeResultFactory } from "./apply-merge-output.mts";
+import { staleRequestMessage } from "./apply-merge-stale.mts";
 import type { ApplyMergeResult } from "./apply-merge.mts";
 
 interface SubmitContext {
@@ -43,6 +45,11 @@ export async function submitClaimedRequest(ctx: SubmitContext): Promise<ApplyMer
       true,
     );
   }
+  const restored = restoreSupersededRequest(record, response, options);
+  if (restored) {
+    await writeMergeRequest(key, restored);
+    return failed(staleRequestMessage(repo, pr, restored, "is still pending"), true);
+  }
   if (response.status === "pending" && !matchesRestMergeRequest(response, options)) {
     const mismatch = failed(
       "GitHub returned a pending merge with different or unverifiable options; its UUID was not adopted.",
@@ -64,7 +71,44 @@ export async function submitClaimedRequest(ctx: SubmitContext): Promise<ApplyMer
   return {
     ...project(response),
     ...(record.supersededUuid && {
-      note: `Superseded the unreadable default request ${record.supersededUuid}; it may still execute, and both requests are guarded by the same head SHA.`,
+      note: `Superseded the unreadable request ${record.supersededUuid}; it may still execute, but only on the head SHA it was made for.`,
     }),
+  };
+}
+
+/**
+ * GitHub answered the replacement with the superseded request itself, still pending on its own
+ * older head: it was live after all. Put it back on record, so later runs read its status again
+ * instead of replaying an unknown outcome. Null for any other answer.
+ */
+function restoreSupersededRequest(
+  record: MergeRequestRecord,
+  response: RestMergeResponse,
+  options: RestMergeOptions,
+): MergeRequestRecord | null {
+  const { uuid, expected_head_sha: head, merge_action: action } = response.details;
+  if (
+    response.status !== "pending" ||
+    !record.supersededUuid ||
+    uuid !== record.supersededUuid ||
+    typeof head !== "string" ||
+    !/^[0-9a-f]{40}$/.test(head) ||
+    head === options.requireSha ||
+    !action
+  )
+    return null;
+  const oldOptions: RestMergeOptions = {
+    requireSha: head,
+    mergeAction: action,
+    ...(response.details.merge_method && { mergeMethod: response.details.merge_method }),
+  };
+  if (!matchesRestMergeRequest(response, oldOptions)) return null;
+  return {
+    version: 1,
+    options: oldOptions,
+    startedAtUnix: record.startedAtUnix,
+    claimId: randomUUID(),
+    uuid,
+    response,
   };
 }
