@@ -19,6 +19,7 @@ import {
   type StackLayer,
 } from "./stack-merge-scope.mts";
 import { trunkPreCheck } from "./stack-merge-trunk-check.mts";
+import { unboundLowerHeadsNote } from "./stack-lower-ready-note.mts";
 import {
   addedLayersEscalation,
   escalation,
@@ -118,7 +119,7 @@ function mergePlan(
     above.length > 0
       ? ` ${list(above)} stay${above.length === 1 ? "s" : ""} open above it${ownership}; GitHub retargets ${above.length === 1 ? "it" : "them"} onto \`${stack.baseRefName}\`.`
       : "";
-  const first = mergeStep(result, top, landing, left);
+  const first = mergeStep(result, top, landing, left, lands.slice(0, -1));
   if ("unavailable" in first) {
     if (!first.refresh) return escalation(first.unavailable);
     const waiting = idleWaitPlan(lands);
@@ -154,6 +155,7 @@ function mergeStep(
   top: PollSummaryItem,
   landing: string,
   left: string,
+  lowers: PollSummaryItem[],
 ): { text: string } | { unavailable: string; refresh?: true } {
   const stack = top.stack!;
   // Upper layers target their parent; the prefix merges into the stack trunk.
@@ -188,6 +190,6 @@ function mergeStep(
   if ("unavailable" in plan)
     return { unavailable: plan.unavailable, ...(plan.refresh && { refresh: true as const }) };
   return {
-    text: `Run \`${renderMergeCommand(plan.command)}\` to request merging ${landing} of native stack #${stack.number}.${left} ${NO_PER_LAYER} If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.`,
+    text: `Run \`${renderMergeCommand(plan.command)}\` to request merging ${landing} of native stack #${stack.number}.${left} ${NO_PER_LAYER} If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.${unboundLowerHeadsNote(top, lowers)}`,
   };
 }

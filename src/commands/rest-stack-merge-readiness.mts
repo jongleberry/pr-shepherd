@@ -85,7 +85,13 @@ export async function validateRestStackMergeReadiness(
     JSON.stringify(latest.ordered) !== JSON.stringify(topology.ordered)
   )
     fail("Native stack changed while validating merge readiness");
-  return prefix.map((member) => ({ pr: member.number, headRefOid: member.headRefOid }));
+  // A merged predecessor GitHub still lists stays in the baseline (drift checks compare the whole
+  // prefix) but is marked, because it cannot land with the request.
+  return prefix.map((member) => ({
+    pr: member.number,
+    headRefOid: member.headRefOid,
+    ...(member.state === "MERGED" && { merged: true as const }),
+  }));
 }
 
 /**

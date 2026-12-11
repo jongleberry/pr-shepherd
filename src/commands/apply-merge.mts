@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mergeResultFactory } from "./apply-merge-output.mts";
+import { mergeResultFactory, withUnboundHeads } from "./apply-merge-output.mts";
 import {
   validateApplyMergeOptions,
   validateApplyMergeTarget,
@@ -36,6 +36,8 @@ export interface ApplyMergeResult extends RestMergeResponse {
   note?: string;
   /** Present only when the merge left the asynchronous route: a synchronous fallback or cached method. */
   merge_route?: "sync-fallback" | "cached-method";
+  /** A stack request's lower heads, checked before submission but not bound by GitHub (issue 951). */
+  unbound_heads?: Array<{ pr: number; head_sha: string }>;
 }
 /** Submit one guarded asynchronous request, or resume its existing UUID without resubmitting. */
 export async function runApplyMerge(input: ApplyMergeInput): Promise<ApplyMergeResult> {
@@ -58,7 +60,8 @@ export async function runApplyMerge(input: ApplyMergeInput): Promise<ApplyMergeR
   // The PR's own conditional scope: the pull and stack reads share the ETag cache the iterate tick
   // that printed this command just filled, so an unchanged resource answers a free 304 whose
   // stored body equals GitHub's current one. The merge-async GET and PUT stay unconditional.
-  return withRestConditionalScope(key, () => submitApplyMerge(input, repo, pr, key));
+  const result = await withRestConditionalScope(key, () => submitApplyMerge(input, repo, pr, key));
+  return withUnboundHeads(result, key);
 }
 
 async function submitApplyMerge(

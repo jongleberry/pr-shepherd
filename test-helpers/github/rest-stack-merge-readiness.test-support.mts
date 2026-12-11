@@ -40,6 +40,7 @@ export async function stackedServer(submitsDefault = false) {
     upperHeadSha: upperSha,
     changeDuringValidation: false,
     bottomState: "open",
+    bottomMergedAt: null as string | null,
     bottomBase: "main",
     upperReads: 0,
     lowerReads: 0,
@@ -107,7 +108,7 @@ export async function stackedServer(submitsDefault = false) {
         JSON.stringify({
           ...pull,
           state: fixture.bottomState,
-          merged: false,
+          merged_at: fixture.bottomMergedAt,
           head: { ...pull.head, sha: fixture.lowerHeadSha },
           base: { ref: fixture.bottomBase, sha: "b".repeat(40) },
         }),

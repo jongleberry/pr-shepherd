@@ -6,6 +6,12 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-11: unbound lower heads in the stack merge step (no run)
+
+No eval was run for this change (#963, issue 951). The printed native-stack merge step gained one sentence when lower layers land with the top one: GitHub binds the request only to the top PR's head, Shepherd re-reads the lower layers right before submitting and on each pending resume, and the caller pushes nothing to them while that request can still merge (until the layers merge, or GitHub shows the request is gone). `node evals/generate.mjs` copied it into the prompts of cases 19, 52, 67 and 71, and `node evals/tokens/bench.mjs` regenerated the token report for the longer stack session.
+
+Cases 19, 52, 67 and 71 were not re-measured. Their scores are not comparable with earlier entries: the added sentence is new guidance a plan can follow or contradict.
+
 ## 2026-12-11: host-neutral waiting forms in the rerun graders (no run)
 
 No eval was run for this change. The graders below now accept either waiting form, a background `--until-terminal` run or a foreground rerun without it, through the `EITHER_WAITING_FORM` sentence in `evals/lib.mjs`. A generator check in `evals/generate.mjs` now fails when a grader names `--until-terminal` without that sentence, unless `WAITING_FORM_EXEMPT` lists it. Fixture 37's grader also accepts a flagless `pnpm exec pr-shepherd` or `npx pr-shepherd` run, and rejects a line that names a PR.

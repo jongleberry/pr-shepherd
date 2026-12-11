@@ -41,3 +41,12 @@ function describeLagging(item: PollSummaryItem): string {
   ].filter((fact): fact is string => fact !== undefined);
   return `#${item.pr} (${facts.join("; ")})`;
 }
+
+/**
+ * GitHub binds a stack merge request only to the top head (issue 951). Shepherd re-reads the lower
+ * heads before submitting and on each pending resume, but cannot stop a push after that last read.
+ */
+export function unboundLowerHeadsNote(top: PollSummaryItem, lowers: PollSummaryItem[]): string {
+  if (lowers.length === 0) return "";
+  return ` GitHub binds the request only to PR #${top.pr}'s head \`${top.headRefOid}\`. Shepherd re-reads ${list(lowers)} right before submitting and on each pending resume, but cannot stop a push to ${lowers.length === 1 ? "it" : "them"} after that, so push nothing to ${list(lowers)} while that request can still merge: until the layers merge, or GitHub shows the request is gone (for example the merge queue ejected the layer).`;
+}
