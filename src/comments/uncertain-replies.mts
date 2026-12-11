@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { mkdir, unlink, writeFile } from "../state/guarded-fs.mts";
+import { mkdir, rm, writeFile } from "../state/guarded-fs.mts";
 import { dirname } from "node:path";
 import { resolvePrStatePath } from "../state/base.mts";
 import { resolveRestThreadRoot } from "../github/rest-identities.mts";
@@ -158,7 +158,7 @@ export async function assertReplyOutcomeKnown(
       }
       if (comparable && knownId && matches.length === 0) {
         // The reply was found before and is gone now: deleted with a discarded draft, or by hand.
-        for (const path of outcomePaths) await unlink(path).catch(() => undefined);
+        for (const path of outcomePaths) await rm(path, { force: true });
         continue;
       }
       const command = `rm -- ${outcomePaths.map((path) => `'${path.replaceAll("'", "'\\''")}'`).join(" ")}`;

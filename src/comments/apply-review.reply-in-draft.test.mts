@@ -50,6 +50,34 @@ describe("apply review with an earlier reply in this login's draft", () => {
     expect(operations().filter((name) => name === "BulkApply")).toHaveLength(2);
   });
 
+  it("keeps a published recovered reply adopted when its evidence cannot be read", async () => {
+    const fixture = await harness({ failMutation: true });
+    await applyReview(["PRRT_a"], HEAD);
+    fixture.failMutation = false;
+    await applyReview(["PRRT_a"], HEAD);
+
+    fixture.failRecovery = true;
+    const retried = await applyReview(["PRRT_a"], HEAD);
+    expect(retried).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
+    expect(operations().filter((name) => name === "BulkApply")).toHaveLength(1);
+  });
+
+  it("holds every other operation in the batch while a recovered reply is in a draft", async () => {
+    const fixture = await harness({ failMutation: true });
+    await applyReview(["PRRT_a"], HEAD);
+    fixture.failMutation = false;
+    fixture.replyState = "PENDING";
+
+    const held = await applyReview(["PRRT_a"], HEAD, true, ["PRRT_a"], {
+      minimizeCommentIds: ["IC_a"],
+      dismissReviewIds: ["PRR_a"],
+    });
+    expect(held).toMatchObject({ repliedThreads: [], resolvedThreads: [] });
+    expect(JSON.stringify(held)).toContain("IC_a");
+    expect(JSON.stringify(held)).toContain("PRR_a");
+    expect(operations().filter((name) => name === "BulkApply")).toHaveLength(1);
+  });
+
   it("keeps a recovered reply the user edited, and does not post it again", async () => {
     const fixture = await harness({ failMutation: true });
     await applyReview(["PRRT_a"], HEAD);

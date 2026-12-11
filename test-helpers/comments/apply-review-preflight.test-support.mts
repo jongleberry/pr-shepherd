@@ -15,6 +15,8 @@ export interface Fixture {
   /** This login's pending reviews, as the preflight counts them. */
   pendingReviews: number;
   failMutation: boolean;
+  /** Fail the recovery read that settles recorded reply intents. */
+  failRecovery?: boolean;
   replied: boolean;
   /** GitHub's `state` for the reply, when set: `PENDING` puts it in this login's draft. */
   replyState?: string;
@@ -113,6 +115,9 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
         });
     } else if (name === "GetPrHeadSha")
       send({ repository: { pullRequest: { headRefOid: fixture.polledHead ?? fixture.head } } });
+    else if (name === "ReviewUnresolvedThreads") send({ repository: null });
+    else if (name === "ReplyRecoveryEvidence" && fixture.failRecovery)
+      response.end('{"data":null,"errors":[{"message":"Something went wrong"}]}');
     else if (name === "ReplyRecoveryEvidence" || name === "ReplyThreadTranscripts")
       send({ viewer: { login: "agent" }, nodes: nodes(variables.ids) });
     else if (name === "ReplyThreadComments")
@@ -145,6 +150,7 @@ export function applyReview(
   requireSha?: string,
   adoptExistingReplies?: boolean,
   resolveThreadIds?: string[],
+  other?: { minimizeCommentIds?: string[]; dismissReviewIds?: string[] },
 ) {
   return runWithGithubTransport("graphql", () =>
     runResolveMutate({
@@ -156,6 +162,7 @@ export function applyReview(
       ...(requireSha && { requireSha }),
       ...(adoptExistingReplies && { adoptExistingReplies }),
       ...(resolveThreadIds && { resolveThreadIds }),
+      ...other,
     }),
   );
 }
