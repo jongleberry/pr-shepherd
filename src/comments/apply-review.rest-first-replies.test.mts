@@ -1,3 +1,4 @@
+import { unlink } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import {
   HEAD,
@@ -57,4 +58,25 @@ describe("apply review replies through REST first", () => {
     });
     expect(operations()).toEqual(["ApplyReviewPreflight", "RestReply"]);
   });
+
+  it("names the record to clear when an uncertain reply did not land, then sends it once cleared", async () => {
+    const fixture = await harness({
+      restReplyError: { status: 503, message: "Service Unavailable" },
+    });
+    await applyReview(["PRRT_a"], HEAD);
+    delete fixture.restReplyError;
+
+    const blocked = await applyReview(["PRRT_a"], HEAD);
+    expect(blocked).toMatchObject({ repliedThreads: [], unrepliedThreads: ["PRRT_a"] });
+    const record = /rm -- '([^']+)'/.exec(blocked.errors.join("\n"))?.[1];
+    expect(record).toBeDefined();
+    expect(sends()).toHaveLength(1);
+
+    await unlink(record!);
+    const sent = await applyReview(["PRRT_a"], HEAD);
+    expect(sent).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
+    expect(sends()).toHaveLength(2);
+  });
 });
+
+const sends = () => operations().filter((name) => name === "RestReply");

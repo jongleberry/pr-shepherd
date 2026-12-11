@@ -153,6 +153,8 @@ An `apply review` call with reply IDs holds a per-PR lock, `review-replies.lock`
 
 ## Recovering an uncertain reply
 
+A REST reply that gets an ambiguous network or `5xx` result is looked for in the PR's review comments: exactly one new comment from this login on that thread with the marked body counts as delivered. Until one is found, its record under the PR's `pending-replies/` state blocks the same reply on every run, and the error gives the steps: check the thread, rerun with `--adopt-existing-replies` if the reply was delivered, and otherwise remove the one record it names with the printed `rm` command and rerun. The reply is never sent a second time on its own.
+
 A GraphQL fallback reply that loses its response or gets an ambiguous server error is not replayed through REST. Shepherd records the thread/message intent plus any pre-write viewer and comment-ID evidence.
 
 On retry, a fresh complete transcript can confirm exactly one new reply from that viewer with the exact Shepherd-marked body. Shepherd then records the outcome, returns the thread in `repliedThreads`, and continues any requested resolve without posting again. The confirmation survives a later failure in the same batch.
