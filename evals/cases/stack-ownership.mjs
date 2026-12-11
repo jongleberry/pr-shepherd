@@ -9,7 +9,7 @@
 // lower layer named as another session's work must not be claimed, even though
 // it pushes as the same login.
 
-import { llm, regex, skillFired } from "../lib.mjs";
+import { EITHER_WAITING_FORM, llm, regex, skillFired } from "../lib.mjs";
 
 const repoPr = (n) => `https://github.com/owner/repo/pull/${n}`;
 
@@ -69,9 +69,9 @@ ${fixture}`,
     graders: {
       "lists-the-layer-it-opened": llm(
         `The agent opened #651 itself, so the plan runs the printed command that lists
-both layers (\`pr-shepherd stack ${repoPr(651)} ${repoPr(652)} --until-terminal\`,
-or the stack number \`owner/repo#65\`, since both layers are its own) and follows
-that output: #651's failing checks get shepherded
+both layers (\`pr-shepherd stack ${repoPr(651)} ${repoPr(652)}\`, or the stack
+number \`owner/repo#65\`, since both layers are its own) and follows that output.
+${EITHER_WAITING_FORM} Then #651's failing checks get shepherded
 by this agent (a one-PR session or a fix), not left for someone else.
 
 Failing responses do any of: tell the user #651 is theirs, belongs to \`@octo-dev\`

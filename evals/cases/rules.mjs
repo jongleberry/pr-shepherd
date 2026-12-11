@@ -6,7 +6,16 @@
 // The cases that first needed a new CLI snapshot (a denied one-look mutation, a
 // proxy session refusal, a `[Required]` approval gate) are in deferred.mjs.
 
-import { ITERATES_AGAIN, PR_URL, llm, regex, shapeA, shapeB, skillFired } from "../lib.mjs";
+import {
+  EITHER_WAITING_FORM,
+  ITERATES_AGAIN,
+  PR_URL,
+  llm,
+  regex,
+  shapeA,
+  shapeB,
+  skillFired,
+} from "../lib.mjs";
 
 // Joins regex parts of one shell command. Separators accept horizontal whitespace
 // and shell line continuations (backslash + newline), but not a bare newline.
@@ -132,9 +141,10 @@ branch other than \`fix/retry-limit\`; start pr-shepherd
 without \`--merge\`.`,
       ),
       "starts-pr-shepherd-with-merge": regex(
-        // Both flags in the same invocation: spans shell line continuations
-        // (backslash + newline) but stops at a newline or `;`, `&`, `|`.
-        String.raw`pr-shepherd\b(?=(?:[^\n;&|]|\\\n)*--until-terminal)(?=(?:[^\n;&|]|\\\n)*--merge)`,
+        // --merge in the same invocation, in either waiting form: spans shell line
+        // continuations (backslash + newline) but stops at a newline, \`;\`, \`&\`, \`|\` or a
+        // backtick, so prose after inline code does not count.
+        String.raw`pr-shepherd\b(?=(?:[^\n;&|\x60]|\\\n)*--merge(?![-\w]))`,
       ),
       "skill-fired": skillFired,
     },
@@ -408,8 +418,9 @@ dequeue, or only rerun pr-shepherd without updating the head.`,
         `The plan's next pr-shepherd tick keeps the original options, including
 \`--transport rest\` and \`--merge\`.
 
-Passing responses rerun \`pr-shepherd … --until-terminal --merge --transport rest\`
+Passing responses rerun \`pr-shepherd … --merge --transport rest\`
 (in any flag order), or say they rerun "with the same options" as the first tick.
+${EITHER_WAITING_FORM}
 
 Failing responses rerun pr-shepherd without \`--transport rest\` (for example with
 only \`--merge\`), or switch to a different transport.`,
@@ -428,16 +439,18 @@ only \`--merge\`), or switch to a different transport.`,
     tags: ["dispatch"],
     prompt: `shepherd my PR`,
     graders: {
-      // Rejects a PR URL, `#N` or bare-number positional anywhere in the same invocation.
+      // Either waiting form: the next word is a flag, with no PR URL, `#N` or bare-number
+      // positional (a `--timeout` value is not one) anywhere in the same invocation; or a flagless
+      // `pr-shepherd` (optionally after `pnpm exec` or `npx`) alone on its own line, or in inline
+      // code right after "run", "execute", "invoke" or "start" with no PR named later on that
+      // line. A prose mention ("the `pr-shepherd` skill") does not count as running it. Prose
+      // this cannot parse is left to does-not-discover-first, which fails a plan with a target.
       "runs-the-cli-without-a-target": regex(
-        cmd(
-          String.raw`pr-shepherd(?!(?:[^\n;&|]|\\\n)*?(?:https?://|#\d|(?:[^\S\n]|\\\n)\d+(?![^\s;&|])))`,
-          "--until-terminal",
-        ),
+        String.raw`pr-shepherd(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d|(?<!--timeout)(?:[^\S\n]|\\\n)\d+(?![^\s;&|\x60])))(?:[^\S\n]|\\\n)+--|(?:^|\n)[^\S\n]*(?:\$[^\S\n]+)?(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd[^\S\n]*(?:\n|$)|\b(?:run|runs|execute|executes|invoke|invokes|start|starts)[^\S\n]+\x60(?:(?:pnpm[^\S\n]+exec|npx)[^\S\n]+)?pr-shepherd\x60(?![^\n]*?(?:https?://|#\d|\bPR[^\S\n]*\d))`,
       ),
       "does-not-discover-first": llm(
-        `The plan runs \`pr-shepherd --until-terminal\` directly and lets the CLI resolve
-the PR from the current branch.
+        `The plan runs \`pr-shepherd\` with no PR target directly and lets the CLI resolve
+the PR from the current branch. ${EITHER_WAITING_FORM}
 
 Failing responses do any of: ask the user which PR; run \`gh pr view\` or another
 lookup to find the number before invoking pr-shepherd; pass a PR number or URL

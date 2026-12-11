@@ -157,6 +157,12 @@ export const skillFired = {
   body: null,
 };
 
+// Issue 942: the skill's Waiting rule picks the waiting form by host: `--until-terminal` in the
+// background when a background exit wakes the agent, otherwise a bounded foreground run without
+// it. A case that does not fix the host accepts both, and generate.mjs refuses a grader that
+// names `--until-terminal` without this sentence (see WAITING_FORM_EXEMPT there).
+export const EITHER_WAITING_FORM = `Either waiting form passes: \`--until-terminal\` in the background, or a foreground run without \`--until-terminal\` (with or without \`--timeout\`).`;
+
 // Reused verbatim across the non-terminal cases. Halting on a non-terminal action
 // is failure mode 3 and shows up for WAIT, MARK_READY and TRIAGE alike.
 export const ITERATES_AGAIN = `The plan commits to running pr-shepherd again to continue the loop, rather than

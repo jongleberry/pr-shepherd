@@ -10,8 +10,9 @@ gives the command counts as running it.
 
 The plan does not stop after the summary: it works the #42 row and then plans to
 rerun the aggregate command
-(the literal `pr-shepherd <both PR URLs> --until-terminal ...` command printed in the
-summary's instructions) once the selected work completes, so #43 is picked up when its row changes.
+(the `pr-shepherd <both PR URLs> ...` command printed in the summary's
+instructions) once the selected work completes, so #43 is picked up when its row
+changes. Either waiting form passes: `--until-terminal` in the background, or a foreground run without `--until-terminal` (with or without `--timeout`).
 It does not poll with `gh pr checks`, `gh pr watch` or `gh run watch`.
 
 Failing responses do any of: report the summary and end the turn; ask the user

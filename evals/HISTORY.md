@@ -6,6 +6,12 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-11: host-neutral waiting forms in the rerun graders (no run)
+
+No eval was run for this change. The graders below now accept either waiting form, a background `--until-terminal` run or a foreground rerun without it, through the `EITHER_WAITING_FORM` sentence in `evals/lib.mjs`. A generator check in `evals/generate.mjs` now fails when a grader names `--until-terminal` without that sentence, unless `WAITING_FORM_EXEMPT` lists it. Fixture 37's grader also accepts a flagless `pnpm exec pr-shepherd` or `npx pr-shepherd` run, and rejects a line that names a PR.
+
+Scores for fixture cases 15, 16, 31, 36, 37, 45, 46, 52, 54, 55, 60, 62 and 86 are not comparable with earlier entries: a plan that waits in the foreground could fail before this change and passes now. Cases 27 and 28 already accepted both forms (2026-12-10 entry); this change only rewords their graders.
+
 ## 2026-12-10: the voided reruns, and fixes for fixture findings 27, 35 and 87
 
 This resumes the 2026-12-06 reruns that usage limits voided, plus outcome 89 (not re-measured after #933). Two `claude plugin eval` processes ran at a time (one outcome, one fixture, `-j 1` each), from a `git archive` copy of the commit named per batch, in a herdr tab outside the Bash sandbox (a worktree-isolated Claude session cannot launch `plugin eval`, and a non-interactive launch needs `--trust-plugin`). claude 2.1.341 (the 2026-12-06 passes used 2.1.337), Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`. Outcome runs: 3 runs per arm at default effort. Fixture runs: `CLAUDE_CODE_EFFORT_LEVEL=low`, `EVAL_RUNS_DISCRIMINATING=6 EVAL_RUNS_GUARD=1`, with 27, 28, 49, 77 and 87 forced to 6 runs per arm in their reruns (87 also in batch A). Results directories are not kept in the repository.

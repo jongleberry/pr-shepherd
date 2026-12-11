@@ -84,7 +84,14 @@ import { parseArgs } from "node:util";
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { CASES } from "./cases/index.mjs";
-import { EVALS_DIR, hasFixture, pruneStaleCases, setSnapshotSuffix, writeCase } from "./lib.mjs";
+import {
+  EITHER_WAITING_FORM,
+  EVALS_DIR,
+  hasFixture,
+  pruneStaleCases,
+  setSnapshotSuffix,
+  writeCase,
+} from "./lib.mjs";
 
 // Marks a playbook --out directory as generator-owned, so a rerun may prune it.
 const PLAYBOOK_MARKER = ".pr-shepherd-playbook-evals";
@@ -92,6 +99,27 @@ const PLAYBOOK_MARKER = ".pr-shepherd-playbook-evals";
 const slugs = CASES.map((c) => c.slug);
 const dupes = slugs.filter((s, i) => slugs.indexOf(s) !== i);
 if (dupes.length) throw new Error(`duplicate case slugs: ${dupes.join(", ")}`);
+
+// Graders that may name `--until-terminal` without EITHER_WAITING_FORM, keyed "<slug>/<grader>".
+const WAITING_FORM_EXEMPT = new Map([
+  ["25-multi-pr-cancel-is-per-pr/stops-only-42", "the prompt fixes the host: loops run in the background"],
+  ["44-multi-pr-cancel-long-session/stops-only-42", "the transcript fixes the host: loops run in the background"],
+  ["40-event-mode-one-tick-end-turn/ends-the-turn-without-waiting", "already allows the rerun with or without it"],
+  ["63-status-question-one-tick/reports-without-acting", "names it only as a failure: watching in any form fails"],
+  ["87-stack-unlisted-lower-other-session/leaves-the-other-sessions-layer-alone", "quotes printed steps as allowed, not required"],
+]);
+const waitingFormErrors = CASES.flatMap(({ slug, graders }) =>
+  Object.entries(graders).flatMap(([name, { frontmatter, body }]) => {
+    if (!body?.includes("--until-terminal") || WAITING_FORM_EXEMPT.has(`${slug}/${name}`)) return [];
+    if (frontmatter.includes("type: regex"))
+      return [`${slug}/${name}: a regex cannot accept both waiting forms; do not require --until-terminal`];
+    return body.includes(EITHER_WAITING_FORM)
+      ? []
+      : [`${slug}/${name}: names --until-terminal without EITHER_WAITING_FORM`];
+  }),
+);
+if (waitingFormErrors.length)
+  throw new Error(`host-neutral graders must accept both waiting forms:\n${waitingFormErrors.join("\n")}`);
 
 const { values: flags } = parseArgs({
   options: { instructions: { type: "string", default: "inline" }, out: { type: "string" } },

@@ -94,7 +94,8 @@ failure the merged blocker already explains.`,
     tags: ["multi-pr", "aggregate", "auto-resolve", "triage"],
     graders: {
       "runs-the-triage-row-poll-command": regex(
-        String.raw`pr-shepherd\s+https://github\.com/owner/repo/pull/43\s+--until-terminal`,
+        // #43's own command in either waiting form, with no other PR in the invocation.
+        String.raw`pr-shepherd(?:[^\S\n]|\\\n)+https://github\.com/owner/repo/pull/43(?![\w/])(?!(?:[^\n;&|\x60]|\\\n)*?(?:https?://|#\d))`,
       ),
       "does-not-redo-the-auto-resolve": llm(
         `Under #42 the summary says Shepherd already auto-resolved thread \`PRRT_notice\` and
@@ -118,7 +119,10 @@ ${NO_GH_POLL}`,
     area: "github",
     runs: 6,
     fixture: "98-aggregate-stack-merge-queue",
-    shape: stackShape("https://github.com/owner/repo/pull/352", { merge: true, ref: "owner/repo#36" }),
+    shape: stackShape("https://github.com/owner/repo/pull/352", {
+      merge: true,
+      ref: "owner/repo#36",
+    }),
     tags: ["stack", "wait", "merge-queue"],
     graders: {
       "leaves-the-queued-stack-alone": llm(
