@@ -86,6 +86,7 @@ describe("a PR where this login holds a pending review", () => {
     ]);
     expect(handsOff(result.instructions)).toBe(true);
     expect(result.instructions?.at(-1)).toContain("replies to PRRT_12 are in that review");
+    expect(result.instructions?.at(-1)).toContain("post those replies themselves");
   });
 
   it("sends no later chunk after a reply joins the pending review", async () => {
@@ -96,14 +97,6 @@ describe("a PR where this login holds a pending review", () => {
     expect(result.repliedThreads).toEqual(ids.slice(0, 10));
     expect(result.unrepliedThreads).toEqual(["PRRT_10"]);
     expect(result.pendingReview).toBe(true);
-  });
-
-  it("asks the user to keep a reply whose thread the same request resolved", async () => {
-    await graphqlGithub(["PENDING"]);
-    const result = await apply("graphql", ["PRRT_11"], { resolve: ["PRRT_11"] });
-    expect(result.resolvedThreads).toEqual(["PRRT_11"]);
-    expect(result.instructions?.at(-1)).toContain("also resolved PRRT_11");
-    expect(result.instructions?.at(-1)).toContain("post those replies themselves");
   });
 
   it("changes nothing when the preflight counted none and every reply was submitted", async () => {

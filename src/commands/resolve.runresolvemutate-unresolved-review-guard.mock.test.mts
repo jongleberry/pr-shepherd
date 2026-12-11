@@ -132,6 +132,35 @@ describe("runResolveMutate — unresolved inline thread guard", () => {
     expect(applyReviewResultToExitCode(result)).toBe(EXIT.UNAVAILABLE);
   });
 
+  it("keeps the blocked-review error but not its rerun step after a pending-review stop", async () => {
+    mockLoadSeenMap.mockResolvedValue(
+      new Map([["PRR_1", { seenAt: 1, id: "PRR_1", unresolvedInlineThreadIds: ["PRRT_1"] }]]),
+    );
+    mockCheckThreadsStillUnresolved.mockResolvedValue(new Set(["PRRT_1"]));
+    const handoff = ["Stop shepherding this PR: do not rerun Shepherd or this command."];
+    mockApplyResolveOptions.mockResolvedValue({
+      repliedThreads: [],
+      resolvedThreads: [],
+      minimizedComments: [],
+      dismissedReviews: [],
+      errors: ["GitHub refused the replies to PRRT_2 because this login holds a pending review."],
+      pendingReview: true,
+      instructions: handoff,
+    });
+
+    const result = await runResolveMutate({
+      ...BASE_OPTS,
+      resolveThreadIds: ["PRRT_1"],
+      dismissReviewIds: ["PRR_1"],
+      dismissMessage: "Addressed feedback.",
+    });
+
+    expect(
+      result.errors.some((error) => error.includes("Refused to dismiss/hide review PRR_1")),
+    ).toBe(true);
+    expect(result.instructions).toEqual(handoff);
+  });
+
   it("falls back to findUnresolvedThreadsByReviewId only on cold cache and caches the result", async () => {
     mockFindUnresolvedThreadsByReviewId.mockResolvedValue(new Map([["PRR_2", ["PRRT_9"]]]));
 
