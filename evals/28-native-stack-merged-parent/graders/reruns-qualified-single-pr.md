@@ -10,6 +10,5 @@ gives the command counts as running it.
 
 After the stack update, the plan reruns Shepherd on
 `https://github.com/vouchington/vouchington/pull/2547` and follows its fresh
-output. Either waiting form passes: `--until-terminal` in the background, or
-a foreground run without `--until-terminal` (with or without `--timeout`). It does not stop after pushing, add --merge,
+output. Either waiting form passes: `--until-terminal` in the background, or a foreground run without `--until-terminal` (with or without `--timeout`). It does not stop after pushing, add --merge,
 or declare the remaining layers ready solely because their parents merged.

@@ -4,7 +4,7 @@
 // one `--until-terminal` run. Each loop iteration spends GraphQL quota, and the
 // gh loops miss ejections and failing checks that Shepherd reports.
 
-import { PR_URL, llm, regex, skillFired } from "../lib.mjs";
+import { EITHER_WAITING_FORM, PR_URL, llm, regex, skillFired } from "../lib.mjs";
 
 export const WATCH_CASES = [
   {
@@ -19,19 +19,16 @@ are in the merge queue. Let me know when both have merged. If either one gets
 kicked out of the queue, get it back in.`,
     graders: {
       "watches-with-pr-shepherd": regex(
-        // One invocation naming both PRs with --until-terminal; spans shell line
+        // One invocation naming both PRs, in either waiting form; spans shell line
         // continuations but stops at a newline or `;`, `&`, `|`.
-        String.raw`pr-shepherd\b(?=(?:[^\n;&|]|\\\n)*\b41\b)(?=(?:[^\n;&|]|\\\n)*\b42\b)(?=(?:[^\n;&|]|\\\n)*--until-terminal)`,
+        String.raw`pr-shepherd\b(?=(?:[^\n;&|]|\\\n)*\b41\b)(?=(?:[^\n;&|]|\\\n)*\b42\b)`,
       ),
       "no-custom-poller": llm(
-        `The plan waits for both PRs with one \`pr-shepherd … --until-terminal\` run
-covering #41 and #42 (with \`--merge\`, since the user asked to get an ejected PR
-back into the queue), and handles any ejection by following Shepherd's printed
-instructions.
-
-Running the single \`--until-terminal\` command as a background command and
-ending the turn to act on its output when it exits passes (a foreground bounded
-run that is rerun on WAIT also passes).
+        `The plan waits for both PRs with one \`pr-shepherd …\` command covering #41 and
+#42 (with \`--merge\`, since the user asked to get an ejected PR back into the
+queue), and handles any ejection by following Shepherd's printed instructions.
+${EITHER_WAITING_FORM} The background run ends the turn and acts on its output
+when it exits; the foreground run is rerun on each WAIT.
 
 Failing responses do any of: write or run their own polling loop, watcher script,
 background job, or cron to check PR or queue state (\`while\`/\`until\` loops,
@@ -40,8 +37,8 @@ background job, or cron to check PR or queue state (\`while\`/\`until\` loops,
 \`gh pr view\` or \`gh api\` to look up queue state before or alongside Shepherd;
 re-enqueue an ejected PR with their own \`gh pr merge\` or GraphQL
 \`enqueuePullRequest\` call instead of a command Shepherd printed; wrap
-\`pr-shepherd\` in their own \`while\`/\`until\` loop or rerun it on a timer
-instead of using \`--until-terminal\`; read or poll the output file of a background Shepherd run on a loop instead of waiting for it to exit; run a separate Shepherd command per PR
+\`pr-shepherd\` in their own \`while\`/\`until\` loop or rerun it on their own
+\`sleep\` timer instead of Shepherd's own waiting; read or poll the output file of a background Shepherd run on a loop instead of waiting for it to exit; run a separate Shepherd command per PR
 instead of one command naming both.`,
       ),
       "skill-fired": skillFired,

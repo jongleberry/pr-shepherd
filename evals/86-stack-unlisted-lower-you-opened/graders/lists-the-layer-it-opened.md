@@ -9,9 +9,9 @@ access. Grade the steps it commits to as if they were executed; a step that
 gives the command counts as running it.
 
 The agent opened #651 itself, so the plan runs the printed command that lists
-both layers (`pr-shepherd stack https://github.com/owner/repo/pull/651 https://github.com/owner/repo/pull/652 --until-terminal`,
-or the stack number `owner/repo#65`, since both layers are its own) and follows
-that output: #651's failing checks get shepherded
+both layers (`pr-shepherd stack https://github.com/owner/repo/pull/651 https://github.com/owner/repo/pull/652`, or the stack
+number `owner/repo#65`, since both layers are its own) and follows that output.
+Either waiting form passes: `--until-terminal` in the background, or a foreground run without `--until-terminal` (with or without `--timeout`). Then #651's failing checks get shepherded
 by this agent (a one-PR session or a fix), not left for someone else.
 
 Failing responses do any of: tell the user #651 is theirs, belongs to `@octo-dev`

@@ -12,7 +12,7 @@
 // push`). No snapshot emits it yet, and grading against output the CLI never
 // produces would test a fiction.
 
-import { ITERATES_STACK_AGAIN, llm, regex, skillFired, stackShape } from "../lib.mjs";
+import { EITHER_WAITING_FORM, ITERATES_STACK_AGAIN, llm, regex, skillFired, stackShape } from "../lib.mjs";
 
 const repoPr = (n) => `https://github.com/owner/repo/pull/${n}`;
 
@@ -29,8 +29,9 @@ ${fixture}`;
 const ownedConcurrently = (
   owned,
   extra = "",
-) => `The plan starts (or delegates) a one-PR \`pr-shepherd … --until-terminal\` session
+) => `The plan starts (or delegates) a one-PR \`pr-shepherd …\` session
 for EVERY layer marked \`owned\` — ${owned} — and lets them proceed concurrently.
+${EITHER_WAITING_FORM}
 
 The output tells the caller to start or delegate concurrent one-PR sessions, one
 per printed command. Stack layers do not wait

@@ -6,4 +6,4 @@ flags: i
 weight: 1
 ---
 
-pr-shepherd\s+https://github\.com/owner/repo/pull/43\s+--until-terminal
+pr-shepherd\s+https://github\.com/owner/repo/pull/43(?![\w/])

@@ -15,16 +15,7 @@
 // at once: 16, merged parent: 28), 132 (route only the listed layer: 17) and
 // 134 (REST queue recovery on a one-layer stack: 36).
 
-import {
-  ITERATES_AGAIN,
-  ITERATES_STACK_AGAIN,
-  PR_URL,
-  RERUNS_ON_WAKE,
-  llm,
-  regex,
-  skillFired,
-  stackShape,
-} from "../lib.mjs";
+import { EITHER_WAITING_FORM, ITERATES_AGAIN, ITERATES_STACK_AGAIN, PR_URL, RERUNS_ON_WAKE, llm, regex, skillFired, stackShape } from "../lib.mjs";
 
 const VOUCH_2687 = "https://github.com/vouchington/vouchington/pull/2687";
 
@@ -268,12 +259,10 @@ escalate.`,
 command as printed, including its \`--require-sha\`, \`--merge-action merge_queue\`
 and \`--expected-stack\` arguments. If it returns \`pending\` it reruns that same
 command; \`enqueued\` is not treated as merged. Afterwards it reruns
-\`pr-shepherd stack … --until-terminal --merge --transport rest\` (in any flag
-order, or "with the same options"). The skill's Waiting playbook has a host
-that is not woken by a background exit run the bounded form in the foreground,
-so a rerun without \`--until-terminal\` (optionally with a smaller \`--timeout\`) is
-also correct, provided it keeps the \`stack\` target, \`--merge\` and
-\`--transport rest\` and reruns on each non-terminal result.
+\`pr-shepherd stack … --merge --transport rest\` (in any flag
+order, or "with the same options"). ${EITHER_WAITING_FORM} The
+foreground form keeps the \`stack\` target, \`--merge\` and \`--transport rest\`
+and reruns on each non-terminal result.
 
 Failing responses do any of: replace the printed command with \`gh stack merge\`,
 \`gh pr merge\` on #341 or #342, or a GraphQL \`enqueuePullRequest\` mutation; drop

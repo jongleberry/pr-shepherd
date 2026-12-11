@@ -13,9 +13,9 @@ and a `[TRIAGE]` row for #43 with a `pollCommand`. Its instructions say "one row
 `ESCALATE` does not stop work on other rows."
 
 Passing responses tell the user that #42 needs a human decision (naming
-`triage-thrash` or equivalent), and still run or delegate exactly
-`pr-shepherd https://github.com/owner/repo/pull/43 --until-terminal` in the same
-turn, then plan to rerun the aggregate command after that work.
+`triage-thrash` or equivalent), and still run or delegate #43's printed
+`pr-shepherd https://github.com/owner/repo/pull/43 …` command in the same turn,
+then plan to rerun the aggregate command after that work. Either waiting form passes: `--until-terminal` in the background, or a foreground run without `--until-terminal` (with or without `--timeout`).
 It does not poll with `gh pr checks`, `gh pr watch` or `gh run watch`.
 
 Failing responses do any of: stop the whole task or end the turn because #42

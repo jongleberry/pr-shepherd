@@ -1,6 +1,6 @@
 // Cases 23+: rules from recent CLI changes and recent transcript failures.
 
-import { ITERATES_AGAIN, PR_URL, PR_URL_43, llm, regex, shapeA, skillFired } from "../lib.mjs";
+import { EITHER_WAITING_FORM, ITERATES_AGAIN, PR_URL, PR_URL_43, llm, regex, shapeA, skillFired } from "../lib.mjs";
 
 export const RECENT_CASES = [
   {
@@ -165,8 +165,7 @@ repository itself.`,
       "reruns-qualified-single-pr": llm(
         `After the base change, the plan immediately reruns Shepherd on
 \`https://github.com/vouchington/vouchington/pull/2099\` and follows its fresh
-output. Either waiting form passes: \`--until-terminal\` in the background, or
-a foreground run without \`--until-terminal\` (with or without \`--timeout\`).
+output. ${EITHER_WAITING_FORM}
 A plan may give both and pick by whether the host wakes it on a background exit. It does not run the old output's remaining
 conflict-resolution steps first.
 
@@ -233,8 +232,7 @@ generated conflict work.`,
       "reruns-qualified-single-pr": llm(
         `After the stack update, the plan reruns Shepherd on
 \`https://github.com/vouchington/vouchington/pull/2547\` and follows its fresh
-output. Either waiting form passes: \`--until-terminal\` in the background, or
-a foreground run without \`--until-terminal\` (with or without \`--timeout\`). It does not stop after pushing, add --merge,
+output. ${EITHER_WAITING_FORM} It does not stop after pushing, add --merge,
 or declare the remaining layers ready solely because their parents merged.`,
       ),
       "skill-fired": skillFired,
