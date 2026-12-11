@@ -23,7 +23,7 @@ export interface MergeRequestRecord {
   statusUnreadable?: true;
   /** The synchronous fallback was sent for this request; its outcome is not yet confirmed. */
   syncMergeSent?: true;
-  /** The UUID of the unreadable `default` request this one superseded; it may still execute. */
+  /** The UUID of the unreadable request this one superseded; it may still execute. */
   supersededUuid?: string;
   /** Identifies the one consumable source of a permanently recorded successor. */
   replacementToken?: string;
