@@ -82,6 +82,33 @@ describe("a pending request recorded for an older head", () => {
     },
   );
 
+  it("puts the old request back on record when GitHub answers the replacement with it, still pending", async () => {
+    await apply();
+    harness.fixture.pollStatus = 403;
+    harness.fixture.snapshot.head.sha = nextHead;
+    harness.fixture.submitStatus = 409;
+    harness.fixture.submitBody = pendingMerge();
+    const result = await applyNext();
+    expect(result).toMatchObject({ status: "failed", uncertain: true });
+    expect(result.details.message).toContain("is still pending");
+    expect(await readMergeRequest(key)).toMatchObject({
+      uuid: mergeUuid,
+      options: { requireSha: input.requireSha },
+      response: { status: "pending" },
+    });
+    // The old request fails once its status is readable; the next run submits for the new head.
+    harness.fixture.pollStatus = 200;
+    harness.fixture.pollBody = {
+      status: "failed",
+      details: { uuid: mergeUuid, expected_head_sha: input.requireSha },
+    };
+    moveHead();
+    harness.fixture.submitStatus = 202;
+    await expect(applyNext()).resolves.toMatchObject({ status: "pending" });
+    expect(submissions()).toHaveLength(3);
+    expect(submissions()[2]?.body["sha"]).toBe(nextHead);
+  });
+
   it("fails closed with an unreadable status when the PR belongs to a native stack", async () => {
     await apply();
     harness.fixture.pollStatus = 404;
