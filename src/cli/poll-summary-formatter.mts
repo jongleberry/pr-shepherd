@@ -84,6 +84,11 @@ function formatItem(item: PollSummaryItem): string {
           `  - queue removal: reason \`${item.queueRemoval.reason ?? "UNKNOWN"}\` · at \`${item.queueRemoval.createdAtUnix}\`${item.queueRemoval.actor ? ` · actor \`@${item.queueRemoval.actor}\`` : ""}${item.queueRemoval.beforeCommitOid ? ` · commit \`${item.queueRemoval.beforeCommitOid}\`` : ""}${item.queueRemoval.beforeCommitParentOids?.length ? ` · parents \`${item.queueRemoval.beforeCommitParentOids.join(",")}\`` : ""}`,
         ]
       : []),
+    ...(item.autoMergeRequest
+      ? [
+          `  - auto-merge: method \`${item.autoMergeRequest.mergeMethod}\`${item.autoMergeRequest.enabledAtUnix === undefined ? "" : ` · enabledAtUnix \`${item.autoMergeRequest.enabledAtUnix}\``}${item.autoMergeRequest.enabledBy ? ` · by \`@${item.autoMergeRequest.enabledBy}\`` : ""}`,
+        ]
+      : []),
     `  - reasons: ${item.reasons.map((reason) => `\`${reason}\``).join(", ")}`,
     ...(item.error ? [`  - error: ${item.error.replace(/\s*[\r\n]+\s*/g, " ")}`] : []),
     ...(item.transport ? [`  - transport \`${item.transport}\``] : []),

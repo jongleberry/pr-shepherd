@@ -147,6 +147,24 @@ describe("formatStackOverview", () => {
   });
 });
 
+describe("auto-merge requests", () => {
+  it("carries a layer's active request into the view and its text", () => {
+    const request = { mergeMethod: "SQUASH", enabledAtUnix: 1_796_904_000, enabledBy: "octocat" };
+    const overview = projectStackOverview(
+      stack([item({ autoMergeRequest: request }), item({ pr: 322 })]),
+    );
+    expect(overview.prs[0]?.autoMergeRequest).toEqual(request);
+    expect(overview.prs[1]).not.toHaveProperty("autoMergeRequest");
+    const text = formatStackOverview(overview);
+    expect(text).toContain("auto-merge enabled (SQUASH at 1796904000 by @octocat)");
+    expect(
+      formatStackOverview(
+        projectStackOverview(stack([item({ autoMergeRequest: { mergeMethod: "merge" } })])),
+      ),
+    ).toContain("auto-merge enabled (merge)");
+  });
+});
+
 describe("addedLayers", () => {
   it("projects and renders layers added after approval", () => {
     const result = { ...stack([item()]), addedLayers: [321] };

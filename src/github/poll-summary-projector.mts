@@ -18,7 +18,7 @@ import { currentQueueRemovalEvent, projectQueueRemoval } from "./poll-summary-qu
 import { applyUnseenCheckAnnotations } from "./poll-summary-annotations.mts";
 import { isCurrentSummaryReady } from "./poll-summary-readiness.mts";
 import { applyOpenCheckBlockers } from "./poll-summary-check-blockers.mts";
-import { normalizePollSummaryState, routePollSummary } from "./poll-summary-route.mts";
+import * as route from "./poll-summary-route.mts";
 import * as probe from "./poll-summary-annotation-probe.mts";
 import {
   applyPendingWorkflowSuites,
@@ -57,13 +57,14 @@ export async function summarizePollSummaryPr(
     raw,
     seen,
     viewerCanAdminister,
-    applyRuleAutoResolve && normalizePollSummaryState(raw.state) === "OPEN"
+    applyRuleAutoResolve && route.normalizePollSummaryState(raw.state) === "OPEN"
       ? { owner: repo.owner, repo: repo.name, pr: raw.number }
       : undefined,
   );
   const blockingReviewerInProgress = detectBlockingReviewer(raw);
   const removalEvent = currentQueueRemovalEvent(raw);
-  let { action, reasons } = routePollSummary(raw, checks, review, opts);
+  const autoMergeRequest = route.summaryAutoMergeRequest(raw);
+  let { action, reasons } = route.routePollSummary(raw, checks, review, opts);
   let remainingSeconds: number | undefined;
   if (
     raw.isDraft &&
@@ -169,7 +170,7 @@ export async function summarizePollSummaryPr(
     ...(raw.author?.login && { authorLogin: raw.author.login }),
     action,
     reasons,
-    state: normalizePollSummaryState(raw.state),
+    state: route.normalizePollSummaryState(raw.state),
     mergeable: raw.mergeable as PollSummaryItem["mergeable"],
     mergeStateStatus: raw.mergeStateStatus as MergeStateStatus,
     ...(raw.reviewDecision && { reviewDecision: raw.reviewDecision as ReviewDecision }),
@@ -181,6 +182,7 @@ export async function summarizePollSummaryPr(
     ...(requiresMergeQueue !== undefined && { requiresMergeQueue }),
     ...(requiresLinearHistory && { requiresLinearHistory }),
     ...(queueRemoval && { queueRemoval }),
+    ...(autoMergeRequest && { autoMergeRequest }),
     ...(blockingReviewerInProgress && { blockingReviewerInProgress: true as const }),
     ...(remainingSeconds !== undefined && { remainingSeconds }),
     ...(Object.keys(checks).length > 0 && { checks }),

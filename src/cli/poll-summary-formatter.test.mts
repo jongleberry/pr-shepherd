@@ -42,6 +42,23 @@ describe("formatPollSummaryResult", () => {
     expect(text).toContain("1. Stop — every selected PR is terminal.");
   });
 
+  it("renders an active auto-merge request with whatever detail GitHub returned", () => {
+    const full = row({
+      autoMergeRequest: {
+        mergeMethod: "SQUASH",
+        enabledAtUnix: 1_796_904_000,
+        enabledBy: "octocat",
+      },
+    });
+    expect(formatPollSummaryResult(result(full, "all_terminal"))).toContain(
+      "  - auto-merge: method `SQUASH` · enabledAtUnix `1796904000` · by `@octocat`",
+    );
+    const bare = row({ autoMergeRequest: { mergeMethod: "squash" } });
+    expect(formatPollSummaryResult(result(bare, "all_terminal"))).toContain(
+      "  - auto-merge: method `squash`\n",
+    );
+  });
+
   it("renders actionable raw counts and the exact one-PR command", () => {
     const text = formatPollSummaryResult(
       result(

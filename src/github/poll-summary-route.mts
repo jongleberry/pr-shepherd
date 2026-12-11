@@ -9,7 +9,7 @@ import type {
 import type { RawSummaryPr } from "./poll-summary-raw.mts";
 import { hasNoRelevantChecks } from "./poll-summary-unreported.mts";
 import { isKnownMergeStateStatus, transportReadinessGaps } from "./transport-evidence.mts";
-import { parseBranchRules } from "./batch-parsers-rules.mts";
+import { parseAutoMergeRequest, parseBranchRules } from "./batch-parsers-rules.mts";
 import { canGenerateGithubMutation } from "./mutation-policy.mts";
 import { getGithubTransport, isCcrTransport } from "./transport.mts";
 
@@ -83,7 +83,7 @@ export function routePollSummary(
     }
     return { action: "mark_ready", reasons: ["draft-appears-ready"] };
   }
-  if (opts.merge && (raw.isInMergeQueue || raw.autoMergeRequest)) {
+  if (opts.merge && (raw.isInMergeQueue || summaryAutoMergeRequest(raw))) {
     return {
       action: "wait",
       reasons: [raw.isInMergeQueue ? "already-in-merge-queue" : "already-auto-merging"],
@@ -98,6 +98,10 @@ export function routePollSummary(
   if (opts.merge && !raw.stack) return { action: "merge", reasons: ["appears-ready"] };
   return { action: "cancel", reasons: ["appears-ready"] };
 }
+
+/** The PR's active auto-merge request: REST projects it, GraphQL reads it through an alias. */
+export const summaryAutoMergeRequest = (raw: RawSummaryPr) =>
+  raw.autoMergeRequest ?? parseAutoMergeRequest(raw.batchAutoMergeRequest);
 
 export function normalizePollSummaryState(state: string): PollSummaryItem["state"] {
   return state === "OPEN" || state === "CLOSED" || state === "MERGED" ? state : "UNKNOWN";
