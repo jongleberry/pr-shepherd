@@ -105,6 +105,30 @@ describe("apply review replies through REST first", () => {
     expect(operations()).not.toContain("BulkApply");
   });
 
+  it("skips a denied reply once and still resolves its thread", async () => {
+    await harness({
+      restReplyError: { status: 403, message: "Resource not accessible by integration" },
+    });
+
+    const result = await applyReview(["PRRT_a"], HEAD, false, ["PRRT_a"]);
+
+    expect(result).toMatchObject({ repliedThreads: [], resolvedThreads: ["PRRT_a"] });
+    expect(result.deniedIds).toEqual(["PRRT_a"]);
+    expect(operations()).toEqual(["ApplyReviewPreflight", "RestReply", "BulkApply"]);
+  });
+
+  it("stops on a cloud session refusal of the reply, and resolves nothing", async () => {
+    await harness({
+      restReplyError: { status: 403, message: "GitHub API is not enabled for this session" },
+    });
+
+    const result = await applyReview(["PRRT_a"], HEAD, false, ["PRRT_a"]);
+
+    expect(result).toMatchObject({ repliedThreads: [], resolvedThreads: [] });
+    expect(result.sessionRefusal).toContain("not enabled for this session");
+    expect(operations()).not.toContain("BulkApply");
+  });
+
   it("names the record to clear when an uncertain reply did not land, then sends it once cleared", async () => {
     const fixture = await harness({
       restReplyError: { status: 503, message: "Service Unavailable" },
