@@ -12,7 +12,7 @@ const context = { repo, pr: 101 };
 const mutations = () =>
   wire.requests.filter(({ body: request }) => String(request.query).includes("mutation BulkApply"));
 describe("uncertain reply transport and durable outcome boundaries", () => {
-  it("routes the first write to REST when the prewrite read switches auto transport", async () => {
+  it("sends a reply through REST while GraphQL is down", async () => {
     await recordThreadIdentity(repo, 101, opaque, 11);
     await serve((request, response) => {
       if (request.path === "/graphql") {
@@ -30,7 +30,7 @@ describe("uncertain reply transport and durable outcome boundaries", () => {
     );
     expect(result).toMatchObject({ repliedThreads: [opaque], errors: [] });
     expect(mutations()).toHaveLength(0);
-    expect(wire.requests.filter(({ path }) => path === "/graphql")).toHaveLength(3);
+    expect(wire.requests.filter(({ path }) => path === "/graphql")).toHaveLength(0);
     expect(
       wire.requests.filter(({ method, path }) => method === "POST" && path !== "/graphql"),
     ).toHaveLength(1);

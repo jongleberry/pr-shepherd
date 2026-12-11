@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { wire, serve, repo, comment } from "../../test-helpers/github/rest-read.test-support.mts";
 import { runWithGithubTransport } from "../github/transport.mts";
 import { recordThreadIdentity } from "../github/rest-identities.mts";
 import { applyResolveOptions } from "./resolve.mts";
+import { viaGraphqlFallback } from "../../test-helpers/comments/graphql-reply-fallback.mts";
+
+vi.mock("./rest-first-replies.mts", { spy: true });
 
 describe("ambiguous reply safety across adapters", () => {
   it("does not replay an ambiguous GraphQL write through REST and blocks the aliased reply after restart", async () => {
@@ -46,8 +49,13 @@ describe("ambiguous reply safety across adapters", () => {
       } else if (request.path === "/user") response.end('{"login":"agent"}');
       else response.end(JSON.stringify([comment(11)]));
     });
-    const failed = await runWithGithubTransport("auto", () =>
-      applyResolveOptions(101, repo, { replyThreadIds: ["PRRT_opaque"], dismissMessage: "Fixed." }),
+    const failed = await viaGraphqlFallback(() =>
+      runWithGithubTransport("auto", () =>
+        applyResolveOptions(101, repo, {
+          replyThreadIds: ["PRRT_opaque"],
+          dismissMessage: "Fixed.",
+        }),
+      ),
     );
     expect(failed.repliedThreads).toEqual([]);
     expect(failed.unrepliedThreads).toEqual(["PRRT_opaque"]);

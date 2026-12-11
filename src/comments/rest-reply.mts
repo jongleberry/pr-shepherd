@@ -39,6 +39,19 @@ export function isPendingReviewRefusal(error: unknown): boolean {
   );
 }
 
+/**
+ * A reply whose earlier POST may have landed is never sent again on its own: the caller checks the
+ * thread, then clears this one record to resend it, as for an uncertain GraphQL reply.
+ */
+function uncertainMessage(path: string): string {
+  return (
+    "Previous reply outcome is uncertain; no duplicate reply was sent.\n" +
+    "1. Inspect the thread's complete transcript and verify whether the previous reply was delivered. If it was, rerun the same generated command with `--adopt-existing-replies`.\n" +
+    `2. If you verified it was not delivered, with no request still in flight, clear only this reply's record:\n   rm -- '${path.replaceAll("'", "'\\''")}'\n` +
+    "3. Rerun the reply command with only the pending reply IDs this result lists, so replies that already landed are not posted again; do not clear all PR state to bypass this check."
+  );
+}
+
 export function isAmbiguousMutationError(error: unknown): boolean {
   return isTransportError(error) || (error instanceof GitHubRequestError && error.status >= 500);
 }
@@ -94,10 +107,7 @@ export async function replyToThread(
     if (pending.root !== root || pending.body !== body || !Array.isArray(pending.beforeIds))
       throw new Error("Invalid pending REST reply; cannot safely retry");
     const id = await findPendingReply(repo, pr, pending);
-    if (!id)
-      throw new Error(
-        "Previous reply outcome is uncertain; refresh the thread before retrying, no duplicate reply was sent",
-      );
+    if (!id) throw new Error(uncertainMessage(path));
     await unlink(path);
     return id;
   }

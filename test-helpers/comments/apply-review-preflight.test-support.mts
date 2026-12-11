@@ -1,4 +1,5 @@
 import { wire, serve, repo, comment } from "../github/rest-read.test-support.mts";
+import { answerRestReply } from "./apply-review-rest-wire.mts";
 import { runWithGithubTransport } from "../../src/github/transport.mts";
 import { addPrShepherdMarker } from "../../src/comments/marker.mts";
 import { runResolveMutate } from "../../src/commands/resolve-mutate.mts";
@@ -22,6 +23,10 @@ export interface Fixture {
   replyState?: string;
   /** The reply's text after the user edits it; the marked message when unset. */
   replyBody?: string;
+  /** The REST reply POST's answer instead of a created comment; no reply lands. */
+  restReplyError?: { status: number; message: string };
+  /** The reply POST spends the last REST `core` request. */
+  restQuotaSpent?: boolean;
   /** Thread id -> comment count; more than 100 pages the comments connection. */
   threads: Record<string, number>;
 }
@@ -99,6 +104,7 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
           : null,
       );
     const send = (data: unknown) => response.end(JSON.stringify({ data }));
+    if (answerRestReply(fixture, request, response)) return;
     if (name === "ApplyReviewPreflight") {
       if (fixture.failPreflight) {
         response.end('{"data":null,"errors":[{"message":"Something went wrong"}]}');
@@ -138,7 +144,13 @@ export async function harness(overrides: Partial<Fixture> = {}): Promise<Fixture
         response.end('{"message":"Service Unavailable"}');
       } else {
         const replies = [...query.matchAll(/p(\d+): addPullRequestReviewThreadReply/g)];
-        send(Object.fromEntries(replies.map(([, i]) => [`p${i}`, { comment: { id: `C${i}` } }])));
+        const resolves = [...query.matchAll(/r(\d+): resolveReviewThread/g)];
+        send({
+          ...Object.fromEntries(replies.map(([, i]) => [`p${i}`, { comment: { id: `C${i}` } }])),
+          ...Object.fromEntries(
+            resolves.map(([, i]) => [`r${i}`, { thread: { isResolved: true } }]),
+          ),
+        });
       }
     } else response.end("[]");
   });
@@ -167,10 +179,19 @@ export function applyReview(
   );
 }
 
+/** GraphQL operation names in order, with each REST reply POST as `RestReply`. */
 export function operations(): string[] {
   return wire.requests
-    .filter((request) => request.path === "/graphql")
-    .map((request) => String(request.body.query).match(/\b(?:query|mutation)\s+(\w+)/)?.[1] ?? "");
+    .filter(
+      (request) =>
+        request.path === "/graphql" ||
+        (request.method === "POST" && request.path.endsWith("/replies")),
+    )
+    .map((request) =>
+      request.path === "/graphql"
+        ? (String(request.body.query).match(/\b(?:query|mutation)\s+(\w+)/)?.[1] ?? "")
+        : "RestReply",
+    );
 }
 
 export { wire, comment };
