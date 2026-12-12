@@ -116,8 +116,9 @@ async function dispatch(argv: string[]): Promise<void> {
   // command namespace. Keep this before setupLog because log-file reads the
   // log path and must not initialize/tee the log it is reporting.
   if (subcommand === "admin" && args[1] === "log-file") {
-    // The log it reports may still sit under an older casing of the repository name.
-    migrateStateCasing();
+    // The log it reports may still sit under an older casing of the repository name. Help does
+    // no I/O, so it moves nothing.
+    if (!hasFlag(args, "--help") && !hasFlag(args, "-h")) migrateStateCasing();
     await handleLogFile(args.slice(2));
     return;
   }

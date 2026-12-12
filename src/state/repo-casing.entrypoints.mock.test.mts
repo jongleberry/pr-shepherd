@@ -78,6 +78,15 @@ describe.skipIf(!caseSensitiveFs)("the casing migration at each entry point", ()
     expect(await readdir(base)).toEqual(["acme"]);
   });
 
+  it.each(["--help", "-h"])("`admin log-file %s` moves nothing", async (flag) => {
+    const { main } = await import("../cli-parser.mts");
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    await main(["node", "pr-shepherd", "admin", "log-file", flag]);
+
+    expect(await readdir(base)).toEqual(["Acme"]);
+  });
+
   it("the library moves older casings before any GitHub or state access", async () => {
     await stopAtGithub();
     const { createPrShepherd } = await import("../api.mts");
