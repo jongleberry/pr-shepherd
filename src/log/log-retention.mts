@@ -23,7 +23,7 @@ const LOG_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
  * (`### #<n> `) or an output entry (`### Output (`). Logged bodies are fenced, so a bare `## ` line
  * can be part of a body.
  */
-const ENTRY_HEADING = /\n(?:## \d{4}-\d{2}-\d{2}T[\d:.]+Z — pr-shepherd |### #\d+ |### Output \()/;
+const ENTRY_HEADING = /\n(?:## \d{4}-\d{2}-\d{2}T[\d:.]+Z \xE2\x80\x94 pr-shepherd |### #\d+ |### Output \()/;
 
 const TRIM_NOTE = `_Older entries were removed to keep this log under ${LOG_MAX_BYTES / 1024 / 1024} MiB._\n\n`;
 
