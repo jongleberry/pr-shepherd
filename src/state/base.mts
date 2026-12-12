@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { SAFE_PR_NUMBER, SAFE_SEGMENT } from "../util/path-segment.mts";
 import { resolveDurableStateBase } from "./durable-state.mts";
 import { isReadOnly } from "../execution-context.mts";
+import { adoptMixedCaseRepoDir } from "./repo-casing.mts";
 
 /** Read once per process; null when the platform is not Linux or the shared base is unusable. */
 let linuxUserStateBase: string | null | undefined;
@@ -84,12 +85,17 @@ export function resolveStackStatePath(
 }
 
 /**
- * `$PR_SHEPHERD_STATE_DIR/<owner>/<repo>`.
- * Owner and repo are separate segments so names that contain hyphens cannot collide.
+ * `$PR_SHEPHERD_STATE_DIR/<owner>/<repo>`, lowercased: GitHub names are case-insensitive, so every
+ * casing of a PR reference shares one directory. Owner and repo are separate segments so names that
+ * contain hyphens cannot collide.
  */
 export function resolveRepoStateDir(key: { owner: string; repo: string }): string {
   assertOwnerRepo(key);
-  return join(resolveStateBase(), key.owner, key.repo);
+  const base = resolveStateBase();
+  const owner = key.owner.toLowerCase();
+  const repo = key.repo.toLowerCase();
+  adoptMixedCaseRepoDir(base, owner, repo);
+  return join(base, owner, repo);
 }
 
 function numberSegment(name: string, value: number): string {

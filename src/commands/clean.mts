@@ -123,7 +123,7 @@ async function resolveTarget(base: string, opts: CleanOptions): Promise<string> 
   // Same segment rules as every other state path. The directory itself stays under
   // `base`, which runClean has already realpath'd.
   resolveRepoStateDir({ owner, repo: name });
-  const repoDir = join(base, owner, name);
+  const repoDir = join(base, owner.toLowerCase(), name.toLowerCase());
 
   if (variant === "repo") {
     if (value !== undefined) {
