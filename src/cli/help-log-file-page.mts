@@ -1,6 +1,6 @@
 export const LOG_FILE_USAGE = `pr-shepherd admin log-file
 
-Print the per-worktree append-only debug log path for the current repository.
+Print the per-worktree debug log path for the current repository.
 The log is created by the first non-help pr-shepherd command that initializes logging.
 
 Usage:
