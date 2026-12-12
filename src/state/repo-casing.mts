@@ -5,7 +5,7 @@
  * state to the lowercase path, so its seen markers, ready-delay and merge records carry over.
  */
 import { randomUUID } from "node:crypto";
-import { existsSync, readdirSync, renameSync, rmdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, renameSync, rmdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { mkdirSyncGuarded as mkdirSync } from "./guarded-fs.mts";
 import { isReadOnly } from "../execution-context.mts";
@@ -68,7 +68,10 @@ export function adoptAllMixedCaseRepoDirs(base: string): void {
         adoptMixedCaseRepoDir(base, owner.toLowerCase(), repo.toLowerCase());
 }
 
-/** The other casings of `owner/repo`, newest first. */
+/**
+ * The other casings of `owner/repo`, newest first. A symlinked owner or repository folder is not
+ * state Shepherd wrote: `admin clean` removes it as a link, so its target is never moved.
+ */
 function mixedCaseVariants(
   base: string,
   owner: string,
@@ -77,11 +80,12 @@ function mixedCaseVariants(
   const found: { owner: string; repo: string; dev: number; ino: number; modified: number }[] = [];
   for (const ownerName of namesIn(base).filter((name) => name.toLowerCase() === owner)) {
     const ownerDir = join(base, ownerName);
+    if (!isRealDirectory(ownerDir)) continue;
     for (const repoName of namesIn(ownerDir).filter((name) => name.toLowerCase() === repo)) {
       if (ownerName === owner && repoName === repo) continue;
       const path = join(ownerDir, repoName);
-      const stats = statSync(path, { throwIfNoEntry: false });
-      if (stats !== undefined)
+      const stats = lstatSync(path, { throwIfNoEntry: false });
+      if (stats?.isDirectory())
         found.push({
           owner: ownerDir,
           repo: path,
@@ -92,6 +96,10 @@ function mixedCaseVariants(
     }
   }
   return found.sort((a, b) => b.modified - a.modified);
+}
+
+function isRealDirectory(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
 function namesIn(directory: string): string[] {

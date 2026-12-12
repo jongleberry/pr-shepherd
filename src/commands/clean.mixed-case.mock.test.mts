@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { join } from "node:path";
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import {
   registerHooks,
   stateDir as stateDirRef,
@@ -27,6 +27,20 @@ describe.skipIf(!caseSensitiveFs)("admin clean with state from older casings", (
 
     expect(result.error).toBeUndefined();
     expect(await pathExists(sd())).toBe(false);
+  });
+
+  it("clean all removes a symlinked older casing as a link and keeps its target", async () => {
+    const outside = `${sd()}-outside`;
+    await mkdir(join(outside, "Widgets", "42"), { recursive: true });
+    await writeFile(join(outside, "Widgets", "42", "marker"), "not state");
+    await symlink(outside, join(sd(), "Acme"));
+    await seed("acme", "widgets", 7, "state");
+
+    const result = await runClean({ variant: "all" });
+
+    expect(result.error).toBeUndefined();
+    expect(await readFile(join(outside, "Widgets", "42", "marker"), "utf8")).toBe("not state");
+    await rm(outside, { recursive: true, force: true });
   });
 
   it("clean all removes both casings of one PR", async () => {

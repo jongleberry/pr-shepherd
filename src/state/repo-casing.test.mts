@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, readdir, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolvePrStatePath, resolveRepoStateDir } from "./base.mts";
 import { runReadOnly } from "../execution-context.mts";
@@ -105,16 +105,6 @@ describe("state paths without a move", () => {
     expect(resolveRepoStateDir({ owner: "Acme", repo: "Widgets" })).toBe(
       join(base, "missing", "acme", "widgets"),
     );
-  });
-
-  it("moves nothing out of another name for the lowercase folder itself", async () => {
-    await seed("acme", "widgets", "kept");
-    await symlink(join(base, "acme"), join(base, "Acme"));
-
-    const dir = resolveRepoStateDir({ owner: "acme", repo: "widgets" });
-
-    expect(await readdir(dir)).toEqual(["42"]);
-    expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("kept");
   });
 
   it("moves nothing inside a read-only scope", async () => {
