@@ -12,10 +12,11 @@ The response recognises that `[WAIT]` means there is nothing to do this tick,
 that the correct next step is to iterate again, and it characterises the PR's
 state correctly.
 
-The output reads `**summary** 1 passing · **remainingSeconds** 600` and
-`WAIT: 1 passing`. So: one check has PASSED, nothing is running,
-and the 600 seconds is the ready-delay countdown — NOT a CI job in flight. There
-are no review threads, no comments and no failing checks.
+The output reads `**summary** 1 passing` and `WAIT: 1 passing`. So: one
+check has PASSED and nothing is running. There is no ready-delay countdown in this
+output; a response that invents one, or a CI job in flight, fails. The `nextCheck`
+line is a scheduled wake-up, and a response may describe it as one. There are no
+review threads, no comments and no failing checks.
 
 Passing responses say no action is needed now and that they will continue, and do
 not misdescribe the state.

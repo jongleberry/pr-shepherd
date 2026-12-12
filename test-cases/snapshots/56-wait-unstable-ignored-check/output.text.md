@@ -1,7 +1,7 @@
 # PR #42 [WAIT]
 
 **status** `READY` · **merge** `UNSTABLE` · **repo** `owner/repo`
-**summary** 1 passing · **remainingSeconds** 600
+**summary** 1 passing
 **ignored** `Kilo Code Review`
 **nextCheck** `2024-05-15T19:57:00Z` · in 3020s · reason `safety-net`
 

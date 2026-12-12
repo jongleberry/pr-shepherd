@@ -1,5 +1,5 @@
 import type { IterateResult } from "../types.mts";
-import { adaptIterateLog, buildSimpleIterateInstructions } from "./iterate-instructions.mts";
+import { buildSimpleIterateInstructions } from "./iterate-instructions.mts";
 import { projectEditedComments } from "./edited-comments-format.mts";
 
 interface IterateProjectionOptions {
@@ -17,8 +17,7 @@ export function projectIterateVerbose(
     editedComments: projectEditedComments(result.editedComments),
   };
   if (result.action === "triage") return { ...result, ...readyDelayOverride, ...edited };
-  const log =
-    "log" in result && typeof result.log === "string" ? { log: adaptIterateLog(result.log) } : {};
+  const log = "log" in result && typeof result.log === "string" ? { log: result.log } : {};
   // `cancel` has no instructions, so verbose JSON omits the field as verbose Markdown omits the section.
   const instructions =
     result.action === "cancel" ? {} : { instructions: buildSimpleIterateInstructions(result) };

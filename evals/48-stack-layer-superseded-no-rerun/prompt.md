@@ -29,7 +29,7 @@ already ran the first tick — here is what it returned. Take it from there.
 # PR #2687 [WAIT]
 
 **status** `READY` · **repo** `vouchington/vouchington`
-**summary** 3 passing, 3 superseded · **remainingSeconds** 600
+**summary** 3 passing, 3 superseded
 Required status checks: static, web, gitleaks [Required]
 Stack: 2688 (layer 2/2, base main)
 **superseded** `static`, `web`, `gitleaks`

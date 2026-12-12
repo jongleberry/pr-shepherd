@@ -70,8 +70,7 @@ describe("main — iterate text format", () => {
   it("wait: surfaces --ready-delay override as a header field, not a rerun command", async () => {
     const result = makeIterateResult("wait");
     if (result.action !== "wait") throw new Error("unreachable");
-    result.log =
-      "WAIT: 6 passing, 1 in-progress — awaiting human review or branch protection — 600s until auto-cancel";
+    result.log = "WAIT: 6 passing, 1 in-progress — awaiting human review or branch protection";
     mockRunIterate.mockResolvedValue(result);
     await main(["node", "shepherd", "iterate", "42", "--ready-delay", "15m"]);
     const out = getStdout();
@@ -82,7 +81,6 @@ describe("main — iterate text format", () => {
     expect(out).toContain("**ready-delay** `15m` (override)");
     expect(out).toContain("1. Non-terminal — no action needed this tick.\n2. End this turn now");
     expect(out).not.toContain("Recheck");
-    expect(out).not.toContain("auto-cancel");
   });
   it("mark_ready: instructions are a plain no-op acknowledgement", async () => {
     mockRunIterate.mockResolvedValue(makeIterateResult("mark_ready"));

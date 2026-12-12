@@ -4,11 +4,7 @@ import type { IterateResult } from "../types.mts";
 import { formatTriageResult } from "./triage-formatter.mts";
 import { formatRelevantChecks } from "./iterate-checks-formatter.mts";
 import { joinSections } from "../util/markdown.mts";
-import {
-  adaptIterateLog,
-  buildSimpleIterateInstructions,
-  numberInstructions,
-} from "./iterate-instructions.mts";
+import { buildSimpleIterateInstructions, numberInstructions } from "./iterate-instructions.mts";
 import { formatMergeRequirementLines } from "../merge-status/requirements-format.mts";
 import {
   appendMergeQueueHeader,
@@ -161,13 +157,13 @@ export function formatIterateResult(
         joinSections([
           header,
           ...telemetrySections,
-          adaptIterateLog(result.log),
+          result.log,
           `## Instructions\n\n${numberInstructions(buildSimpleIterateInstructions(result))}`,
         ]),
       );
 
     case "wait": {
-      const waitLines = [header, ...telemetrySections, adaptIterateLog(result.log)];
+      const waitLines = [header, ...telemetrySections, result.log];
       if (result.deferredWork) waitLines.push(formatDeferredWorkLine(result.deferredWork));
       waitLines.push(
         `## Instructions\n\n${numberInstructions(buildSimpleIterateInstructions(result))}`,
@@ -180,7 +176,7 @@ export function formatIterateResult(
         joinSections([
           header,
           ...telemetrySections,
-          adaptIterateLog(result.log),
+          result.log,
           `## Instructions\n\n${numberInstructions(buildSimpleIterateInstructions(result))}`,
         ]),
       );
@@ -216,7 +212,7 @@ export function formatIterateResult(
           cancelHeaderLines.join("\n"),
           ...(apiUsage ? [apiUsage] : []),
           ...(verboseChecks ? [verboseChecks] : []),
-          adaptIterateLog(result.log),
+          result.log,
         ]),
       );
     }

@@ -1,7 +1,6 @@
 # PR #42 [TRIAGE]
 
 **status** `READY`
-**remainingSeconds** 600
 **transport** `rest`
 
 ## Unavailable transport fields

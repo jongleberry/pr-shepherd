@@ -1,7 +1,6 @@
 # PR #42 [TRIAGE]
 
 **status** `READY` · **repo** `owner/repo`
-**remainingSeconds** 600
 **transport** `rest`
 
 ## Unavailable transport fields

@@ -378,7 +378,7 @@ function iterateProjection(report: ShepherdReport): {
   lean: { ruleAutoResolve?: { summary: string } };
 } {
   const result = {
-    ...buildIterateBase(report, { shouldCancel: false, remainingSeconds: 0 }),
+    ...buildIterateBase(report, { isReady: false, shouldCancel: false, remainingSeconds: 0 }),
     action: "wait" as const,
     log: "WAIT",
   } as IterateResult;

@@ -1,7 +1,7 @@
 # PR #42 [WAIT]
 
 **status** `READY` · **repo** `owner/repo`
-**summary** 1 passing · **remainingSeconds** 600
+**summary** 1 passing
 Merge queue: position 2 QUEUED [Not Required]
 **merge queue** enabled `false` · inQueue `true` · state `QUEUED` · position `2` · headCommit `queue-head-1` · checkCommit `queue-head-1`
 **nextCheck** `2024-05-15T19:12:00Z` · in 320s · reason `merge-queue`
