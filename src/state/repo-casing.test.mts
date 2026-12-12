@@ -1,9 +1,20 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { randomBytes } from "node:crypto";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolvePrStatePath, resolveRepoStateDir } from "./base.mts";
 import { runReadOnly } from "../execution-context.mts";
+
+/** A case-insensitive filesystem (the macOS default) cannot hold two casings of one folder. */
+const caseSensitive = (() => {
+  const probe = mkdtempSync(join(tmpdir(), "shepherd-case-probe-"));
+  writeFileSync(join(probe, "Probe"), "");
+  const sensitive = !existsSync(join(probe, "probe"));
+  rmSync(probe, { recursive: true, force: true });
+  return sensitive;
+})();
 
 let base: string;
 
@@ -34,7 +45,9 @@ describe("state paths ignore the PR reference's casing", () => {
       join(base, "acme", "widgets"),
     );
   });
+});
 
+describe.skipIf(!caseSensitive)("moving mixed-case state on a case-sensitive filesystem", () => {
   it("moves a mixed-case directory to the lowercase path and removes its empty owner", async () => {
     await seed("Acme", "Widgets", "kept");
 
@@ -56,7 +69,7 @@ describe("state paths ignore the PR reference's casing", () => {
     expect(await readdir(join(base, "Acme"))).toEqual(["Gadgets", "Widgets"]);
   });
 
-  it("keeps an existing lowercase directory and does not move anything into it", async () => {
+  it("keeps the lowercase directory's own state over another casing's", async () => {
     await seed("acme", "widgets", "current");
     await seed("Acme", "Widgets", "split");
 
@@ -66,12 +79,15 @@ describe("state paths ignore the PR reference's casing", () => {
     expect(await readFile(join(base, "Acme", "Widgets", "42", "marker"), "utf8")).toBe("split");
   });
 
-  it("names the path when the state base does not exist yet", () => {
-    process.env["PR_SHEPHERD_STATE_DIR"] = join(base, "missing");
+  it("moves the state of a split repository that the lowercase directory lacks", async () => {
+    await seed("acme", "widgets", "current");
+    await mkdir(join(base, "Acme", "Widgets", "7"), { recursive: true });
+    await writeFile(join(base, "Acme", "Widgets", "7", "marker"), "only under the other casing");
 
-    expect(resolveRepoStateDir({ owner: "Acme", repo: "Widgets" })).toBe(
-      join(base, "missing", "acme", "widgets"),
-    );
+    const dir = resolveRepoStateDir({ owner: "acme", repo: "widgets" });
+
+    expect(await readFile(join(dir, "7", "marker"), "utf8")).toBe("only under the other casing");
+    expect(await readdir(base)).toEqual(["acme"]);
   });
 
   it("leaves the mixed-case directory in place when the move fails", async () => {
@@ -81,6 +97,16 @@ describe("state paths ignore the PR reference's casing", () => {
     resolveRepoStateDir({ owner: "acme", repo: "widgets" });
 
     expect(await readFile(join(base, "Acme", "Widgets", "42", "marker"), "utf8")).toBe("kept");
+  });
+});
+
+describe("state paths without a move", () => {
+  it("names the path when the state base does not exist yet", () => {
+    process.env["PR_SHEPHERD_STATE_DIR"] = join(base, "missing");
+
+    expect(resolveRepoStateDir({ owner: "Acme", repo: "Widgets" })).toBe(
+      join(base, "missing", "acme", "widgets"),
+    );
   });
 
   it("moves nothing inside a read-only scope", async () => {

@@ -49,6 +49,13 @@ describe("ready receipts", () => {
     await expect(readReadyReceipt(key)).resolves.toEqual(receipt);
   });
 
+  it("reads a receipt written under another casing of the repository", async () => {
+    const written = { ...receipt, owner: "Acme", repo: "Widgets" };
+    await writeReadyReceipt(written);
+
+    await expect(readReadyReceipt(key)).resolves.toEqual(written);
+  });
+
   it("round-trips an exact queue-removal acknowledgment", async () => {
     const acknowledged = { ...receipt, acknowledgedQueueRemovalId: "removal-1" };
     await writeReadyReceipt(acknowledged);
