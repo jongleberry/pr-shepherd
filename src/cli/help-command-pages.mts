@@ -173,7 +173,9 @@ Usage:
   pr-shepherd admin clean all [--dry-run] [--format text|json]
 
 Variants remove state for one PR, branch, current branch, repository, or all repositories.
-Use --dry-run to preview paths without removing them.
+Use --dry-run to preview paths without removing them. A real run first moves state
+written under an older casing of a repository name into the lowercase path; a dry run
+moves nothing, writes no debug log, and lists those folders instead.
 Each PR's state is removed under its merge-request lock. When any of those locks is
 busy, clean exits with an error and removes nothing; rerun it once that request settles.
 Use --force (pr, branch or current only) to remove one PR's state without its lock, only

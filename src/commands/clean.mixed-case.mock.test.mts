@@ -76,16 +76,27 @@ describe.skipIf(!caseSensitiveFs)("admin clean with state from older casings", (
   it("takes one lock for two casings of one PR", async () => {
     await seed("acme", "widgets", 42, "current");
     await seed("Acme", "Widgets", 42, "split");
-    vi.doMock("../state/repo-casing.mts", () => ({
-      adoptMixedCaseRepoDir: () => {},
-      adoptAllMixedCaseRepoDirs: () => {},
-    }));
     vi.resetModules();
     const locks = await import("./clean-locks.mts");
 
     await locks.removeUnderLocks(sd(), sd());
 
     expect(await pathExists(sd())).toBe(false);
-    vi.doUnmock("../state/repo-casing.mts");
+  });
+
+  // Issue 979: a dry run moves nothing, and names the older casings a real run would move first.
+  it("a dry run moves nothing and lists the older casing a real run moves first", async () => {
+    await seed("Acme", "Widgets", 42, "old");
+
+    const dryRun = await runClean({ variant: "pr", value: "42", dryRun: true });
+
+    expect(dryRun).toMatchObject({ ok: true, skipped: [join(sd(), "acme", "widgets", "42")] });
+    expect(dryRun.casingMoves).toEqual([join(sd(), "Acme", "Widgets")]);
+    expect(await readdir(sd())).toEqual(["Acme"]);
+
+    const real = await runClean({ variant: "pr", value: "42" });
+
+    expect(real.deleted).toEqual([join(sd(), "acme", "widgets", "42", "marker")]);
+    expect(real.casingMoves).toBeUndefined();
   });
 });

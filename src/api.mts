@@ -35,6 +35,7 @@ import {
   type ApplyQueueRemovalResult,
 } from "./commands/apply-queue-removal.mts";
 import { runReadOnly, runWithExecutionCwd } from "./execution-context.mts";
+import { migrateStateCasing } from "./state/repo-casing.mts";
 import { loadConfig } from "./config/load.mts";
 import {
   parsePrReference,
@@ -276,11 +277,15 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
   function runInClient<T>(
     input: { transport?: GithubTransport },
     work: () => Promise<T>,
+    movesState = true,
   ): Promise<T> {
     // Validate config first, as the CLI does, so a bad or pre-v1 file rejects before GitHub I/O.
     return runWithExecutionCwd(cwd, async () => {
       loadConfig();
       loadGithubApps();
+      // Before any state access: resolving a state path no longer moves older casings (issue 979).
+      // Read-only methods that keep no state (`getJournal`, `suggest`) move nothing.
+      if (movesState) migrateStateCasing();
       return runWithAuthScope(() => transportRunner(work, input?.transport));
     });
   }
@@ -365,13 +370,17 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
     },
 
     getJournal(input: GetJournalInput) {
-      return runInClient(input, async () => {
-        const { prNumber, targetRepository } = resolvePrReference(input.pr);
-        if (!prNumber) throw new PrShepherdValidationError("getJournal requires a PR reference");
-        const { owner, name } = targetRepository ?? (await getRepoInfo());
-        const { body } = await getPullRequestBody(prNumber, owner, name);
-        return extractShepherdJournal(body);
-      });
+      return runInClient(
+        input,
+        async () => {
+          const { prNumber, targetRepository } = resolvePrReference(input.pr);
+          if (!prNumber) throw new PrShepherdValidationError("getJournal requires a PR reference");
+          const { owner, name } = targetRepository ?? (await getRepoInfo());
+          const { body } = await getPullRequestBody(prNumber, owner, name);
+          return extractShepherdJournal(body);
+        },
+        false,
+      );
     },
 
     apply(input: ApplyInput) {
@@ -472,10 +481,14 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
     suggest(input: SuggestInput) {
       validateSuggestInput(input);
       const { pr: _pr, ...options } = input;
-      return runInClient(input, async () => {
-        const target = resolvePrReference(input.pr);
-        return runSuggestionPatches({ ...options, ...target, format: "json" });
-      });
+      return runInClient(
+        input,
+        async () => {
+          const target = resolvePrReference(input.pr);
+          return runSuggestionPatches({ ...options, ...target, format: "json" });
+        },
+        false,
+      );
     },
   });
 }

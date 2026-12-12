@@ -1,8 +1,9 @@
 /**
  * GitHub owner and repository names are case-insensitive, so state paths use them lowercased
  * (issue 969). State written before that sits under the casing of the PR reference it was written
- * for, such as `Acme/Widgets`. The first writing call for a repository in a process moves such
- * state to the lowercase path, so its seen markers, ready-delay and merge records carry over.
+ * for, such as `Acme/Widgets`. `migrateStateCasing` moves such state to the lowercase paths, so its
+ * seen markers, ready-delay and merge records carry over. The CLI and the library run it once per
+ * process before any state access; resolving a state path never moves anything (issue 979).
  */
 import { randomUUID } from "node:crypto";
 import {
@@ -16,10 +17,24 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { mkdirSyncGuarded as mkdirSync } from "./guarded-fs.mts";
+import { resolveStateBase } from "./base.mts";
 import { isReadOnly } from "../execution-context.mts";
 
 /** Lowercase paths this process has already checked. */
 const checked = new Set<string>();
+/** State bases this process has already migrated. */
+const migrated = new Set<string>();
+
+/**
+ * Move every older casing under the state base into its lowercase path, once per process and base.
+ * Entry points call it before their first state read, so nothing reads or writes the old casing.
+ * A read-only scope moves nothing.
+ */
+export function migrateStateCasing(base = resolveStateBase()): void {
+  if (isReadOnly() || migrated.has(base)) return;
+  migrated.add(base);
+  adoptAllMixedCaseRepoDirs(base);
+}
 
 /**
  * Move each entry of a mixed-case folder for `owner/repo` (both already lowercase), such as a PR's
@@ -28,7 +43,7 @@ const checked = new Set<string>();
  * and no later run can move it back over state that was cleaned. Emptied folders are removed.
  * Best effort: a race with another process or a failed move leaves that entry where it was.
  */
-export function adoptMixedCaseRepoDir(base: string, owner: string, repo: string): void {
+function adoptMixedCaseRepoDir(base: string, owner: string, repo: string): void {
   const target = join(base, owner, repo);
   if (isReadOnly() || checked.has(target)) return;
   checked.add(target);
@@ -66,14 +81,31 @@ export function adoptMixedCaseRepoDir(base: string, owner: string, repo: string)
 }
 
 /**
- * Run the move for every mixed-case repository folder under `base`, so a full `admin clean`
- * plans what it removes after the folders settle, not while resolving the paths it found.
+ * Run the move for every mixed-case repository folder under `base`. `admin clean` runs it before
+ * it plans, so it plans what it removes after the folders settle.
  */
 export function adoptAllMixedCaseRepoDirs(base: string): void {
+  for (const [owner, repo] of mixedCaseRepos(base)) adoptMixedCaseRepoDir(base, owner, repo);
+}
+
+/** The older-casing repository folders the move would empty, for a dry run that moves nothing. */
+export function listMixedCaseRepoDirs(base: string): string[] {
+  return mixedCaseRepos(base).flatMap(([owner, repo]) => {
+    const lowercase = inspect(join(base, owner, repo));
+    return mixedCaseVariants(base, owner, repo)
+      .filter((v) => !(lowercase && v.dev === lowercase.dev && v.ino === lowercase.ino))
+      .map((v) => v.repo);
+  });
+}
+
+/** Each lowercase `[owner, repo]` that has a mixed-case folder under `base`, once. */
+function mixedCaseRepos(base: string): [string, string][] {
+  const repos = new Map<string, [string, string]>();
   for (const owner of namesIn(base))
     for (const repo of namesIn(join(base, owner)))
       if (owner !== owner.toLowerCase() || repo !== repo.toLowerCase())
-        adoptMixedCaseRepoDir(base, owner.toLowerCase(), repo.toLowerCase());
+        repos.set(`${owner}/${repo}`.toLowerCase(), [owner.toLowerCase(), repo.toLowerCase()]);
+  return [...repos.values()];
 }
 
 /**
