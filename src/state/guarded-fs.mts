@@ -5,7 +5,14 @@
  * `node:fs/promises` directly.
  */
 import * as fsp from "node:fs/promises";
-import { appendFileSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  renameSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { isReadOnly } from "../execution-context.mts";
 
 export async function writeFile(...args: Parameters<typeof fsp.writeFile>): Promise<void> {
@@ -61,4 +68,9 @@ export function renameSyncGuarded(...args: Parameters<typeof renameSync>): void 
 export function unlinkSyncGuarded(...args: Parameters<typeof unlinkSync>): void {
   if (isReadOnly()) return;
   unlinkSync(...args);
+}
+
+export function utimesSyncGuarded(...args: Parameters<typeof utimesSync>): void {
+  if (isReadOnly()) return;
+  utimesSync(...args);
 }

@@ -3,11 +3,20 @@
  * tmpfs, and nothing else removes a log: a busy worktree's log grows with every request, and a
  * deleted worktree's log is never written or removed again.
  */
-import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readSync,
+  statSync,
+  type Stats,
+} from "node:fs";
 import { join } from "node:path";
 import {
   renameSyncGuarded as renameSync,
   unlinkSyncGuarded as unlinkSync,
+  utimesSyncGuarded as utimesSync,
   writeFileSyncGuarded as writeFileSync,
 } from "../state/guarded-fs.mts";
 
@@ -23,7 +32,8 @@ const LOG_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
  * (`### #<n> `) or an output entry (`### Output (`). Logged bodies are fenced, so a bare `## ` line
  * can be part of a body.
  */
-const ENTRY_HEADING = /\n(?:## \d{4}-\d{2}-\d{2}T[\d:.]+Z \xE2\x80\x94 pr-shepherd |### #\d+ |### Output \()/;
+const ENTRY_HEADING =
+  /\n(?:## \d{4}-\d{2}-\d{2}T[\d:.]+Z \xE2\x80\x94 pr-shepherd |### #\d+ |### Output \()/;
 
 const TRIM_NOTE = `_Older entries were removed to keep this log under ${LOG_MAX_BYTES / 1024 / 1024} MiB._\n\n`;
 
@@ -34,34 +44,38 @@ const TRIM_NOTE = `_Older entries were removed to keep this log under ${LOG_MAX_
  * process appends between the read and the rename is lost; a debug log accepts that.
  */
 export function trimLog(path: string): number {
-  let size: number;
+  let descriptor: number;
   try {
-    size = statSync(path).size;
+    descriptor = openSync(path, "r");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
     throw error;
   }
-  if (size <= LOG_MAX_BYTES) return size;
-  const tail = readTail(path, size);
+  // Size and tail come from one open file: another process may rename a trimmed log over `path`.
+  let log: Stats;
+  let tail: Buffer;
+  try {
+    log = fstatSync(descriptor);
+    if (log.size <= LOG_MAX_BYTES) return log.size;
+    tail = Buffer.alloc(LOG_KEEP_BYTES);
+    tail = tail.subarray(
+      0,
+      readSync(descriptor, tail, 0, LOG_KEEP_BYTES, log.size - LOG_KEEP_BYTES),
+    );
+  } finally {
+    closeSync(descriptor);
+  }
   // latin1 maps each byte to one character, so a match index is a byte offset.
   const text = tail.toString("latin1");
   const start = ENTRY_HEADING.exec(text)?.index ?? text.indexOf("\n");
   const kept = Buffer.concat([Buffer.from(TRIM_NOTE), tail.subarray(start + 1)]);
   const temporary = `${path}.${process.pid}.trim`;
-  writeFileSync(temporary, kept);
+  // The trimmed log keeps the log's permissions, and its times so the age limit still counts from
+  // the last entry.
+  writeFileSync(temporary, kept, { mode: log.mode & 0o777 });
   renameSync(temporary, path);
+  utimesSync(path, log.atime, log.mtime);
   return kept.length;
-}
-
-function readTail(path: string, size: number): Buffer {
-  const tail = Buffer.alloc(LOG_KEEP_BYTES);
-  const descriptor = openSync(path, "r");
-  try {
-    const read = readSync(descriptor, tail, 0, LOG_KEEP_BYTES, size - LOG_KEEP_BYTES);
-    return tail.subarray(0, read);
-  } finally {
-    closeSync(descriptor);
-  }
 }
 
 /**
