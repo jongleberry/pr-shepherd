@@ -614,7 +614,14 @@ async function bulkApplyChunk(
 
   // A reply that joined a pending review means every later one would too: stop the batch.
   const joinedPending = !!landing && landing.pending.length > 0;
-  return restStopped || internalFailure || uncertainIds.length > 0 || joinedPending;
+  // A stranded reply stops it too: a later chunk could resolve that thread without its reply.
+  return (
+    restStopped ||
+    internalFailure ||
+    uncertainIds.length > 0 ||
+    joinedPending ||
+    strandedHere.length > 0
+  );
 }
 
 function dismissErrorAliasIndex(error: GraphQlErrorLike): number | undefined {

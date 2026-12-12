@@ -122,4 +122,16 @@ describe("a reply GitHub leaves pending outside any pending review", () => {
     expect(result.repliedThreads).toEqual(["PRRT_a"]);
     expect(result.pendingReview).toBe(true);
   });
+
+  it("stops the batch, so no later chunk resolves a thread whose reply is stranded", async () => {
+    await graphqlGithub("PENDING", "COMMENTED");
+    const replies = ["PRRT_a", "PRRT_b", "PRRT_c", "PRRT_d"];
+
+    const result = await apply(replies, ["PRRT_a"]);
+
+    expect(bulkApplies()).toHaveLength(1);
+    expect(result.resolvedThreads).toEqual([]);
+    expect(result.unrepliedThreads).toEqual(replies);
+    expect(result.unresolvedThreads).toEqual(["PRRT_a"]);
+  });
 });
