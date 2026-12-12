@@ -39,6 +39,12 @@ export function formatMutateResult(result: ResolveResult): string {
   pushIds(lines, "Resolved threads", result.resolvedThreads);
   pushIds(lines, "Minimized comments", result.minimizedComments);
   pushIds(lines, "Dismissed reviews", result.dismissedReviews);
+  if (result.strandedReplies?.length)
+    lines.push(
+      `Stranded replies (pending outside any pending review: only this login sees them, and nothing can publish them):\n${result.strandedReplies
+        .map((s) => `  - thread \`${s.threadId}\`: comment \`${s.commentId}\``)
+        .join("\n")}`,
+    );
   const rateLimit = formatRateLimit(result);
   if (rateLimit) lines.push(rateLimit);
   const pendingReason = result.sessionRefusal

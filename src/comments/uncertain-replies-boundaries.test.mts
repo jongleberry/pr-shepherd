@@ -88,6 +88,7 @@ describe("uncertain reply transport and durable outcome boundaries", () => {
     expect(await assertReplyOutcomeKnown(context, [opaque], message)).toEqual({
       adopted: [opaque],
       inDraft: [],
+      stranded: [],
     });
     expect(wire.requests).toHaveLength(reads + 1);
   });

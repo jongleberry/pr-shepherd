@@ -1,6 +1,7 @@
 import type { RepoInfo } from "../github/client.mts";
 import { readReplyRecoveryEvidence, type ReplyEvidence } from "../github/reply-recovery-read.mts";
 import { addPrShepherdMarker } from "./marker.mts";
+import type { StrandedReply } from "./resolve.mts";
 
 const BATCH = 10;
 
@@ -15,16 +16,18 @@ const BATCH = 10;
  * safeguard had nothing to say. A batch fully covered by `preloaded` evidence (the
  * apply-review preflight, read with no wait since) skips its read. A matching reply GitHub reports
  * in this login's pending review is returned in `inDraft` instead: it is not published (issue 948).
+ * One stranded outside any pending review is returned in `stranded`, and is posted again (issue 967).
  */
 export async function findExistingReplies(
   context: { repo: RepoInfo; pr: number },
   ids: readonly string[],
   message: string,
   preloaded?: Map<string, ReplyEvidence>,
-): Promise<{ found: string[]; inDraft: string[] }> {
+): Promise<{ found: string[]; inDraft: string[]; stranded: StrandedReply[] }> {
   const found: string[] = [];
   const inDraft: string[] = [];
-  if (ids.length === 0) return { found, inDraft };
+  const stranded: StrandedReply[] = [];
+  if (ids.length === 0) return { found, inDraft, stranded };
   const marked = addPrShepherdMarker(message);
   for (let offset = 0; offset < ids.length; offset += BATCH) {
     const batch = ids.slice(offset, offset + BATCH);
@@ -40,12 +43,13 @@ export async function findExistingReplies(
           last?.body === marked &&
           last.author?.toLowerCase() === item.viewer.toLowerCase()
         ) {
-          (last.pending ? inDraft : found).push(id);
+          if (last.stranded) stranded.push({ threadId: id, commentId: last.id });
+          else (last.pending ? inDraft : found).push(id);
         }
       }
     } catch {
       /* Evidence is advisory here; the normal reply path still runs. */
     }
   }
-  return { found, inDraft };
+  return { found, inDraft, stranded };
 }

@@ -19,7 +19,7 @@ export interface Fixture {
   /** Fail the recovery read that settles recorded reply intents. */
   failRecovery?: boolean;
   replied: boolean;
-  /** GitHub's `state` for the reply, when set: `PENDING` puts it in this login's draft. */
+  /** The reply's `state`: `PENDING` puts it in this login's draft; `STRANDED`, in a submitted review. */
   replyState?: string;
   /** The reply's text after the user edits it; the marked message when unset. */
   replyBody?: string;
@@ -69,7 +69,10 @@ function threadNode(
         id: item.node_id,
         databaseId: item.id,
         body: item.body,
-        ...("state" in item && { state: item.state }),
+        ...("state" in item && {
+          state: item.state === "STRANDED" ? "PENDING" : item.state,
+          pullRequestReview: { state: item.state === "STRANDED" ? "COMMENTED" : item.state },
+        }),
         author: { login: item.user.login },
       })),
     },

@@ -12,12 +12,15 @@ const refusal =
 const bulkApplies = () =>
   wire.requests.filter(({ body }) => String(body.query ?? "").includes("mutation BulkApply"));
 
-/** A GraphQL GitHub whose replies come back in `states`, one per reply. */
-async function graphqlGithub(states: string[]) {
+/** A GraphQL GitHub whose replies come back in `states`, one per reply, each in a review of that state. */
+async function graphqlGithub(states: string[], reviewStates = states) {
   await serve((request, response) => {
     if (request.path === "/user") return response.end('{"login":"agent"}');
     const data = Object.fromEntries(
-      states.map((state, i) => [`p${i}`, { comment: { id: `PRRC_p${i}`, state } }]),
+      states.map((state, i) => [
+        `p${i}`,
+        { comment: { id: `PRRC_p${i}`, state, pullRequestReview: { state: reviewStates[i] } } },
+      ]),
     );
     if (String(request.body.query ?? "").includes("mutation BulkApply"))
       return response.end(
@@ -91,11 +94,11 @@ describe("a PR where this login holds a pending review", () => {
 
   it("sends no later chunk after a reply joins the pending review", async () => {
     const ids = Array.from({ length: 11 }, (_, i) => `PRRT_${i}`);
-    await graphqlGithub(["PENDING", ...Array(9).fill("SUBMITTED")]);
+    await graphqlGithub(["PENDING", "SUBMITTED", "SUBMITTED"]);
     const result = await apply("graphql", ids);
     expect(bulkApplies()).toHaveLength(1);
-    expect(result.repliedThreads).toEqual(ids.slice(0, 10));
-    expect(result.unrepliedThreads).toEqual(["PRRT_10"]);
+    expect(result.repliedThreads).toEqual(ids.slice(0, 3));
+    expect(result.unrepliedThreads).toEqual(ids.slice(3));
     expect(result.pendingReview).toBe(true);
   });
 

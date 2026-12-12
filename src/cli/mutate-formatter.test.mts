@@ -18,6 +18,25 @@ describe("formatMutateResult", () => {
     expect(formatMutateResult(makeResult())).toBe("");
   });
 
+  it("lists each stranded reply; the delete commands come as numbered instructions", () => {
+    const output = formatMutateResult(
+      makeResult({
+        strandedReplies: [{ threadId: "PRRT_a", commentId: "PRRC_x" }],
+        instructions: ["Optional: delete it."],
+      }),
+    );
+
+    expect(output).toBe(
+      [
+        "Stranded replies (pending outside any pending review: only this login sees them, and nothing can publish them):",
+        "  - thread `PRRT_a`: comment `PRRC_x`",
+        "## Instructions",
+        "",
+        "1. Optional: delete it.",
+      ].join("\n"),
+    );
+  });
+
   it("renders successful mutation ids", () => {
     const output = formatMutateResult(
       makeResult({
