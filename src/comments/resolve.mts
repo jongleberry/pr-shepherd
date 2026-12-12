@@ -171,7 +171,9 @@ export async function applyResolveOptions(
         preloadedEvidence,
       )
     : { found: [], inDraft: [], stranded: [] };
-  const stranded = [...known.stranded, ...scanned.stranded];
+  const stranded = [...known.stranded, ...scanned.stranded].filter(
+    (reply, index, all) => all.findIndex((r) => r.commentId === reply.commentId) === index,
+  );
   if (stranded.length) result.strandedReplies = stranded;
   // Issue 948: a reply already sitting in this login's pending review is not published, so the
   // batch stops before anything is sent, a resolve of that thread included.

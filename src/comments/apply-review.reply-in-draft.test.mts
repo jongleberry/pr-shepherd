@@ -145,5 +145,12 @@ describe("the debug log", () => {
     });
     expect(resent.pendingReview).toBeUndefined();
     expect(sends()).toHaveLength(2);
+
+    // The stranded record was cleared: a later run with the same message is not held back.
+    fixture.replied = false;
+    delete fixture.replyState;
+    const again = await applyReview(["PRRT_a"], HEAD);
+    expect(again).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
+    expect(sends()).toHaveLength(3);
   });
 });
