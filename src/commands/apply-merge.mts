@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mergeResultFactory, withUnboundHeads } from "./apply-merge-output.mts";
-import {
-  validateApplyMergeOptions,
-  validateApplyMergeTarget,
-  sameMergeOptions,
-} from "./apply-merge-options.mts";
+import { validateApplyMergeOptions, validateApplyMergeTarget } from "./apply-merge-options.mts";
 import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
 import { supersedeRefusal } from "./apply-merge-stack-membership.mts";
 export { validateApplyMergeOptions } from "./apply-merge-options.mts";
@@ -12,9 +8,9 @@ import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
-import { acknowledgedQueueRemoval } from "./apply-merge-supersede.mts";
 import { claimMergeRequestLocked } from "../state/merge-request-claim.mts";
-import { replaceableStaleRequest, staleRequestMessage } from "./apply-merge-stale.mts";
+import { staleRequestMessage } from "./apply-merge-stale.mts";
+import { assessPriorRequest } from "./apply-merge-prior.mts";
 import { stackHeadDrift } from "./stack-lower-heads.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
@@ -86,25 +82,17 @@ async function submitApplyMerge(
     return failed("Pull request must be open and ready for review.");
   const validate = () =>
     validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
-  const stale = await replaceableStaleRequest(repo, key, existing, options, validate);
-  existing = stale.record;
-  const { supersede, standaloneSupersede, stackValidated } = stale;
-  const staleReason = stale.blockedReason;
-  const removalAcknowledged = await acknowledgedQueueRemoval(key, existing, options);
-  const replaceFailed =
-    existing &&
-    !existing.uncertain &&
-    ((existing.response?.status === "failed" && !sameMergeOptions(existing.options, options)) ||
-      (existing.response?.status === "enqueued" &&
-        (removalAcknowledged || existing.options.requireSha !== options.requireSha)));
-  if (existing && !replaceFailed && !supersede) {
-    if (!sameMergeOptions(existing.options, options))
-      return failed(
-        staleReason
-          ? staleRequestMessage(repo, pr, existing, staleReason)
-          : "A persisted asynchronous merge request has different options; reconcile its outcome before requesting another merge.",
-        true,
-      );
+  const prior = await assessPriorRequest(repo, key, existing, options, validate);
+  existing = prior.record;
+  const { decision, removalAcknowledged } = prior;
+  if (existing && decision.kind === "refuse-stale")
+    return failed(staleRequestMessage(repo, pr, existing, decision.reason), true);
+  if (decision.kind === "refuse-options")
+    return failed(
+      "A persisted asynchronous merge request has different options; reconcile its outcome before requesting another merge.",
+      true,
+    );
+  if (existing && decision.kind === "existing") {
     if (existing.response?.status !== undefined && existing.response.status !== "pending")
       return {
         ...project(existing.response),
@@ -123,6 +111,8 @@ async function submitApplyMerge(
       factory: { failed, project },
     });
   }
+  const supersede = decision.kind === "supersede";
+  const standaloneSupersede = supersede && decision.confirmBy === "membership";
   let record: MergeRequestRecord = {
     version: 1,
     options,
@@ -137,7 +127,7 @@ async function submitApplyMerge(
   if (blocked) return failed(blocked, true);
   let validatedHeads = standaloneSupersede
     ? null
-    : (stackValidated ?? { heads: await validate() }).heads;
+    : (prior.validated ?? { heads: await validate() }).heads;
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   let cachedMethod =
