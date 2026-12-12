@@ -37,7 +37,7 @@ const applyNext = (guard: RestMergeStackGuard) =>
   );
 
 /** The top layer's head moved after its stack request was sent, and that request reads 403/404. */
-async function movedTopLayer(status: number, lowerMerged: boolean) {
+async function movedTopLayer(status: number, lowerMerged: boolean, certifyNew = true) {
   const fixture = await stackedServer();
   await certify([101, 102]);
   await expect(apply(expectedStack)).resolves.toMatchObject({ status: "pending" });
@@ -49,7 +49,7 @@ async function movedTopLayer(status: number, lowerMerged: boolean) {
   fixture.upperHeadSha = nextHead;
   fixture.mergeStatus = status;
   fixture.submitted = { uuid: nextUuid, expected_head_sha: nextHead };
-  await certify(lowerMerged ? [102] : [101, 102]);
+  if (certifyNew) await certify(lowerMerged ? [102] : [101, 102]);
   const upperBase = lowerMerged ? "main" : "user-model";
   return {
     number: 42,
@@ -82,6 +82,14 @@ describe("an unreadable stack request recorded for an older head", () => {
       });
     },
   );
+
+  it("keeps the stale refusal when the new request fails stack validation", async () => {
+    const guard = await movedTopLayer(404, true, false);
+    const result = await applyNext(guard);
+    expect(result).toMatchObject({ status: "failed", uncertain: true });
+    expect(result.details.message).toContain("has an unreadable status");
+    expect(mutations()).toHaveLength(1);
+  });
 
   it("stays blocking while a lower layer it could still merge is open", async () => {
     const guard = await movedTopLayer(404, false);

@@ -133,7 +133,19 @@ export async function replaceableStaleRequest(
       supersede: standalone,
       standaloneSupersede: standalone,
     };
-  const stackValidated = { heads: await validate() };
+  // A stack that fails validation cannot be shown spent; keep the stale refusal, whose rerun
+  // advice still holds, rather than trading it for a validation error.
+  let stackValidated: { heads: StackLayerHead[] | undefined };
+  try {
+    stackValidated = { heads: await validate() };
+  } catch {
+    return {
+      record,
+      ...(blockedReason && { blockedReason }),
+      supersede: false,
+      standaloneSupersede: false,
+    };
+  }
   return lowerLayersMerged(key.pr, stackValidated.heads, record)
     ? { record, supersede: true, standaloneSupersede: false, stackValidated }
     : {
