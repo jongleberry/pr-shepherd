@@ -116,6 +116,8 @@ async function dispatch(argv: string[]): Promise<void> {
   // command namespace. Keep this before setupLog because log-file reads the
   // log path and must not initialize/tee the log it is reporting.
   if (subcommand === "admin" && args[1] === "log-file") {
+    // The log it reports may still sit under an older casing of the repository name.
+    migrateStateCasing();
     await handleLogFile(args.slice(2));
     return;
   }
@@ -149,12 +151,15 @@ async function dispatchLogged(argv: string[]): Promise<void> {
   const args = argv.slice(2);
   const subcommand = args[0];
 
-  // Move state from older casings before anything reads state or creates the log's folder (issue
-  // 979). `admin clean` runs the move itself, after it parses `--dry-run`, which moves nothing.
-  if (!(subcommand === "admin" && args[1] === "clean")) migrateStateCasing();
-
-  // Initialize the per-worktree log and install a stdout tee.
-  await setupLog(argv);
+  // Move state from older casings before anything reads state or creates the log's folder, which
+  // would set the older log history aside (issue 979). A clean dry run moves nothing, so it also
+  // skips the log: creating the lowercase log folder would do the same on the next run.
+  const cleanDryRun = subcommand === "admin" && args[1] === "clean" && hasFlag(args, "--dry-run");
+  if (!cleanDryRun) {
+    migrateStateCasing();
+    // Initialize the per-worktree log and install a stdout tee.
+    await setupLog(argv);
+  }
 
   if (isDefaultPollInvocation(subcommand)) {
     if (!validateDefaultPollArgs(args)) return;

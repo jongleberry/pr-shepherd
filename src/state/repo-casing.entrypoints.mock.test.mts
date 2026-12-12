@@ -49,12 +49,33 @@ describe.skipIf(!caseSensitiveFs)("the casing migration at each entry point", ()
     expect(order).toEqual(["log after acme"]);
   });
 
-  it("the CLI leaves `admin clean` to run the move itself, so a dry run moves nothing", async () => {
+  it("a real `admin clean` also moves older casings before it sets up the log", async () => {
+    const { main } = await import("../cli-parser.mts");
+    vi.mocked((await import("../log/setup.mts")).setupLog).mockImplementationOnce(async () => {
+      order.push(`log after ${(await readdir(base)).join(",")}`);
+    });
+
+    await main(["node", "pr-shepherd", "admin", "clean", "pr", "7"]);
+
+    expect(order).toEqual(["log after acme"]);
+  });
+
+  it("an `admin clean` dry run moves nothing and sets up no log", async () => {
     const { main } = await import("../cli-parser.mts");
 
     await main(["node", "pr-shepherd", "admin", "clean", "all", "--dry-run"]);
 
     expect(await readdir(base)).toEqual(["Acme"]);
+    expect(order).toEqual([]);
+  });
+
+  it("`admin log-file` moves older casings, so the path it prints holds the older log", async () => {
+    const { main } = await import("../cli-parser.mts");
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    await main(["node", "pr-shepherd", "admin", "log-file"]);
+
+    expect(await readdir(base)).toEqual(["acme"]);
   });
 
   it("the library moves older casings before any GitHub or state access", async () => {
@@ -62,10 +83,23 @@ describe.skipIf(!caseSensitiveFs)("the casing migration at each entry point", ()
     const { createPrShepherd } = await import("../api.mts");
     const client = createPrShepherd({ cwd: base, transport: "rest" });
 
-    await expect(client.getJournal({ pr: "acme/widgets#1" })).rejects.toThrow("no GitHub");
+    await expect(client.iterate({ pr: "acme/widgets#1" })).rejects.toThrow("no GitHub");
 
     expect(order).toEqual(["github"]);
     expect(await readdir(base)).toEqual(["acme"]);
+  });
+
+  it("the library's stateless read-only methods move nothing", async () => {
+    await stopAtGithub();
+    const { createPrShepherd } = await import("../api.mts");
+    const client = createPrShepherd({ cwd: base, transport: "rest" });
+
+    await expect(client.getJournal({ pr: "acme/widgets#1" })).rejects.toThrow("no GitHub");
+    await expect(
+      client.suggest({ pr: "acme/widgets#1", suggestions: [{ threadId: "PRRT_x", message: "m" }] }),
+    ).rejects.toThrow("no GitHub");
+
+    expect(await readdir(base)).toEqual(["Acme"]);
   });
 
   it("the library's read-only status moves nothing", async () => {
