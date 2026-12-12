@@ -1,6 +1,7 @@
 import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRepoStateDir, resolveStateBase } from "../state/base.mts";
+import { adoptAllMixedCaseRepoDirs } from "../state/repo-casing.mts";
 import {
   isMergeRequestFile,
   removeMergeRequestUnderLock,
@@ -43,6 +44,8 @@ export async function runClean(opts: CleanOptions): Promise<CleanResult> {
   const dryRun = opts.dryRun ?? false;
   const rawBase = resolveStateBase();
   const base = await realpath(rawBase).catch(() => rawBase);
+  // Settle older casings first: planning resolves each PR's state path, which would move them.
+  if (opts.variant === "all") adoptAllMixedCaseRepoDirs(rawBase);
 
   let target: string;
   try {
@@ -123,7 +126,7 @@ async function resolveTarget(base: string, opts: CleanOptions): Promise<string> 
   // Same segment rules as every other state path. The directory itself stays under
   // `base`, which runClean has already realpath'd.
   resolveRepoStateDir({ owner, repo: name });
-  const repoDir = join(base, owner, name);
+  const repoDir = join(base, owner.toLowerCase(), name.toLowerCase());
 
   if (variant === "repo") {
     if (value !== undefined) {

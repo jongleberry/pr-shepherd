@@ -122,8 +122,13 @@ function receiptPath(key: ReadyReceiptKey): string {
   return resolvePrStatePath(key, "ready-receipt.json");
 }
 
+/** GitHub names are case-insensitive, and every casing of a PR reference shares one state path. */
 function sameKey(receipt: ReadyReceipt, key: ReadyReceiptKey): boolean {
-  return receipt.owner === key.owner && receipt.repo === key.repo && receipt.pr === key.pr;
+  return (
+    receipt.owner.toLowerCase() === key.owner.toLowerCase() &&
+    receipt.repo.toLowerCase() === key.repo.toLowerCase() &&
+    receipt.pr === key.pr
+  );
 }
 
 function isReadyReceipt(value: unknown): value is ReadyReceipt {

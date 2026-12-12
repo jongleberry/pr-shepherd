@@ -89,14 +89,15 @@ export async function removeUnderLocks(base: string, target: string, force = fal
   const { prs, others, parents } = await plan(base, target, { prs: [], others: [], parents: [] });
   let removal: Removal = { aside: prs.map((p) => p.path), emptied: [] };
   if (!force) {
-    const moved = await withMergeRequestLocks(
-      prs.map((p) => p.key),
-      async () => {
-        const into: Removal = { aside: [], emptied: [] };
-        for (const { path } of prs) await moveAside(path, into);
-        return into;
-      },
+    // Two casings of one PR share one lock; taking it twice would find it busy.
+    const keys = new Map(
+      prs.map(({ key }) => [`${key.owner}/${key.repo}#${key.pr}`.toLowerCase(), key]),
     );
+    const moved = await withMergeRequestLocks([...keys.values()], async () => {
+      const into: Removal = { aside: [], emptied: [] };
+      for (const { path } of prs) await moveAside(path, into);
+      return into;
+    });
     if (!moved.ok) {
       const { owner, repo, pr } = moved.busy;
       throw new Error(

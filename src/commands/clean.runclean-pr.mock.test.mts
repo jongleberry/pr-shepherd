@@ -5,6 +5,7 @@ import {
   registerHooks,
   stateDir as stateDirRef,
   mockGetCurrentPrNumber,
+  mockGetRepoInfo,
   pathExists,
   seedPrDir,
 } from "../../test-helpers/commands/clean.test-support.mts";
@@ -21,6 +22,16 @@ describe("clean pr (explicit number)", () => {
     expect(result.ok).toBe(true);
     expect(result.deleted.length).toBeGreaterThan(0);
     expect(await pathExists(join(sd(), "acme", "widgets", "42"))).toBe(false);
+  });
+
+  it("finds the lowercase state directory for a mixed-case origin", async () => {
+    await seedPrDir(sd(), 42);
+    mockGetRepoInfo.mockResolvedValue({ owner: "Acme", name: "Widgets" });
+
+    const result = await runClean({ variant: "pr", value: "42" });
+
+    expect(result.target).toBe(join(sd(), "acme", "widgets", "42"));
+    expect(await pathExists(result.target)).toBe(false);
   });
 
   it("leaves other PRs intact", async () => {

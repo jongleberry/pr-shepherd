@@ -23,9 +23,14 @@ function stableReason(reason: string): string {
   return reason.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<id>");
 }
 
-/** `scope` names the timer: `owner/repo#pr` or `owner/repo stack N`. */
+/**
+ * `scope` names the timer: `owner/repo#pr` or `owner/repo stack N`, in any casing, since GitHub
+ * names are case-insensitive.
+ */
 export function stallRepairMarkerPath(scope: string): string {
-  const hash = createHash("sha256").update(`${resolveStateBase()}|${scope}`).digest("hex");
+  const hash = createHash("sha256")
+    .update(`${resolveStateBase()}|${scope.toLowerCase()}`)
+    .digest("hex");
   return join(tmpdir(), `pr-shepherd-stall-repair-${hash}.json`);
 }
 

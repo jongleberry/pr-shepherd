@@ -57,6 +57,10 @@ describe("stall repair marker", () => {
     expect(stallRepairMarkerPath(scope)).not.toBe(first);
   });
 
+  it("gives every casing of the scope one marker", () => {
+    expect(stallRepairMarkerPath("Acme/Widgets#1")).toBe(stallRepairMarkerPath(scope));
+  });
+
   it("reports an unwritable temp directory", async () => {
     process.env["TMPDIR"] = join(root, "missing");
     await expect(writeStallRepair(scope, "EACCES")).resolves.toBe(false);
