@@ -24,6 +24,9 @@ async function stopAtGithub(): Promise<void> {
 let base: string;
 beforeEach(async () => {
   order.length = 0;
+  // Each test starts from the pass-through; `stopAtGithub` replaces it for one test only.
+  const { runWithAuthScope } = await import("../github/auth-target.mts");
+  vi.mocked(runWithAuthScope).mockImplementation((work: () => unknown) => work() as never);
   base = await mkdtemp(join(process.env["TMPDIR"] ?? "/tmp", "shepherd-casing-entry-"));
   process.env["PR_SHEPHERD_STATE_DIR"] = base;
   await mkdir(join(base, "Acme", "Widgets", "1"), { recursive: true });
