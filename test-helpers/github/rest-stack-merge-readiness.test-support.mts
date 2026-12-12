@@ -57,6 +57,7 @@ export async function stackedServer(submitsDefault = false) {
     mergeStatus: 200,
     allowMergeCommit: !submitsDefault,
     stackChange: undefined as StackChange | undefined,
+    submitted: { uuid: "630b9d5e-3f2a-4f7e-8b0c-2d5f9a8c1e42", expected_head_sha: upperSha },
   };
   await serve((request, response) => {
     const path = request.path.split("?")[0];
@@ -146,8 +147,7 @@ export async function stackedServer(submitsDefault = false) {
         JSON.stringify({
           status: "pending",
           details: {
-            uuid: "630b9d5e-3f2a-4f7e-8b0c-2d5f9a8c1e42",
-            expected_head_sha: upperSha,
+            ...fixture.submitted,
             merge_action: submitsDefault ? "default" : "direct_merge",
             ...(!submitsDefault && { merge_method: "squash" }),
             bypass_rules: false,
