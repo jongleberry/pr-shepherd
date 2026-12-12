@@ -6,6 +6,17 @@ import { resolvePrStatePath } from "../state/base.mts";
 import { resolveRestThreadRoot } from "../github/rest-identities.mts";
 import { readReplyRecoveryEvidence } from "../github/reply-recovery-read.mts";
 import type { RepoInfo } from "../github/client.mts";
+import type { StrandedReply } from "./resolve.mts";
+
+/** What the recorded intents say about each requested reply. */
+export interface ReplyOutcomes {
+  /** Published: count as replied, send nothing. */
+  adopted: string[];
+  /** In this login's pending review: send nothing, and hand the PR to the user. */
+  inDraft: string[];
+  /** Stranded outside any pending review (issue 967): the record is cleared, so it is resent. */
+  stranded: StrandedReply[];
+}
 
 interface Context {
   repo: RepoInfo;

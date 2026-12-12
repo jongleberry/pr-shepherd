@@ -29,6 +29,12 @@ import {
   type GitHubGraphQlError,
 } from "../github/errors.mts";
 
+/** A reply comment GitHub left `PENDING` outside any pending review (issue 967). */
+export interface StrandedReply {
+  threadId: string;
+  commentId: string;
+}
+
 export interface ResolveResult {
   repliedThreads: string[];
   resolvedThreads: string[];
@@ -44,6 +50,8 @@ export interface ResolveResult {
   pendingReview?: true;
   /** Another `apply review` with replies on this PR held the reply lock: nothing was sent. */
   replyLockBusy?: true;
+  /** Earlier replies only this login can see, which nothing can publish; the reply is resent. */
+  strandedReplies?: StrandedReply[];
   unrepliedThreads?: string[];
   unresolvedThreads?: string[];
   unminimizedComments?: string[];
@@ -162,7 +170,9 @@ export async function applyResolveOptions(
         opts.dismissMessage ?? "",
         preloadedEvidence,
       )
-    : { found: [], inDraft: [] };
+    : { found: [], inDraft: [], stranded: [] };
+  const stranded = [...known.stranded, ...scanned.stranded];
+  if (stranded.length) result.strandedReplies = stranded;
   // Issue 948: a reply already sitting in this login's pending review is not published, so the
   // batch stops before anything is sent, a resolve of that thread included.
   const inDraft = [...known.inDraft, ...scanned.inDraft];
@@ -286,6 +296,30 @@ export async function autoMinimizeComments(
 
 // Keep mutation batches small so rate-limit stops leave a precise pending list.
 const BULK_CHUNK_SIZE = 10;
+/**
+ * GitHub runs aliased reply mutations one after another, about one a second, and a 10-reply
+ * request hit the gateway's 502 timeout partway through (issue 967). Replies that fall back to
+ * GraphQL go at most this many to a request; REST replies are one request each anyway.
+ */
+const REPLY_CHUNK_SIZE = 3;
+
+/** Split ops into requests of at most `BULK_CHUNK_SIZE` ops, `REPLY_CHUNK_SIZE` of them replies. */
+function chunkOps(ops: ResolveMutationOp[]): ResolveMutationOp[][] {
+  const chunks: ResolveMutationOp[][] = [];
+  let chunk: ResolveMutationOp[] = [];
+  let replies = 0;
+  for (const op of ops) {
+    if (chunk.length === BULK_CHUNK_SIZE || (op.kind === "p" && replies === REPLY_CHUNK_SIZE)) {
+      chunks.push(chunk);
+      chunk = [];
+      replies = 0;
+    }
+    chunk.push(op);
+    if (op.kind === "p") replies++;
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
+}
 
 function buildBulkMutation(
   replyIds: string[],
@@ -299,7 +333,7 @@ function buildBulkMutation(
 
   for (let i = 0; i < replyIds.length; i++) {
     ops.push(
-      `  p${i}: addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: ${JSON.stringify(replyIds[i])}, body: ${JSON.stringify(replyBody)} }) { comment { id state } }`,
+      `  p${i}: addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: ${JSON.stringify(replyIds[i])}, body: ${JSON.stringify(replyBody)} }) { comment { id state pullRequestReview { state } } }`,
     );
   }
 
@@ -342,8 +376,9 @@ async function bulkApply(
     ...minimizeIds.map((id) => ({ kind: "m" as const, id })),
   ];
 
-  for (let i = 0; i < allOps.length; i += BULK_CHUNK_SIZE) {
-    const chunk = allOps.slice(i, i + BULK_CHUNK_SIZE);
+  let start = 0;
+  for (const chunk of chunkOps(allOps)) {
+    const end = start + chunk.length;
     // eslint-disable-next-line no-await-in-loop
     const stopped = await bulkApplyChunk(
       chunk.filter((o) => o.kind === "r").map((o) => o.id),
@@ -352,15 +387,16 @@ async function bulkApply(
       chunk.filter((o) => o.kind === "d").map((o) => o.id),
       dismissMessage,
       result,
-      i + BULK_CHUNK_SIZE < allOps.length,
+      end < allOps.length,
       context,
-      i === 0 ? firstChunkEvidence : undefined,
+      start === 0 ? firstChunkEvidence : undefined,
       landing,
     );
     if (stopped) {
-      setPendingOps(result, allOps.slice(i));
+      setPendingOps(result, allOps.slice(start));
       return;
     }
+    start = end;
   }
 }
 
@@ -488,8 +524,20 @@ async function bulkApplyChunk(
   for (let i = 0; i < replyIds.length; i++) {
     const id = replyIds[i];
     if (id === undefined) continue;
-    const p = data[`p${i}`] as { comment?: { id?: string; state?: string } } | null | undefined;
-    if (p?.comment?.id) {
+    const p = data[`p${i}`] as
+      | { comment?: { id?: string; state?: string; pullRequestReview?: { state?: string } | null } }
+      | null
+      | undefined;
+    if (
+      p?.comment?.id &&
+      p.comment.state === "PENDING" &&
+      p.comment.pullRequestReview?.state !== "PENDING"
+    ) {
+      (result.strandedReplies ??= []).push({ threadId: id, commentId: p.comment.id });
+      result.errors.push(
+        `${id}: GitHub left the reply \`${p.comment.id}\` pending outside any pending review, where only this login can see it; rerun apply review for this thread to post it again.`,
+      );
+    } else if (p?.comment?.id) {
       result.repliedThreads.push(id);
       if (p.comment.state === "PENDING") landing?.pending.push(id);
     } else if (!suppressCurrentChunkErrors || mutationErrorMessage(graphQlErrors, `p${i}`))

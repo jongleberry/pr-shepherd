@@ -129,4 +129,21 @@ describe("the debug log", () => {
     expect(log).toContain("body not logged: it can hold this login's unpublished review comments");
     expect(log).not.toContain("feedback ");
   });
+
+  // Issue 967: a recovered reply stranded outside any pending review can never be published.
+  it("clears a recovered reply that is stranded, reports it, and sends the reply again", async () => {
+    const fixture = await harness({ failMutation: true });
+    await viaGraphqlFallback(() => applyReview(["PRRT_a"], HEAD));
+    fixture.failMutation = false;
+
+    fixture.replyState = "STRANDED";
+    const resent = await applyReview(["PRRT_a"], HEAD);
+    expect(resent).toMatchObject({
+      repliedThreads: ["PRRT_a"],
+      strandedReplies: [{ threadId: "PRRT_a", commentId: expect.any(String) }],
+      errors: [],
+    });
+    expect(resent.pendingReview).toBeUndefined();
+    expect(sends()).toHaveLength(2);
+  });
 });

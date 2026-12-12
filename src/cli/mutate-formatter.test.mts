@@ -18,6 +18,19 @@ describe("formatMutateResult", () => {
     expect(formatMutateResult(makeResult())).toBe("");
   });
 
+  it("renders each stranded reply with the command that deletes it", () => {
+    const output = formatMutateResult(
+      makeResult({ strandedReplies: [{ threadId: "PRRT_a", commentId: "PRRC_x" }] }),
+    );
+
+    expect(output).toBe(
+      [
+        "Stranded replies (pending outside any pending review: only this login sees them, and nothing can publish them):",
+        `  - thread \`PRRT_a\`: comment \`PRRC_x\`; to delete it, run \`gh api graphql -f query='mutation { deletePullRequestReviewComment(input: { id: "PRRC_x" }) { clientMutationId } }'\``,
+      ].join("\n"),
+    );
+  });
+
   it("renders successful mutation ids", () => {
     const output = formatMutateResult(
       makeResult({

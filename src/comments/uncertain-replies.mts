@@ -7,7 +7,11 @@ import { resolveRestThreadRoot } from "../github/rest-identities.mts";
 import type { RepoInfo } from "../github/client.mts";
 import { readReplyRecoveryEvidence, type ReplyEvidence } from "../github/reply-recovery-read.mts";
 import { addPrShepherdMarker } from "./marker.mts";
-import { prepareUnmappedIntents, rememberUnmappedIntent } from "./uncertain-reply-guards.mts";
+import {
+  prepareUnmappedIntents,
+  rememberUnmappedIntent,
+  type ReplyOutcomes,
+} from "./uncertain-reply-guards.mts";
 
 interface ReplyContext {
   repo: RepoInfo;
@@ -56,14 +60,6 @@ interface IntentRecord {
   draftCommentId?: string;
 }
 
-/** What the recorded intents say about each requested reply. */
-export interface ReplyOutcomes {
-  /** Published: count as replied, send nothing. */
-  adopted: string[];
-  /** In this login's pending review: send nothing, and hand the PR to the user. */
-  inDraft: string[];
-}
-
 /**
  * Settle every recorded intent against complete thread evidence before anything is sent; a found
  * reply is rechecked each run, since a discarded draft deletes it (issue 947). A known reply is
@@ -95,7 +91,7 @@ export async function assertReplyOutcomeKnown(
     }
     if (present.length) recorded.set(id, { paths: present, record: record ?? { id, message } });
   }
-  const outcomes: ReplyOutcomes = { adopted: [], inDraft: [] };
+  const outcomes: ReplyOutcomes = { adopted: [], inDraft: [], stranded: [] };
   const undecided: { id: string; command: string }[] = [];
   const recordedIds = [...recorded.keys()];
   for (let offset = 0; offset < recordedIds.length; offset += 10) {
@@ -146,6 +142,12 @@ export async function assertReplyOutcomeKnown(
       const known =
         comparable && knownId ? current!.comments.find((c) => c.id === knownId) : undefined;
       const reply = known ?? (matches.length === 1 ? matches[0] : undefined);
+      if (reply?.stranded) {
+        // Nothing can publish it, so the reply was never delivered: clear the record and resend.
+        for (const path of outcomePaths) await rm(path, { force: true });
+        outcomes.stranded.push({ threadId: id, commentId: reply.id });
+        continue;
+      }
       if (reply) {
         // Keep confirmed outcomes durable: another pending ID or a later resolve can still fail.
         const { adoptedCommentId: _published, draftCommentId: _draft, ...base } = record;

@@ -11,10 +11,11 @@ import { mapPool } from "../util/pool.mts";
 export interface ReplyEvidence {
   viewer: string;
   /**
-   * `pending` marks a comment GitHub reports in a pending review: only this login can see it, and
-   * discarding the review deletes it. REST evidence carries no state, so it is never set there.
+   * Only this login sees a `PENDING` comment. `pending`: in its pending review, so discarding the
+   * review deletes it. `stranded`: in a submitted review or none, so nothing can publish it (issue
+   * 967). REST evidence carries no state and does not list a stranded comment, so it sets neither.
    */
-  comments: Array<{ id: string; body: string; author: string | null; pending?: true }>;
+  comments: { id: string; body: string; author: string | null; pending?: true; stranded?: true }[];
 }
 interface Page {
   totalCount: number;
@@ -24,6 +25,7 @@ interface Page {
     databaseId: number;
     body: string;
     state?: string;
+    pullRequestReview?: { state?: string } | null;
     author: { login: string } | null;
   }>;
 }
@@ -42,7 +44,7 @@ export const REPLY_EVIDENCE_THREAD_SELECTION = `... on PullRequestReviewThread {
     comments(first: 100, after: $cursor) {
       totalCount
       pageInfo { hasNextPage endCursor }
-      nodes { id databaseId body state author { login } }
+      nodes { id databaseId body state pullRequestReview { state } author { login } }
     }
   }`;
 const QUERY = `query ReplyRecoveryEvidence($ids: [ID!]!, $cursor: String) {
@@ -106,7 +108,10 @@ export async function threadReplyEvidence(
         id: comment.id,
         body: comment.body,
         author: comment.author?.login ?? null,
-        ...(comment.state === "PENDING" && { pending: true as const }),
+        ...(comment.state === "PENDING" &&
+          (comment.pullRequestReview?.state === "PENDING"
+            ? { pending: true as const }
+            : { stranded: true as const })),
       });
     }
     if (!node.comments.pageInfo.hasNextPage && comments.length === total)
