@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RepoInfo } from "../github/client.mts";
 import { GitHubRequestError } from "../github/errors.mts";
+import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getRestMerge, type RestMergeOptions } from "../github/rest-merge.mts";
 import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
 import { readMergeRequest, type MergeRequestRecord } from "../state/merge-request.mts";
@@ -134,11 +135,13 @@ export async function replaceableStaleRequest(
       standaloneSupersede: standalone,
     };
   // A stack that fails validation cannot be shown spent; keep the stale refusal, whose rerun
-  // advice still holds, rather than trading it for a validation error.
+  // advice still holds, rather than trading it for a validation refusal. A GitHub read failure
+  // (access, rate limit, outage) still throws, keeping its own exit code.
   let stackValidated: { heads: StackLayerHead[] | undefined };
   try {
     stackValidated = { heads: await validate() };
-  } catch {
+  } catch (error) {
+    if (!isValidationRefusal(error)) throw error;
     return {
       record,
       ...(blockedReason && { blockedReason }),
@@ -155,4 +158,13 @@ export async function replaceableStaleRequest(
         standaloneSupersede: false,
         stackValidated,
       };
+}
+
+/** The refusal `validateRestStackMergeReadiness` raises for a stack that is not ready. */
+function isValidationRefusal(error: unknown): boolean {
+  return (
+    error instanceof ShepherdError &&
+    !(error instanceof GitHubRequestError) &&
+    error.exitCode === EXIT.UNAVAILABLE
+  );
 }

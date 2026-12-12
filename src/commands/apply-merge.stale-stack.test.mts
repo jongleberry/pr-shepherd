@@ -37,8 +37,9 @@ const applyNext = (guard: RestMergeStackGuard) =>
   );
 
 /** The top layer's head moved after its stack request was sent, and that request reads 403/404. */
+let fixture: Awaited<ReturnType<typeof stackedServer>>;
 async function movedTopLayer(status: number, lowerMerged: boolean, certifyNew = true) {
-  const fixture = await stackedServer();
+  fixture = await stackedServer();
   await certify([101, 102]);
   await expect(apply(expectedStack)).resolves.toMatchObject({ status: "pending" });
   if (lowerMerged) {
@@ -88,6 +89,13 @@ describe("an unreadable stack request recorded for an older head", () => {
     const result = await applyNext(guard);
     expect(result).toMatchObject({ status: "failed", uncertain: true });
     expect(result.details.message).toContain("has an unreadable status");
+    expect(mutations()).toHaveLength(1);
+  });
+
+  it("stops with the lookup's own error when the stack cannot be read", async () => {
+    const guard = await movedTopLayer(404, true);
+    fixture.stackListStatus = 403;
+    await expect(applyNext(guard)).rejects.toMatchObject({ status: 403 });
     expect(mutations()).toHaveLength(1);
   });
 
