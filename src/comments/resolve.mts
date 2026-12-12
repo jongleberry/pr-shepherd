@@ -521,6 +521,7 @@ async function bulkApplyChunk(
     return ambiguous;
   }
 
+  const strandedHere: string[] = [];
   for (let i = 0; i < replyIds.length; i++) {
     const id = replyIds[i];
     if (id === undefined) continue;
@@ -528,11 +529,17 @@ async function bulkApplyChunk(
       | { comment?: { id?: string; state?: string; pullRequestReview?: { state?: string } | null } }
       | null
       | undefined;
+    // A review GraphQL could not read is unknown, not absent: treat the reply as in a draft.
+    const reviewUnread = graphQlErrors.some(
+      (e) => Array.isArray(e.path) && e.path[0] === `p${i}` && e.path.includes("pullRequestReview"),
+    );
     if (
       p?.comment?.id &&
       p.comment.state === "PENDING" &&
-      p.comment.pullRequestReview?.state !== "PENDING"
+      p.comment.pullRequestReview?.state !== "PENDING" &&
+      !reviewUnread
     ) {
+      strandedHere.push(id);
       (result.strandedReplies ??= []).push({ threadId: id, commentId: p.comment.id });
       result.errors.push(
         `${id}: GitHub left the reply \`${p.comment.id}\` pending outside any pending review, where only this login can see it; rerun apply review for this thread to post it again.`,
@@ -589,8 +596,9 @@ async function bulkApplyChunk(
   }
 
   const internalFailure = graphqlMutationAttempted && isRetryableGraphQlInternal(graphQlErrors);
+  // A stranded reply's outcome is known: it did not publish, so no recovery record holds it back.
   const uncertainIds = graphqlMutationAttempted
-    ? uncertainReplyIds(replyIds, result.repliedThreads, graphQlErrors)
+    ? uncertainReplyIds(replyIds, [...result.repliedThreads, ...strandedHere], graphQlErrors)
     : [];
   if (context && uncertainIds.length) {
     await rememberUncertainReplies(context, uncertainIds, dismissMessage, replyEvidence);

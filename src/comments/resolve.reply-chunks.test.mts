@@ -14,8 +14,17 @@ const bulkApplies = () =>
 const replyAliases = (query: string) =>
   query.match(/addPullRequestReviewThreadReply/g)?.length ?? 0;
 
+/** What the next `BulkApply` answers for each reply. */
+const reply = {
+  state: "SUBMITTED",
+  reviewState: "COMMENTED" as string | null,
+  /** GraphQL could not read the reply's review: it comes back null with a field error. */
+  reviewUnread: false,
+};
+
 /** Every reply comes back in `state`, in a review of `reviewState` (null: no review). */
 async function graphqlGithub(state = "SUBMITTED", reviewState: string | null = "COMMENTED") {
+  Object.assign(reply, { state, reviewState, reviewUnread: false });
   await serve((request, response) => {
     if (request.path === "/user") return response.end('{"login":"agent"}');
     const query = String(request.body.query ?? "");
@@ -26,14 +35,17 @@ async function graphqlGithub(state = "SUBMITTED", reviewState: string | null = "
         {
           comment: {
             id: `PRRC_p${i}`,
-            state,
-            pullRequestReview: reviewState === null ? null : { state: reviewState },
+            state: reply.state,
+            pullRequestReview: reply.reviewState === null ? null : { state: reply.reviewState },
           },
         },
       ]),
       ...Array.from({ length: 10 }, (_, i) => [`r${i}`, { thread: { isResolved: true } }]),
     ]);
-    return response.end(JSON.stringify({ data }));
+    const errors = reply.reviewUnread
+      ? [{ message: "Something went wrong", path: ["p0", "comment", "pullRequestReview"] }]
+      : undefined;
+    return response.end(JSON.stringify({ data, ...(errors && { errors }) }));
   });
 }
 
@@ -86,5 +98,28 @@ describe("a reply GitHub leaves pending outside any pending review", () => {
     expect(result.errors).toEqual([
       "PRRT_a: GitHub left the reply `PRRC_p0` pending outside any pending review, where only this login can see it; rerun apply review for this thread to post it again.",
     ]);
+  });
+
+  it("records no uncertain outcome, so the next run sends the reply again", async () => {
+    await graphqlGithub("PENDING", null);
+    await apply(["PRRT_a"]);
+
+    // The user deletes the stranded copy and reruns the same command.
+    Object.assign(reply, { state: "SUBMITTED", reviewState: "COMMENTED" });
+    const retried = await apply(["PRRT_a"]);
+
+    expect(retried).toMatchObject({ repliedThreads: ["PRRT_a"], errors: [] });
+    expect(bulkApplies()).toHaveLength(2);
+  });
+
+  it("is treated as in a draft, with no delete command, when GraphQL could not read its review", async () => {
+    await graphqlGithub("PENDING", null);
+    reply.reviewUnread = true;
+
+    const result = await apply(["PRRT_a"]);
+
+    expect(result.strandedReplies).toBeUndefined();
+    expect(result.repliedThreads).toEqual(["PRRT_a"]);
+    expect(result.pendingReview).toBe(true);
   });
 });
