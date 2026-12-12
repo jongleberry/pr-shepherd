@@ -1,5 +1,5 @@
 /**
- * Append-only per-worktree markdown log.
+ * Per-worktree markdown debug log.
  *
  * Log path: $PR_SHEPHERD_STATE_DIR/<owner>/<repo>/worktrees/<basename>-<sha8>.md
  *

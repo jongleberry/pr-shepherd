@@ -11,7 +11,7 @@ Symptoms, causes, and fixes for common pr-shepherd failures, plus where to find 
 | Per-worktree debug log  | `$PR_SHEPHERD_STATE_DIR/<owner>/<repo>/worktrees/<basename>-<sha8>.md`; print the path with `pr-shepherd admin log-file`                                                             |
 | Disable the log         | `PR_SHEPHERD_LOG_DISABLED=1`, or a truthy `CI` (anything but empty, `0`, or `false`)                                                                                                 |
 | Logged HTTP body cap    | `PR_SHEPHERD_LOG_MAX_BODY` (default `262144` characters)                                                                                                                             |
-| Debug log size          | A log past 8 MiB is trimmed to its newest entries (about 4 MiB, from an entry heading). Each run also removes the other worktrees' logs in that folder not written for 30 days       |
+| Debug log size          | Each run trims its worktree's log, and any other log in that folder, once past 8 MiB, keeping about the newest 4 MiB of entries. It removes the other logs not written for 30 days   |
 | Per-PR state            | `$PR_SHEPHERD_STATE_DIR/<owner>/<repo>/<pr>/` — `ready-since.txt`, `ready-receipt.json`, `seen/`, stall and fix-attempt files. List with `pr-shepherd admin clean current --dry-run` |
 | State directory default | See [configuration.md](configuration.md#environment-variables)                                                                                                                       |
 | API usage per command   | `--verbose` (Markdown `## GitHub API usage`, JSON `apiUsage`)                                                                                                                        |
