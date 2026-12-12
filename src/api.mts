@@ -35,6 +35,7 @@ import {
   type ApplyQueueRemovalResult,
 } from "./commands/apply-queue-removal.mts";
 import { runReadOnly, runWithExecutionCwd } from "./execution-context.mts";
+import { migrateStateCasing } from "./state/repo-casing.mts";
 import { loadConfig } from "./config/load.mts";
 import {
   parsePrReference,
@@ -281,6 +282,8 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
     return runWithExecutionCwd(cwd, async () => {
       loadConfig();
       loadGithubApps();
+      // Before any state access: resolving a state path no longer moves older casings (issue 979).
+      migrateStateCasing();
       return runWithAuthScope(() => transportRunner(work, input?.transport));
     });
   }

@@ -34,6 +34,7 @@ import { handleWatchStatus } from "./cli/watch-status-handler.mts";
 import { handleCheckBlocker } from "./cli/check-blocker-handler.mts";
 import { handleQueueRemoval } from "./cli/queue-removal-handler.mts";
 import { setupLog } from "./log/setup.mts";
+import { migrateStateCasing } from "./state/repo-casing.mts";
 import { handleApplyMerge } from "./cli/apply-merge-handler.mts";
 import { getLocalHeadSha } from "./commands/suggestion-patch-git.mts";
 import { extractTransportArgs } from "./cli/transport-args.mts";
@@ -147,6 +148,10 @@ async function dispatch(argv: string[]): Promise<void> {
 async function dispatchLogged(argv: string[]): Promise<void> {
   const args = argv.slice(2);
   const subcommand = args[0];
+
+  // Move state from older casings before anything reads state or creates the log's folder (issue
+  // 979). `admin clean` runs the move itself, after it parses `--dry-run`, which moves nothing.
+  if (!(subcommand === "admin" && args[1] === "clean")) migrateStateCasing();
 
   // Initialize the per-worktree log and install a stdout tee.
   await setupLog(argv);

@@ -1,7 +1,7 @@
 import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRepoStateDir, resolveStateBase } from "../state/base.mts";
-import { adoptAllMixedCaseRepoDirs } from "../state/repo-casing.mts";
+import { adoptAllMixedCaseRepoDirs, listMixedCaseRepoDirs } from "../state/repo-casing.mts";
 import {
   isMergeRequestFile,
   removeMergeRequestUnderLock,
@@ -37,6 +37,11 @@ export interface CleanResult {
   deleted: string[];
   /** Target path when it did not exist. */
   skipped: string[];
+  /**
+   * Dry run only: older-casing state folders a real run first moves into their lowercase paths,
+   * which can change what it removes (issue 979). Omitted when there are none.
+   */
+  casingMoves?: string[];
   error?: string;
 }
 
@@ -44,8 +49,10 @@ export async function runClean(opts: CleanOptions): Promise<CleanResult> {
   const dryRun = opts.dryRun ?? false;
   const rawBase = resolveStateBase();
   const base = await realpath(rawBase).catch(() => rawBase);
-  // Settle older casings first: planning resolves each PR's state path, which would move them.
-  if (opts.variant === "all") adoptAllMixedCaseRepoDirs(rawBase);
+  // Settle older casings before planning, so the plan sees the folders where they end up. A dry
+  // run moves nothing and lists them instead.
+  const casingMoves = dryRun ? listMixedCaseRepoDirs(rawBase) : [];
+  if (!dryRun) adoptAllMixedCaseRepoDirs(rawBase);
 
   let target: string;
   try {
@@ -71,6 +78,7 @@ export async function runClean(opts: CleanOptions): Promise<CleanResult> {
     target,
     deleted: [],
     skipped: [],
+    ...(casingMoves.length > 0 && { casingMoves }),
     ...fields,
   });
 

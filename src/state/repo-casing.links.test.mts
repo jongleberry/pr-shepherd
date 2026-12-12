@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRepoStateDir } from "./base.mts";
+import { migrateStateCasing } from "./repo-casing.mts";
 
 vi.mock("node:fs", async (original) => {
   const actual = await original<typeof import("node:fs")>();
@@ -33,6 +34,7 @@ describe("older casings that are links", () => {
     await writeFile(join(root, "elsewhere", "Widgets", "7", "marker"), "not state");
     await symlink(join(root, "elsewhere"), join(base, "Acme"));
 
+    migrateStateCasing();
     const dir = resolveRepoStateDir({ owner: "acme", repo: "widgets" });
 
     expect(await readdir(dir)).toEqual(["42"]);
@@ -51,6 +53,7 @@ describe("older casings that are links", () => {
         ? statSync(path, options)
         : realLstat(path, options)) as typeof fs.lstatSync);
 
+    migrateStateCasing();
     const dir = resolveRepoStateDir({ owner: "acme", repo: "widgets" });
 
     expect(await readdir(dir)).toEqual(["42"]);

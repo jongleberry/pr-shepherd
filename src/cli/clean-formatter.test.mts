@@ -107,4 +107,18 @@ describe("formatCleanResult", () => {
     expect(result).toContain("## Cleaned");
     expect(result).toContain("Removed 0 item(s)");
   });
+
+  it("lists the older casings a real run moves first, even when the dry run finds nothing", () => {
+    const casingMoves = ["/state/Owner/Repo"];
+    const note =
+      "A real run first moves state from older casings into their lowercase paths, so it can remove more than this lists:\n- /state/Owner/Repo";
+    const common = { ok: true, variant: "pr", dryRun: true, base, target, casingMoves } as const;
+
+    expect(formatCleanResult({ ...common, deleted: [], skipped: [target] })).toBe(
+      `Nothing to clean (dry-run) — ${target} does not exist.\n\n${note}`,
+    );
+    expect(formatCleanResult({ ...common, deleted: [`${target}/seen`], skipped: [] })).toBe(
+      `## Would clean\n\n- ${target}/seen\n\nWould remove 1 item(s) under ${target}\n\n${note}`,
+    );
+  });
 });

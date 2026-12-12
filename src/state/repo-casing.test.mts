@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir, rm, utimes, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { resolvePrStatePath, resolveRepoStateDir } from "./base.mts";
 import { runReadOnly } from "../execution-context.mts";
+import { listMixedCaseRepoDirs, migrateStateCasing } from "./repo-casing.mts";
 import { caseSensitiveFs } from "../../test-helpers/state/case-sensitive-fs.mts";
 
 let base: string;
@@ -44,33 +45,42 @@ describe("state paths ignore the PR reference's casing", () => {
   });
 });
 
+/** The explicit migration, then the lowercase path it moved state into. */
+function migrate(key: { owner: string; repo: string }): string {
+  migrateStateCasing();
+  return resolveRepoStateDir(key);
+}
+
 describe.skipIf(!caseSensitiveFs)("moving mixed-case state on a case-sensitive filesystem", () => {
   it("moves a mixed-case directory to the lowercase path and removes its empty owner", async () => {
     await seed("Acme", "Widgets", "kept");
 
-    const dir = resolveRepoStateDir({ owner: "acme", repo: "widgets" });
+    const dir = migrate({ owner: "acme", repo: "widgets" });
 
     expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("kept");
     expect(await readdir(base)).toEqual(["acme"]);
   });
 
-  it("moves the newest casing's state in and sets older copies aside", async () => {
+  it("moves the newest casing's state in, sets older copies aside, and moves every repository", async () => {
     await seed("Acme", "Widgets", "older", new Date(Date.now() - 60_000));
     await seed("ACME", "widgets", "newer");
     await seed("Acme", "Gadgets", "other repository");
 
-    const dir = resolveRepoStateDir({ owner: "Acme", repo: "WIDGETS" });
+    const dir = migrate({ owner: "Acme", repo: "WIDGETS" });
 
     expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("newer");
     expect(await readFile(join(dir, await superseded(dir), "marker"), "utf8")).toBe("older");
-    expect(await readdir(join(base, "Acme"))).toEqual(["Gadgets"]);
+    expect(await readFile(join(base, "acme", "gadgets", "42", "marker"), "utf8")).toBe(
+      "other repository",
+    );
+    expect(await readdir(base)).toEqual(["acme"]);
   });
 
   it("keeps the lowercase directory's own state and sets another casing's copy aside", async () => {
     await seed("acme", "widgets", "current");
     await seed("Acme", "Widgets", "split");
 
-    const dir = resolveRepoStateDir({ owner: "Acme", repo: "Widgets" });
+    const dir = migrate({ owner: "Acme", repo: "Widgets" });
 
     expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("current");
     expect(await readFile(join(dir, await superseded(dir), "marker"), "utf8")).toBe("split");
@@ -82,7 +92,7 @@ describe.skipIf(!caseSensitiveFs)("moving mixed-case state on a case-sensitive f
     await mkdir(join(base, "Acme", "Widgets", "7"), { recursive: true });
     await writeFile(join(base, "Acme", "Widgets", "7", "marker"), "only under the other casing");
 
-    const dir = resolveRepoStateDir({ owner: "acme", repo: "widgets" });
+    const dir = migrate({ owner: "acme", repo: "widgets" });
 
     expect(await readFile(join(dir, "7", "marker"), "utf8")).toBe("only under the other casing");
     expect(await readdir(base)).toEqual(["acme"]);
@@ -92,7 +102,7 @@ describe.skipIf(!caseSensitiveFs)("moving mixed-case state on a case-sensitive f
     await seed("Acme", "Widgets", "kept");
     await writeFile(join(base, "acme"), "a file where the owner directory would go");
 
-    resolveRepoStateDir({ owner: "acme", repo: "widgets" });
+    migrateStateCasing();
 
     expect(await readFile(join(base, "Acme", "Widgets", "42", "marker"), "utf8")).toBe("kept");
   });
@@ -110,8 +120,42 @@ describe("state paths without a move", () => {
   it("moves nothing inside a read-only scope", async () => {
     await seed("Acme", "Widgets", "kept");
 
-    runReadOnly(() => resolveRepoStateDir({ owner: "acme", repo: "widgets" }));
+    runReadOnly(() => migrateStateCasing());
 
     expect(await readdir(base)).toEqual(["Acme"]);
+  });
+
+  // Issue 979: resolving a path only computes it; the migration is a separate, explicit step.
+  it("moves nothing when a path is resolved", async () => {
+    await seed("Acme", "Widgets", "kept");
+
+    expect(resolveRepoStateDir({ owner: "Acme", repo: "Widgets" })).toBe(
+      join(base, "acme", "widgets"),
+    );
+
+    expect(await readdir(base)).toEqual(["Acme"]);
+  });
+
+  it("migrates a state base once per process", async () => {
+    migrateStateCasing();
+    await seed("Acme", "Widgets", "written after the migration ran");
+
+    migrateStateCasing();
+
+    expect(await readdir(base)).toEqual(["Acme"]);
+  });
+});
+
+describe.skipIf(!caseSensitiveFs)("listing mixed-case state for a dry run", () => {
+  it("lists each older casing the migration would move, and moves nothing", async () => {
+    await seed("acme", "widgets", "current");
+    await seed("Acme", "Widgets", "split");
+    await seed("ACME", "Gadgets", "other repository");
+
+    expect(listMixedCaseRepoDirs(base).sort()).toEqual([
+      join(base, "ACME", "Gadgets"),
+      join(base, "Acme", "Widgets"),
+    ]);
+    expect((await readdir(base)).sort()).toEqual(["ACME", "Acme", "acme"]);
   });
 });
