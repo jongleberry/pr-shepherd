@@ -190,6 +190,7 @@ export async function applyResolveOptions(
       { pending: inDraft, refused: [] },
       `Nothing was sent: the earlier replies to ${inDraft.join(", ")} are in this login's pending review on this PR, where only this login can see them.`,
     );
+    addStrandedCleanup(result);
     return result;
   }
   const adopted = [...known.adopted, ...scanned.found];
@@ -226,7 +227,20 @@ export async function applyResolveOptions(
       `GitHub added the replies to ${landing.pending.join(", ")} to this login's pending review on this PR, where only this login can see them.`,
     );
 
+  addStrandedCleanup(result);
   return result;
+}
+
+/** One optional numbered step per stranded reply: the command that deletes it (issue 967). */
+function addStrandedCleanup(result: ResolveResult): void {
+  if (!result.strandedReplies?.length) return;
+  result.instructions = [
+    ...(result.instructions ?? []),
+    ...result.strandedReplies.map(
+      ({ threadId, commentId }) =>
+        `Optional: delete the stranded copy \`${commentId}\` on \`${threadId}\`, which only this login can see: \`gh api graphql -f query='mutation { deletePullRequestReviewComment(input: { id: "${commentId}" }) { clientMutationId } }'\``,
+    ),
+  ];
 }
 
 /** Stop the batch and hand the PR to the user: replies met this login's pending review. */

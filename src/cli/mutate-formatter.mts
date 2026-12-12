@@ -42,10 +42,7 @@ export function formatMutateResult(result: ResolveResult): string {
   if (result.strandedReplies?.length)
     lines.push(
       `Stranded replies (pending outside any pending review: only this login sees them, and nothing can publish them):\n${result.strandedReplies
-        .map(
-          (s) =>
-            `  - thread \`${s.threadId}\`: comment \`${s.commentId}\`; to delete it, run \`gh api graphql -f query='mutation { deletePullRequestReviewComment(input: { id: "${s.commentId}" }) { clientMutationId } }'\``,
-        )
+        .map((s) => `  - thread \`${s.threadId}\`: comment \`${s.commentId}\``)
         .join("\n")}`,
     );
   const rateLimit = formatRateLimit(result);

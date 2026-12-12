@@ -98,6 +98,9 @@ describe("a reply GitHub leaves pending outside any pending review", () => {
     expect(result.errors).toEqual([
       "PRRT_a: GitHub left the reply `PRRC_p0` pending outside any pending review, where only this login can see it; rerun apply review for this thread to post it again.",
     ]);
+    expect(result.instructions).toEqual([
+      "Optional: delete the stranded copy `PRRC_p0` on `PRRT_a`, which only this login can see: `gh api graphql -f query='mutation { deletePullRequestReviewComment(input: { id: \"PRRC_p0\" }) { clientMutationId } }'`",
+    ]);
   });
 
   it("records no uncertain outcome, so the next run sends the reply again", async () => {
