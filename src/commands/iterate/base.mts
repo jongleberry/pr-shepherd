@@ -9,7 +9,7 @@ import {
 
 export function buildIterateBase(
   report: ShepherdReport,
-  readyState: { shouldCancel: boolean; remainingSeconds: number },
+  readyState: { isReady: boolean; shouldCancel: boolean; remainingSeconds: number },
 ): IterateResultBase {
   const ruleAutoResolve = ruleAutoResolveFromReport(report);
   return {
@@ -29,7 +29,9 @@ export function buildIterateBase(
     blockingBotReviewInProgress: report.mergeStatus.blockingBotReviewInProgress,
     isDraft: report.mergeStatus.isDraft,
     shouldCancel: readyState.shouldCancel,
-    remainingSeconds: readyState.remainingSeconds,
+    // A countdown runs only in a clean ready state; elsewhere the helper still reports the full
+    // delay, which no reader should take for a running timer (issue 970).
+    remainingSeconds: readyState.isReady ? readyState.remainingSeconds : 0,
     summary: buildSummary(report),
     baseBranch: report.baseBranch,
     branchProtection: report.branchProtection,

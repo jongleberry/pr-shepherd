@@ -4,7 +4,7 @@
 **blockingBotReviewInProgress**
 **nextCheck** `2024-05-15T19:57:00Z` · in 3020s · reason `safety-net`
 
-WAIT: 600s until auto-cancel
+WAIT: no checks reported
 
 ## Instructions
 

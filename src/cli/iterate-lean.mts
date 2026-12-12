@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
 import type { IterateResult } from "../types.mts";
-import { adaptIterateLog, buildSimpleIterateInstructions } from "./iterate-instructions.mts";
+import { buildSimpleIterateInstructions } from "./iterate-instructions.mts";
 import { projectRuleAutoResolve } from "../commands/rule-auto-resolve-format.mts";
 import { projectEditedComments } from "./edited-comments-format.mts";
 import { projectMergeRequirements } from "../merge-status/requirements-format.mts";
@@ -133,7 +133,7 @@ export function projectIterateLean(
     case "ready":
       return {
         ...base,
-        log: adaptIterateLog(result.log),
+        log: result.log,
         instructions: simpleInstructions(result),
       };
     case "wait":
@@ -143,20 +143,20 @@ export function projectIterateLean(
         ...(result.deferredWork && {
           deferredWork: nonZeroCounts(result.deferredWork),
         }),
-        log: adaptIterateLog(result.log),
+        log: result.log,
         instructions: simpleInstructions(result),
       };
     case "cancel":
       return {
         ...base,
         reason: result.reason,
-        log: adaptIterateLog(result.log),
+        log: result.log,
       };
     case "mark_ready":
       // drop markedReady — always true, redundant with action discriminator
       return {
         ...base,
-        log: adaptIterateLog(result.log),
+        log: result.log,
         instructions: simpleInstructions(result),
       };
     case "merge":

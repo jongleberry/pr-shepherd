@@ -137,10 +137,6 @@ export function buildSimpleIterateInstructions(
   }
 }
 
-export function adaptIterateLog(log: string): string {
-  return log.replace(/\s+—\s+\d+s until auto-cancel/g, "");
-}
-
 export function numberInstructions(instructions: string[]): string {
   return instructions.map((instruction, i) => `${i + 1}. ${instruction}`).join("\n");
 }

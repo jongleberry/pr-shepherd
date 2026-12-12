@@ -1,7 +1,6 @@
 # PR #42 [WAIT]
 
 **status** `READY` · **repo** `owner/repo`
-**remainingSeconds** 600
 **transport** `rest`
 
 ## Unavailable transport fields
@@ -12,7 +11,7 @@
 - `mergeQueue`: REST does not expose queue membership, entry or removal history
 **nextCheck** `2024-05-15T19:57:00Z` · in 3020s · reason `safety-net`
 
-WAIT: 600s until auto-cancel
+WAIT: no checks reported
 
 ## Instructions
 

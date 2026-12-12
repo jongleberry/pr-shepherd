@@ -9,7 +9,7 @@ import { markReadyIfAuthorized } from "./mark-ready.mts";
 import { runWithGithubTransport } from "../../github/transport.mts";
 
 registerIterateHooks();
-const ready = { shouldCancel: true, remainingSeconds: 0 };
+const ready = { isReady: true, shouldCancel: true, remainingSeconds: 0 };
 
 describe("transport-aware ready state routing", () => {
   it("does not invent direct merge policy when REST branch rules are unavailable", () => {

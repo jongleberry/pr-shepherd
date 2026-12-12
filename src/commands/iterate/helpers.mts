@@ -129,7 +129,7 @@ export function buildActiveChecks(report: ShepherdReport): ActiveCheck[] {
 }
 
 export function buildWaitLog(base: IterateResultBase): string {
-  const { summary, remainingSeconds } = base;
+  const { summary } = base;
   // Zero counts are trivial defaults; the line keeps whichever count is non-zero.
   const counts = [
     ...(summary.passing > 0 ? [`${summary.passing} passing`] : []),
@@ -161,10 +161,6 @@ export function buildWaitLog(base: IterateResultBase): string {
     case "UNSTABLE":
       parts.push("some checks are unstable");
       break;
-  }
-
-  if (remainingSeconds > 0) {
-    parts.push(`${remainingSeconds}s until auto-cancel`);
   }
 
   if (parts.length > 0) return `WAIT: ${parts.join(" — ")}`;
