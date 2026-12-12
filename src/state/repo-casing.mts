@@ -4,6 +4,7 @@
  * for, such as `Acme/Widgets`. The first writing call for a repository in a process moves such
  * state to the lowercase path, so its seen markers, ready-delay and merge records carry over.
  */
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, renameSync, rmdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { mkdirSyncGuarded as mkdirSync } from "./guarded-fs.mts";
@@ -14,10 +15,10 @@ const checked = new Set<string>();
 
 /**
  * Move each entry of a mixed-case folder for `owner/repo` (both already lowercase), such as a PR's
- * state folder, into the lowercase path when that path lacks it, newest folder first. An entry
- * the lowercase path already has stays where it is; `admin clean all` removes it. Emptied folders
- * are removed. Best effort: a race with another process or a failed move leaves that entry where
- * it was.
+ * state folder, into the lowercase path, newest folder first. An entry the lowercase path already
+ * has is moved in as `<entry>.superseded-<id>`: nothing reads it, `admin clean repo` removes it,
+ * and no later run can move it back over state that was cleaned. Emptied folders are removed.
+ * Best effort: a race with another process or a failed move leaves that entry where it was.
  */
 export function adoptMixedCaseRepoDir(base: string, owner: string, repo: string): void {
   const target = join(base, owner, repo);
@@ -25,16 +26,22 @@ export function adoptMixedCaseRepoDir(base: string, owner: string, repo: string)
   checked.add(target);
   const variants = mixedCaseVariants(base, owner, repo);
   if (variants.length === 0) return;
+  let lowercase: { dev: number; ino: number };
   try {
     mkdirSync(target, { recursive: true });
+    lowercase = statSync(target);
   } catch {
     return;
   }
   for (const variant of variants) {
+    // On a case-insensitive filesystem another casing names the lowercase folder itself.
+    if (variant.dev === lowercase.dev && variant.ino === lowercase.ino) continue;
     for (const entry of namesIn(variant.repo)) {
-      if (existsSync(join(target, entry))) continue;
+      const name = existsSync(join(target, entry))
+        ? `${entry}.superseded-${randomUUID().slice(0, 8)}`
+        : entry;
       try {
-        renameSync(join(variant.repo, entry), join(target, entry));
+        renameSync(join(variant.repo, entry), join(target, name));
       } catch {
         // Another process moved it first, or the move failed; the entry stays.
       }
@@ -50,20 +57,38 @@ export function adoptMixedCaseRepoDir(base: string, owner: string, repo: string)
   }
 }
 
+/**
+ * Run the move for every mixed-case repository folder under `base`, so a full `admin clean`
+ * plans what it removes after the folders settle, not while resolving the paths it found.
+ */
+export function adoptAllMixedCaseRepoDirs(base: string): void {
+  for (const owner of namesIn(base))
+    for (const repo of namesIn(join(base, owner)))
+      if (owner !== owner.toLowerCase() || repo !== repo.toLowerCase())
+        adoptMixedCaseRepoDir(base, owner.toLowerCase(), repo.toLowerCase());
+}
+
 /** The other casings of `owner/repo`, newest first. */
 function mixedCaseVariants(
   base: string,
   owner: string,
   repo: string,
-): { owner: string; repo: string }[] {
-  const found: { owner: string; repo: string; modified: number }[] = [];
+): { owner: string; repo: string; dev: number; ino: number }[] {
+  const found: { owner: string; repo: string; dev: number; ino: number; modified: number }[] = [];
   for (const ownerName of namesIn(base).filter((name) => name.toLowerCase() === owner)) {
     const ownerDir = join(base, ownerName);
     for (const repoName of namesIn(ownerDir).filter((name) => name.toLowerCase() === repo)) {
       if (ownerName === owner && repoName === repo) continue;
       const path = join(ownerDir, repoName);
-      const modified = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
-      if (modified !== undefined) found.push({ owner: ownerDir, repo: path, modified });
+      const stats = statSync(path, { throwIfNoEntry: false });
+      if (stats !== undefined)
+        found.push({
+          owner: ownerDir,
+          repo: path,
+          dev: stats.dev,
+          ino: stats.ino,
+          modified: stats.mtimeMs,
+        });
     }
   }
   return found.sort((a, b) => b.modified - a.modified);

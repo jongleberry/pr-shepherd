@@ -1,20 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { mkdir, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, readdir, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolvePrStatePath, resolveRepoStateDir } from "./base.mts";
 import { runReadOnly } from "../execution-context.mts";
-
-/** A case-insensitive filesystem (the macOS default) cannot hold two casings of one folder. */
-const caseSensitive = (() => {
-  const probe = mkdtempSync(join(tmpdir(), "shepherd-case-probe-"));
-  writeFileSync(join(probe, "Probe"), "");
-  const sensitive = !existsSync(join(probe, "probe"));
-  rmSync(probe, { recursive: true, force: true });
-  return sensitive;
-})();
+import { caseSensitiveFs } from "../../test-helpers/state/case-sensitive-fs.mts";
 
 let base: string;
 
@@ -36,6 +26,13 @@ async function seed(owner: string, repo: string, marker: string, modified?: Date
   if (modified) await utimes(join(base, owner, repo), modified, modified);
 }
 
+/** The one `42.superseded-<id>` entry in `dir`. */
+async function superseded(dir: string): Promise<string> {
+  const names = (await readdir(dir)).filter((name) => name.startsWith("42.superseded-"));
+  expect(names).toHaveLength(1);
+  return names[0]!;
+}
+
 describe("state paths ignore the PR reference's casing", () => {
   it("gives every casing of one repository the same lowercase directory", () => {
     expect(resolvePrStatePath({ owner: "Acme", repo: "Widgets", pr: 42 }, "seen")).toBe(
@@ -47,7 +44,7 @@ describe("state paths ignore the PR reference's casing", () => {
   });
 });
 
-describe.skipIf(!caseSensitive)("moving mixed-case state on a case-sensitive filesystem", () => {
+describe.skipIf(!caseSensitiveFs)("moving mixed-case state on a case-sensitive filesystem", () => {
   it("moves a mixed-case directory to the lowercase path and removes its empty owner", async () => {
     await seed("Acme", "Widgets", "kept");
 
@@ -57,7 +54,7 @@ describe.skipIf(!caseSensitive)("moving mixed-case state on a case-sensitive fil
     expect(await readdir(base)).toEqual(["acme"]);
   });
 
-  it("moves the newest of several casings and leaves the others", async () => {
+  it("moves the newest casing's state in and sets older copies aside", async () => {
     await seed("Acme", "Widgets", "older", new Date(Date.now() - 60_000));
     await seed("ACME", "widgets", "newer");
     await seed("Acme", "Gadgets", "other repository");
@@ -65,18 +62,19 @@ describe.skipIf(!caseSensitive)("moving mixed-case state on a case-sensitive fil
     const dir = resolveRepoStateDir({ owner: "Acme", repo: "WIDGETS" });
 
     expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("newer");
-    expect(await readFile(join(base, "Acme", "Widgets", "42", "marker"), "utf8")).toBe("older");
-    expect(await readdir(join(base, "Acme"))).toEqual(["Gadgets", "Widgets"]);
+    expect(await readFile(join(dir, await superseded(dir), "marker"), "utf8")).toBe("older");
+    expect(await readdir(join(base, "Acme"))).toEqual(["Gadgets"]);
   });
 
-  it("keeps the lowercase directory's own state over another casing's", async () => {
+  it("keeps the lowercase directory's own state and sets another casing's copy aside", async () => {
     await seed("acme", "widgets", "current");
     await seed("Acme", "Widgets", "split");
 
     const dir = resolveRepoStateDir({ owner: "Acme", repo: "Widgets" });
 
     expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("current");
-    expect(await readFile(join(base, "Acme", "Widgets", "42", "marker"), "utf8")).toBe("split");
+    expect(await readFile(join(dir, await superseded(dir), "marker"), "utf8")).toBe("split");
+    expect(await readdir(base)).toEqual(["acme"]);
   });
 
   it("moves the state of a split repository that the lowercase directory lacks", async () => {
@@ -107,6 +105,16 @@ describe("state paths without a move", () => {
     expect(resolveRepoStateDir({ owner: "Acme", repo: "Widgets" })).toBe(
       join(base, "missing", "acme", "widgets"),
     );
+  });
+
+  it("moves nothing out of another name for the lowercase folder itself", async () => {
+    await seed("acme", "widgets", "kept");
+    await symlink(join(base, "acme"), join(base, "Acme"));
+
+    const dir = resolveRepoStateDir({ owner: "acme", repo: "widgets" });
+
+    expect(await readdir(dir)).toEqual(["42"]);
+    expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("kept");
   });
 
   it("moves nothing inside a read-only scope", async () => {
