@@ -5,7 +5,15 @@
  * state to the lowercase path, so its seen markers, ready-delay and merge records carry over.
  */
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, readdirSync, renameSync, rmdirSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  type Stats,
+} from "node:fs";
 import { join } from "node:path";
 import { mkdirSyncGuarded as mkdirSync } from "./guarded-fs.mts";
 import { isReadOnly } from "../execution-context.mts";
@@ -84,7 +92,7 @@ function mixedCaseVariants(
     for (const repoName of namesIn(ownerDir).filter((name) => name.toLowerCase() === repo)) {
       if (ownerName === owner && repoName === repo) continue;
       const path = join(ownerDir, repoName);
-      const stats = lstatSync(path, { throwIfNoEntry: false });
+      const stats = inspect(path);
       if (stats?.isDirectory())
         found.push({
           owner: ownerDir,
@@ -99,7 +107,16 @@ function mixedCaseVariants(
 }
 
 function isRealDirectory(path: string): boolean {
-  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+  return inspect(path)?.isDirectory() === true;
+}
+
+/** The folder itself, not a link's target; undefined when it cannot be read, which leaves it alone. */
+function inspect(path: string): Stats | undefined {
+  try {
+    return lstatSync(path);
+  } catch {
+    return undefined;
+  }
 }
 
 function namesIn(directory: string): string[] {

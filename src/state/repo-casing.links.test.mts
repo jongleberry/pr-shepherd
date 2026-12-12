@@ -57,3 +57,20 @@ describe("older casings that are links", () => {
     expect(await readFile(join(dir, "42", "marker"), "utf8")).toBe("kept");
   });
 });
+
+describe("an older casing that cannot be inspected", () => {
+  it("is left alone, and the path still resolves", async () => {
+    await mkdir(join(base, "Acme", "Widgets", "7"), { recursive: true });
+    const { lstatSync: realLstat } = await vi.importActual<typeof import("node:fs")>("node:fs");
+    vi.mocked(fs.lstatSync).mockImplementation(((path: string, options?: object) => {
+      if (String(path).startsWith(join(base, "Acme", "Widgets")))
+        throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+      return realLstat(path, options);
+    }) as typeof fs.lstatSync);
+
+    expect(resolveRepoStateDir({ owner: "acme", repo: "widgets" })).toBe(
+      join(base, "acme", "widgets"),
+    );
+    expect(await readdir(join(base, "Acme", "Widgets"))).toEqual(["7"]);
+  });
+});
