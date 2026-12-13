@@ -3,6 +3,7 @@ import type { MergeRequestRecord } from "../state/merge-request.mts";
 import { sameMergeOptions } from "./apply-merge-options.mts";
 import type { StaleStatus } from "./apply-merge-stale.mts";
 import { supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
+import { isReplaceableRequest } from "../state/merge-request-replaceable.mts";
 
 /** What GitHub and local state say about the recorded request, read before deciding. */
 export interface PriorFacts {
@@ -70,18 +71,11 @@ export function decidePriorRequest(
       : { kind: "refuse-stale", reason: "has an unreadable status" };
   }
   if (facts.staleStatus) return { kind: "refuse-stale", reason: staleReasons[facts.staleStatus] };
-  if (!existing.uncertain) {
-    const status = existing.response?.status;
-    if (status === "failed" && !sameMergeOptions(existing.options, options))
-      return { kind: "replace" };
-    // The queue binds an entry to its head, so a head change or an acknowledged removal leaves
-    // no live entry.
-    if (
-      status === "enqueued" &&
-      (facts.removalAcknowledged || existing.options.requireSha !== options.requireSha)
-    )
-      return { kind: "replace" };
-  }
+  // A failure with the same options replays its outcome rather than resubmitting.
+  const replays =
+    existing.response?.status === "failed" && sameMergeOptions(existing.options, options);
+  if (!replays && isReplaceableRequest(existing, options.requireSha, facts.removalAcknowledged))
+    return { kind: "replace" };
   return sameMergeOptions(existing.options, options)
     ? { kind: "existing" }
     : { kind: "refuse-options" };

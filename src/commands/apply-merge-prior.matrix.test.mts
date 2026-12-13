@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decidePriorRequest } from "./apply-merge-prior-rule.mts";
+import { isReplaceableRequest } from "../state/merge-request-replaceable.mts";
 import type { StaleStatus } from "./apply-merge-stale.mts";
 import { sameMergeOptions } from "./apply-merge-options.mts";
 import {
@@ -53,6 +54,8 @@ describe("decidePriorRequest over every combination", () => {
     if (decision.kind === "replace") {
       expect(old.uncertain).toBeUndefined();
       expect(["failed", "enqueued"]).toContain(old.response?.status);
+      // The locked claim accepts every replacement the rule decides on.
+      expect(isReplaceableRequest(old, options.requireSha, c.facts.removalAcknowledged)).toBe(true);
     }
     if (decision.kind === "supersede") {
       expect(staleStatus).toBe("unreadable");

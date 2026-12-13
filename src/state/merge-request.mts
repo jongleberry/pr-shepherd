@@ -1,4 +1,5 @@
 import { assertValidStackHeads } from "./merge-request-stack-heads.mts";
+import { isReplaceableRequest } from "./merge-request-replaceable.mts";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { link, mkdir, rename, unlink, writeFile } from "./guarded-fs.mts";
@@ -129,15 +130,7 @@ export async function replaceFailedMergeRequest(
   next: MergeRequestRecord,
   removalAcknowledged = false,
 ): Promise<boolean> {
-  if (
-    previous.uncertain ||
-    (previous.response?.status !== "failed" &&
-      !(
-        previous.response?.status === "enqueued" &&
-        (removalAcknowledged || previous.options.requireSha !== next.options.requireSha)
-      ))
-  )
-    return false;
+  if (!isReplaceableRequest(previous, next.options.requireSha, removalAcknowledged)) return false;
   const stem = resolvePrStatePath(key, `merge-async-successor-${mergeRequestGeneration(previous)}`);
   const candidate = { ...next, replacementToken: randomUUID() };
   const source = `${stem}-${candidate.replacementToken}.json`;
