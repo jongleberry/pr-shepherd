@@ -21,6 +21,8 @@ The app answers only requests whose answer does not depend on who is asking. Eve
 | GraphQL query that selects no viewer-relative field       | App              |
 | GraphQL mutation, or a document with any `viewer…` token  | Your token chain |
 
+Two repository `GET`s stay on your token chain. GitHub refuses the status of an asynchronous merge request (`GET …/pulls/{pr}/merge-async/{uuid}`) to an installation with `403 Resource not accessible by integration`. The canonical-name lookup for a repository inferred from `origin` stays there too, because the app is chosen by the old owner's name.
+
 A GraphQL document is viewer-relative when, after comments are stripped, it contains a word starting with `viewer` (`viewer {`, `viewerCan*`, `viewerDidAuthor`, `viewerPermission`, `viewerLatestReview`) or a `…ByViewer` field. Shepherd decides from the document text at request time.
 
 In practice the app absorbs CI and check pages, check annotations, Actions jobs and logs, ruleset and merge-policy reads, base-behind compares, PR body and head SHA reads, the REST change detectors that make idle waits cheap, and the per-tick `BatchPr` data read.

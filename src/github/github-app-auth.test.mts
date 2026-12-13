@@ -12,6 +12,7 @@ import { summarizeApiTelemetry, withApiTelemetryScope } from "./api-telemetry.mt
 import { runWithAuthScope, setAuthTarget } from "./auth-target.mts";
 import { _resetTokenCache, credentialFingerprint, makeAuthHeaders } from "./http-auth.mts";
 import { graphql, rest, restText } from "./http.mts";
+import { getRestMerge } from "./rest-merge.mts";
 import { formatApiUsage } from "../cli/api-usage-formatter.mts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -141,6 +142,18 @@ describe("GitHub App credentials", () => {
     });
 
     expect(new Set(apiCalls().map((call) => call.auth))).toEqual(new Set(["Bearer user-token"]));
+    expect(state.calls.some((call) => call.url.includes("/app/"))).toBe(false);
+  });
+
+  it("reads an asynchronous merge's status with the user token, which GitHub refuses to an app", async () => {
+    const uuid = "331b7802-e360-4548-8da1-65852a756409";
+    route({
+      [`GET /repos/acme/widgets/pulls/1/merge-async/${uuid}`]: () =>
+        json(200, { status: "pending", details: { message: "Merge request enqueued.", uuid } }),
+    });
+    await runWithAuthScope(() => getRestMerge({ owner: "acme", name: "widgets" }, 1, uuid));
+
+    expect(apiCalls().map((call) => call.auth)).toEqual(["Bearer user-token"]);
     expect(state.calls.some((call) => call.url.includes("/app/"))).toBe(false);
   });
 
