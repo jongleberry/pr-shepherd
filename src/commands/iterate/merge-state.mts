@@ -164,7 +164,7 @@ export async function handleActiveMergeState(input: {
   /** False on internal debounce preview ticks, which must not write follow-up markers. */
   persistState?: boolean;
 }): Promise<IterateResult | null> {
-  const { enabled, active, base, report, stallKey } = input;
+  const { enabled, active, base, report, stallKey, persistState = true } = input;
   const inQueue = report.mergeQueue?.inQueue === true;
   if (enabled && active) {
     await clearStallState(stallKey);
@@ -196,5 +196,5 @@ export async function handleActiveMergeState(input: {
   )
     return null;
   await clearStallState(stallKey);
-  return planQueueRemoval({ base, report, stallKey, persistState: input.persistState !== false });
+  return planQueueRemoval({ base, report, stallKey, merge: enabled === true, persistState });
 }

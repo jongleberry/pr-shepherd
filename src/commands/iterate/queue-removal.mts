@@ -29,7 +29,11 @@ function buildQueueRemovalInstructions(report: ShepherdReport): string[] {
   ];
 }
 
-function escalateResult(base: IterateResultBase, report: ShepherdReport): IterateResult {
+function escalateResult(
+  base: IterateResultBase,
+  report: ShepherdReport,
+  merge: boolean,
+): IterateResult {
   const removal = report.mergeQueue!.latestRemoval!;
   const escalateBase = {
     triggers: ["merge-queue-removed" as const],
@@ -48,7 +52,7 @@ function escalateResult(base: IterateResultBase, report: ShepherdReport): Iterat
     escalate: {
       ...escalateBase,
       humanMessage: buildEscalateHumanMessage(escalateBase, formatPrUrl(report.repo, report.pr), {
-        merge: true,
+        merge,
       }),
     },
   };
@@ -63,17 +67,20 @@ export async function planQueueRemoval(input: {
   base: IterateResultBase;
   report: ShepherdReport;
   stallKey: StateKey;
+  /** The session's own `--merge`; a stack child session resumes without it. */
+  merge: boolean;
   /** Internal preview ticks must not consume the one investigation tick. */
   persistState: boolean;
 }): Promise<IterateResult> {
-  const { base, report, stallKey, persistState } = input;
+  const { base, report, stallKey, merge, persistState } = input;
   const removal = report.mergeQueue!.latestRemoval!;
   const signature = queueRemovalSignature({
     headSha: report.headSha ?? "unknown",
     createdAtUnix: removal.createdAtUnix,
     ...(removal.beforeCommitOid && { beforeCommitOid: removal.beforeCommitOid }),
   });
-  if (await readQueueRemovalFollowUp(stallKey, signature)) return escalateResult(base, report);
+  if (await readQueueRemovalFollowUp(stallKey, signature))
+    return escalateResult(base, report, merge);
   // A reused cached report is re-run by the poll before it is shown, so it must not spend the one
   // investigation tick the caller never sees.
   if (persistState && report.fingerprintReused !== true) {
