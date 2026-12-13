@@ -36,6 +36,10 @@ export type { ApproveCommands };
 const NO_PER_LAYER =
   "One command lands every listed layer. Do not merge the layers one at a time with `gh pr merge`, and do not rebase or push between layers; GitHub retargets the remaining layers itself.";
 
+// GitHub's queue can land the lower layers of one stack request and remove the rest (#984).
+const NO_PER_LAYER_QUEUE =
+  "One command queues every listed layer together. Do not merge or queue the layers one at a time with `gh pr merge`, and do not rebase or push between layers; GitHub retargets the remaining layers itself. The merge queue can still land the lower layers and remove the upper ones (raw reasons such as `invalid_merge_commit` or `stack_out_of_order`) with nothing wrong in them. If it does, rerun the stack command: it sends each removed layer to its one-PR session to restack it, then prints one merge for the layers still open.";
+
 /**
  * The merge the requested scope allows, an escalation when the scope cannot be merged safely, or
  * undefined when ordinary shepherding continues. A merge lands its target and every unmerged layer
@@ -189,7 +193,8 @@ function mergeStep(
   });
   if ("unavailable" in plan)
     return { unavailable: plan.unavailable, ...(plan.refresh && { refresh: true as const }) };
+  const together = trunk?.requiresMergeQueue === true ? NO_PER_LAYER_QUEUE : NO_PER_LAYER;
   return {
-    text: `Run \`${renderMergeCommand(plan.command)}\` to request merging ${landing} of native stack #${stack.number}.${left} ${NO_PER_LAYER} If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.${unboundLowerHeadsNote(top, lowers)}`,
+    text: `Run \`${renderMergeCommand(plan.command)}\` to request merging ${landing} of native stack #${stack.number}.${left} ${together} If status is \`pending\`, rerun that command at the configured cadence to resume its UUID. \`enqueued\` is not merged. Shepherd revalidates every open lower layer's READY receipt before submission.${unboundLowerHeadsNote(top, lowers)}`,
   };
 }
