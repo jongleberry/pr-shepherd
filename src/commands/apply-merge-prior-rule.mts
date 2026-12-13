@@ -7,7 +7,8 @@ import { isReplaceableRequest } from "../state/merge-request-replaceable.mts";
 
 /** What GitHub and local state say about the recorded request, read before deciding. */
 export interface PriorFacts {
-  /** Set when a request `pending` for an older head is not known to be finished. */
+  /** Set when a request `pending` for an older head is not known to be finished, or when a same-head
+   * one's terminal status, read after an acknowledged queue removal, could not be recorded. */
   staleStatus?: StaleStatus;
   /** `apply queue-removal` acknowledged a removal of this head after the request was enqueued. */
   removalAcknowledged: boolean;
