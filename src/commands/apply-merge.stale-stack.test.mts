@@ -84,11 +84,22 @@ describe("an unreadable stack request recorded for an older head", () => {
     },
   );
 
-  it("keeps the stale refusal when the new request fails stack validation", async () => {
-    const guard = await movedTopLayer(404, true, false);
-    const result = await applyNext(guard);
+  it("keeps the stale refusal when stack validation refuses the new request", async () => {
+    const guard = await movedTopLayer(404, true);
+    // A guard printed before GitHub retargeted the layer no longer matches the stack.
+    const stale = {
+      ...guard,
+      prefix: [guard.prefix[0]!, { ...guard.prefix[1]!, baseRefName: "user-model" }],
+    };
+    const result = await applyNext(stale);
     expect(result).toMatchObject({ status: "failed", uncertain: true });
     expect(result.details.message).toContain("has an unreadable status");
+    expect(mutations()).toHaveLength(1);
+  });
+
+  it("stops with the read failure when a READY receipt cannot be verified", async () => {
+    const guard = await movedTopLayer(404, true, false);
+    await expect(applyNext(guard)).rejects.toThrow(/could not be verified/);
     expect(mutations()).toHaveLength(1);
   });
 

@@ -68,6 +68,7 @@ export async function validateRestStackMergeReadiness(
     if (receipt.status === "unverified")
       fail(
         `PR #${member.number} READY receipt could not be verified because the GraphQL re-read failed (${receipt.error}); wait for the rate limit or outage to clear, or check API access`,
+        false,
       );
     if (receipt.status === "changed") fail(receipt.message);
     if (receipt.status === "missing")
@@ -160,9 +161,13 @@ function guardMember(member: StackMemberRefs) {
   };
 }
 
-function fail(message: string): never {
-  throw new ShepherdError(
-    `${message}; rerun \`pr-shepherd stack <PR> --merge\` before applying this request`,
-    EXIT.UNAVAILABLE,
-  );
+/** GitHub answered, and the stack is not ready to merge; a read that failed is not one. */
+export class StackNotReadyError extends ShepherdError {}
+
+/** `refusal` false: the check could not be made, because a read it needed failed. */
+function fail(message: string, refusal = true): never {
+  const text = `${message}; rerun \`pr-shepherd stack <PR> --merge\` before applying this request`;
+  throw refusal
+    ? new StackNotReadyError(text, EXIT.UNAVAILABLE)
+    : new ShepherdError(text, EXIT.UNAVAILABLE);
 }
