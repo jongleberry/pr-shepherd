@@ -110,5 +110,12 @@ function restoreSupersededRequest(
     claimId: randomUUID(),
     uuid,
     response,
+    // A stack replacement validated every layer the old request recorded, so its baseline, with
+    // the top layer back on the old head, lets a later run still tell when nothing is left for it.
+    ...(record.stackHeads && {
+      stackHeads: record.stackHeads.map((layer, index, all) =>
+        index === all.length - 1 ? { pr: layer.pr, headRefOid: head } : layer,
+      ),
+    }),
   };
 }

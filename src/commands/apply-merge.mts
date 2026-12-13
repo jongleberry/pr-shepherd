@@ -12,9 +12,9 @@ import { EXIT, ShepherdError } from "../exit-codes.mts";
 import { getCurrentPrNumber, getRepoInfo } from "../github/client.mts";
 import { mergedResponse, readPull } from "./apply-merge-pull.mts";
 import { cachedDefaultMethod, settleSyncMerge } from "./apply-merge-default-route.mts";
-import { acknowledgedQueueRemoval, supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
+import { acknowledgedQueueRemoval } from "./apply-merge-supersede.mts";
 import { claimMergeRequestLocked } from "../state/merge-request-claim.mts";
-import { refreshStalePending, staleRequestMessage } from "./apply-merge-stale.mts";
+import { replaceableStaleRequest, staleRequestMessage } from "./apply-merge-stale.mts";
 import { stackHeadDrift } from "./stack-lower-heads.mts";
 import { resumeMergeRequest } from "./apply-merge-resume.mts";
 import { withRestConditionalScope } from "../github/rest-conditional-scope.mts";
@@ -84,14 +84,12 @@ async function submitApplyMerge(
     return failed("Current PR head does not match --require-sha; no merge request was submitted.");
   if (pull.state !== "open" || pull.draft !== false)
     return failed("Pull request must be open and ready for review.");
-  let supersede = supersedesUnreadableDefault(existing, options);
-  let staleReason: string | undefined;
-  if (!supersede) {
-    const refreshed = await refreshStalePending(repo, key, existing, options);
-    existing = refreshed.record;
-    staleReason = refreshed.blockedReason;
-    supersede = refreshed.supersede === true;
-  }
+  const validate = () =>
+    validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
+  const stale = await replaceableStaleRequest(repo, key, existing, options, validate);
+  existing = stale.record;
+  const { supersede, standaloneSupersede, stackValidated } = stale;
+  const staleReason = stale.blockedReason;
   const removalAcknowledged = await acknowledgedQueueRemoval(key, existing, options);
   const replaceFailed =
     existing &&
@@ -131,14 +129,15 @@ async function submitApplyMerge(
     startedAtUnix: Math.floor(Date.now() / 1000),
     claimId: randomUUID(),
   };
-  // A stacked PR can never replace its unreadable request, so membership alone decides, before
-  // any READY-receipt check could send the caller to `stack --merge`. A replacement confirmed
-  // standalone needs no stack readiness reads.
-  const blocked = supersede ? await supersedeRefusal(pr, repo) : null;
+  // A stacked PR cannot replace an unreadable request that has no stack baseline, so membership
+  // alone decides, before any READY-receipt check could send the caller to `stack --merge`. A
+  // replacement confirmed standalone needs no stack readiness reads; a stack replacement was
+  // validated above.
+  const blocked = standaloneSupersede ? await supersedeRefusal(pr, repo) : null;
   if (blocked) return failed(blocked, true);
-  const validate = () =>
-    validateRestStackMergeReadiness(pr, repo, input.requireSha, input.expectedStack);
-  let validatedHeads = supersede ? null : await validate();
+  let validatedHeads = standaloneSupersede
+    ? null
+    : (stackValidated ?? { heads: await validate() }).heads;
   // Decided before the claim, but the synchronous merge only runs after it, so the durable
   // cross-process claim covers this route like every other.
   let cachedMethod =

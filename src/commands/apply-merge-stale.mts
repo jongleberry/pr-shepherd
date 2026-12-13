@@ -4,6 +4,9 @@ import { GitHubRequestError } from "../github/errors.mts";
 import { getRestMerge, type RestMergeOptions } from "../github/rest-merge.mts";
 import { updateMergeRequestStatusLocked } from "../state/merge-request-claim.mts";
 import { readMergeRequest, type MergeRequestRecord } from "../state/merge-request.mts";
+import type { StackLayerHead } from "./stack-lower-heads.mts";
+import { StackNotReadyError } from "./rest-stack-merge-readiness.mts";
+import { supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
 
 type Key = { owner: string; repo: string; pr: number };
 
@@ -27,14 +30,21 @@ export function staleRequestMessage(
  * stack guard returns `supersede`: the request is SHA-guarded on its own head, which the PR no
  * longer has, so it cannot merge this head. The caller still confirms the PR is standalone before
  * it replaces the record, because `merge-async` on a stack can merge lower layers whatever the top
- * head is, and an older record may predate its stack baseline.
+ * head is, and an older record may predate its stack baseline. On a stack request, or a new
+ * request with a stack guard, it stays blocked but returns `stackRequest`: the caller may still
+ * replace it once validation shows every lower layer merged (`lowerLayersMerged`).
  */
-export async function refreshStalePending(
+async function refreshStalePending(
   repo: RepoInfo,
   key: Key,
   existing: MergeRequestRecord | null,
   options: RestMergeOptions,
-): Promise<{ record: MergeRequestRecord | null; blockedReason?: string; supersede?: true }> {
+): Promise<{
+  record: MergeRequestRecord | null;
+  blockedReason?: string;
+  supersede?: true;
+  stackRequest?: true;
+}> {
   if (
     !existing ||
     existing.uncertain ||
@@ -49,7 +59,7 @@ export async function refreshStalePending(
   } catch (error) {
     if (error instanceof GitHubRequestError && (error.status === 403 || error.status === 404))
       return existing.stackHeads || existing.options.expectedStack || options.expectedStack
-        ? { record: existing, blockedReason: "has an unreadable status" }
+        ? { record: existing, blockedReason: "has an unreadable status", stackRequest: true }
         : { record: existing, supersede: true };
     throw error;
   }
@@ -66,4 +76,86 @@ export async function refreshStalePending(
   });
   if (!recorded) return { record: existing, blockedReason: "could not be recorded as finished" };
   return { record: await readMergeRequest(key) };
+}
+
+/**
+ * Whether an unreadable stack request for an older head has nothing left it could merge. It is
+ * SHA-guarded on a top head the PR no longer has, and a stack merge can otherwise only land lower
+ * layers, so it is spent once every layer below this PR is merged, both in the stack `heads` that
+ * validation just read and among the layers the old request recorded. A merged PR stays merged,
+ * so no later change can make this answer wrong. A PR no longer in a stack (`heads` undefined),
+ * or an old request that recorded no layers, proves nothing about what it could still merge.
+ */
+function lowerLayersMerged(
+  pr: number,
+  heads: StackLayerHead[] | undefined,
+  old: MergeRequestRecord,
+): boolean {
+  if (!heads?.some((head) => head.pr === pr)) return false;
+  // A record with neither baseline may predate it, so the layers it could merge are unknown.
+  if (!old.stackHeads && !old.options.expectedStack) return false;
+  const merged = new Set(heads.filter((head) => head.merged).map((head) => head.pr));
+  const lower = [
+    ...heads.map((head) => head.pr),
+    ...(old.stackHeads ?? []).map((head) => head.pr),
+    ...(old.options.expectedStack?.prefix ?? []).map((member) => member.pr),
+  ].filter((layer) => layer !== pr);
+  return lower.every((layer) => merged.has(layer));
+}
+
+/**
+ * Whether the recorded request may be replaced without reconciling it. A standalone replacement
+ * (`standaloneSupersede`) is confirmed by a membership read the caller still makes; an unreadable
+ * stack request for an older head is replaced only after `validate` reads the stack and every
+ * layer below the PR is merged, and those validated heads come back in `stackValidated`.
+ */
+export async function replaceableStaleRequest(
+  repo: RepoInfo,
+  key: Key,
+  existing: MergeRequestRecord | null,
+  options: RestMergeOptions,
+  validate: () => Promise<StackLayerHead[] | undefined>,
+): Promise<{
+  record: MergeRequestRecord | null;
+  blockedReason?: string;
+  supersede: boolean;
+  standaloneSupersede: boolean;
+  stackValidated?: { heads: StackLayerHead[] | undefined };
+}> {
+  if (supersedesUnreadableDefault(existing, options))
+    return { record: existing, supersede: true, standaloneSupersede: true };
+  const refreshed = await refreshStalePending(repo, key, existing, options);
+  const { record, blockedReason } = refreshed;
+  const standalone = refreshed.supersede === true;
+  if (!refreshed.stackRequest || !record)
+    return {
+      record,
+      ...(blockedReason && { blockedReason }),
+      supersede: standalone,
+      standaloneSupersede: standalone,
+    };
+  // A stack that fails validation cannot be shown spent; keep the stale refusal, whose rerun
+  // advice still holds, rather than trading it for a validation refusal. A GitHub read failure
+  // (access, rate limit, outage, an unverifiable READY receipt) still throws, keeping its own exit code.
+  let stackValidated: { heads: StackLayerHead[] | undefined };
+  try {
+    stackValidated = { heads: await validate() };
+  } catch (error) {
+    if (!(error instanceof StackNotReadyError)) throw error;
+    return {
+      record,
+      ...(blockedReason && { blockedReason }),
+      supersede: false,
+      standaloneSupersede: false,
+    };
+  }
+  return lowerLayersMerged(key.pr, stackValidated.heads, record)
+    ? { record, supersede: true, standaloneSupersede: false, stackValidated }
+    : {
+        record,
+        ...(blockedReason && { blockedReason }),
+        supersede: false,
+        standaloneSupersede: false,
+        stackValidated,
+      };
 }

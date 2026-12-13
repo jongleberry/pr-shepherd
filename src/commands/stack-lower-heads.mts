@@ -6,6 +6,8 @@ import { readRestStackMembership, readRestStackTopology } from "../github/rest-s
 export interface StackLayerHead {
   pr: number;
   headRefOid: string;
+  /** A predecessor GitHub still lists that has already merged. */
+  merged?: true;
 }
 
 /** How the stack's layers below the merged PR differ from the validated set. */
