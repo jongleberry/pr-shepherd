@@ -95,7 +95,7 @@ It fires only when no autonomous work or newly surfaced one-look item remains: n
 
 All of these hold:
 
-- merge mode is enabled;
+- merge mode is enabled, or the PR is a native-stack layer and the raw reason is a stack-split reason (`invalid_merge_commit`, `stack_out_of_order`, `stack_invalidated`): a stack's child sessions run without `--merge`, and their READY receipt would otherwise acknowledge the removal on an unchanged head (#984);
 - no queue or auto-merge state is active;
 - GitHub reports a latest merge-queue removal, newer than the latest enqueue;
 - the PR head has verifiably not changed since that removal;

@@ -57,7 +57,7 @@ export function queueRemovalAppliesToHead(
  * the layer's code: observed as `invalid_merge_commit` and `stack_out_of_order` when one stack
  * request landed only the lower layers (#984), and `stack_invalidated`.
  */
-function isStackSplitRemovalReason(reason: string | null | undefined): boolean {
+export function isStackSplitRemovalReason(reason: string | null | undefined): boolean {
   const raw = reason?.toLowerCase();
   return (
     raw === "invalid_merge_commit" || raw === "stack_out_of_order" || raw === "stack_invalidated"

@@ -1,4 +1,5 @@
 import { clearStallState } from "../../state/iterate-stall.mts";
+import { isStackSplitRemovalReason } from "../../github/queue-removal-freshness.mts";
 import type {
   IterateDeferredWork,
   IterateResult,
@@ -182,8 +183,11 @@ export async function handleActiveMergeState(input: {
   }
 
   const removal = report.mergeQueue?.latestRemoval;
+  // Stack child sessions lack --merge but must restack a split stack (#984) before READY.
+  const split =
+    report.mergeStatus.mergeRequirements?.stack && isStackSplitRemovalReason(removal?.reason);
   if (
-    !enabled ||
+    !(enabled || split) ||
     !removal ||
     report.mergeQueue?.headUpdatedAfterRemoval ||
     report.mergeQueue?.removalAcknowledged ||
