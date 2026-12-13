@@ -308,6 +308,7 @@ async function runScopedCheck(
       parentOids: latestRemoval.beforeCommitParentOids,
       headOid: batchData.headRefOid,
       removedAtUnix: latestRemoval.createdAtUnix,
+      reason: latestRemoval.reason,
     }),
   );
   // Repeat ejections of this head: removals after it reached the PR.

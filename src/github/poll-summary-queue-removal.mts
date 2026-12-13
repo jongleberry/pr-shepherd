@@ -32,6 +32,7 @@ export function currentQueueRemovalEvent(raw: RawSummaryPr): QueueRemovalEvent |
       ...(headPushedAtUnix !== undefined && { headPushedAtUnix }),
       headForcePushedAtUnix: forcePushUnix(raw.headRefForcePushes),
       removedAtUnix: Math.floor(removalTime / 1000),
+      reason: removal.reason,
     })
   ) {
     return null;
