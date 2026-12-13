@@ -66,9 +66,9 @@ export async function validateRestStackMergeReadiness(
   await mapPool(open, 4, async (member) => {
     const receipt = await readReadyReceipt(member, pr, repo);
     if (receipt.status === "unverified")
-      fail(
+      failedRead(
         `PR #${member.number} READY receipt could not be verified because the GraphQL re-read failed (${receipt.error}); wait for the rate limit or outage to clear, or check API access`,
-        false,
+        receipt.cause,
       );
     if (receipt.status === "changed") fail(receipt.message);
     if (receipt.status === "missing")
@@ -109,7 +109,7 @@ async function readReadyReceipt(
 ): Promise<
   | { status: "ready" | "missing" }
   | { status: "changed"; message: string }
-  | { status: "unverified"; error: string }
+  | { status: "unverified"; error: string; cause: unknown }
 > {
   type Read = { kind: "ready" | "no-receipt" } | { kind: "changed"; message: string };
   const read = async (): Promise<Read> => {
@@ -136,6 +136,7 @@ async function readReadyReceipt(
   return runWithGithubTransport("graphql", read).then(toStatus, (error: unknown) => ({
     status: "unverified" as const,
     error: oneLineError(error),
+    cause: error,
   }));
 }
 
@@ -164,10 +165,19 @@ function guardMember(member: StackMemberRefs) {
 /** GitHub answered, and the stack is not ready to merge; a read that failed is not one. */
 export class StackNotReadyError extends ShepherdError {}
 
-/** `refusal` false: the check could not be made, because a read it needed failed. */
-function fail(message: string, refusal = true): never {
-  const text = `${message}; rerun \`pr-shepherd stack <PR> --merge\` before applying this request`;
-  throw refusal
-    ? new StackNotReadyError(text, EXIT.UNAVAILABLE)
-    : new ShepherdError(text, EXIT.UNAVAILABLE);
+function fail(message: string): never {
+  throw new StackNotReadyError(withRerun(message), EXIT.UNAVAILABLE);
+}
+
+/**
+ * The check could not be made because a read it needed failed. The read's own exit code says
+ * what to do (77: fix access; 75: wait for a rate limit or outage), so it is kept with its cause.
+ */
+function failedRead(message: string, cause: unknown): never {
+  const code = cause instanceof ShepherdError ? cause.exitCode : EXIT.UNAVAILABLE;
+  throw new ShepherdError(withRerun(message), code, { cause });
+}
+
+function withRerun(message: string): string {
+  return `${message}; rerun \`pr-shepherd stack <PR> --merge\` before applying this request`;
 }
