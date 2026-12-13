@@ -52,7 +52,12 @@ vi.mock("../github/poll-summary-projector.mts", () => ({
   })),
 }));
 
-import { validateRestStackMergeReadiness } from "./rest-stack-merge-readiness.mts";
+import {
+  StackNotReadyError,
+  validateRestStackMergeReadiness,
+} from "./rest-stack-merge-readiness.mts";
+import { EXIT, ShepherdError } from "../exit-codes.mts";
+import { GitHubRequestError } from "../github/errors.mts";
 
 const repo: RepoInfo = { owner: "acme", name: "widgets" };
 const guard = {
@@ -125,6 +130,29 @@ describe("stack merge readiness with receipts earned over GraphQL", () => {
     );
     expect(rejected.message).not.toContain("has no current Shepherd READY receipt");
     expect(reads).toEqual(["rest", "graphql"]);
+  });
+
+  it.each([
+    [403, EXIT.NOPERM],
+    [502, EXIT.TEMPFAIL],
+  ])("keeps the exit code of a GraphQL re-read that answered %i", async (status, code) => {
+    const cause = new GitHubRequestError("GraphQL failed", { status });
+    expect(cause.exitCode).toBe(code);
+    graphqlRead = async () => {
+      throw cause;
+    };
+    const rejected = (await validate().catch((error: unknown) => error)) as ShepherdError;
+    expect(rejected).not.toBeInstanceOf(StackNotReadyError);
+    expect(rejected.exitCode).toBe(code);
+    expect(rejected.cause).toBe(cause);
+  });
+
+  it("keeps the unavailable exit code when the re-read failed without one", async () => {
+    graphqlRead = async () => {
+      throw new Error("GraphQL refused");
+    };
+    const rejected = (await validate().catch((error: unknown) => error)) as ShepherdError;
+    expect(rejected.exitCode).toBe(EXIT.UNAVAILABLE);
   });
 
   it("keeps a multi-line GraphQL error on one redacted, bounded line", async () => {
