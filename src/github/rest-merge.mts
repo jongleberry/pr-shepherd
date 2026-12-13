@@ -86,9 +86,13 @@ export async function getRestMerge(
 ): Promise<RestMergeResponse> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid))
     throw new Error("Invalid asynchronous merge UUID");
+  // A GitHub App installation gets 403 "Resource not accessible by integration" here, although
+  // the user who submitted the request can read it.
   const { data } = await restWithRateLimit(
     "GET",
     `${restRepoPath(repo)}/pulls/${pr}/merge-async/${uuid}`,
+    undefined,
+    { userToken: true },
   );
   return parseRestMergeResponse(data);
 }

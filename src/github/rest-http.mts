@@ -62,6 +62,7 @@ export interface RestRequestOptions {
   /**
    * Answer with the user's token, never a GitHub App. The app is chosen by the path's owner, so a
    * request that looks a repository up under a name it may no longer have must not depend on it.
+   * A read that GitHub refuses to an installation (an asynchronous merge's status) sets it too.
    */
   userToken?: boolean;
   conditional?: {
