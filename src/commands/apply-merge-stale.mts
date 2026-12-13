@@ -43,6 +43,20 @@ export async function readStaleStatus(
     existing.options.requireSha === options.requireSha
   )
     return { record: existing };
+  return recordTerminalStatus(repo, key, { ...existing, uuid: existing.uuid });
+}
+
+/**
+ * Read a recorded `pending` request's status by its UUID and record a terminal answer for that
+ * same UUID and head. `staleStatus` says why nothing was recorded: still pending, a status for
+ * another request or head, a terminal answer the lock kept from being recorded, or an unreadable
+ * status (403, or 404 for an expired UUID). Other read failures throw.
+ */
+export async function recordTerminalStatus(
+  repo: RepoInfo,
+  key: Key,
+  existing: MergeRequestRecord & { uuid: string },
+): Promise<{ record: MergeRequestRecord | null; staleStatus?: StaleStatus }> {
   let response;
   try {
     response = await getRestMerge(repo, key.pr, existing.uuid);

@@ -9,7 +9,11 @@ import {
   type PriorDecision,
   type PriorFacts,
 } from "./apply-merge-prior-rule.mts";
-import { acknowledgedQueueRemoval, supersedesUnreadableDefault } from "./apply-merge-supersede.mts";
+import {
+  acknowledgedQueueRemoval,
+  refreshRemovedPendingRequest,
+  supersedesUnreadableDefault,
+} from "./apply-merge-supersede.mts";
 import type { StackLayerHead } from "./stack-lower-heads.mts";
 
 type Key = { owner: string; repo: string; pr: number };
@@ -37,7 +41,13 @@ export async function assessPriorRequest(
       decision: decidePriorRequest(existing, options, { removalAcknowledged: false }),
       removalAcknowledged: false,
     };
-  const { record, staleStatus } = await readStaleStatus(repo, key, existing, options);
+  const stale = await readStaleStatus(repo, key, existing, options);
+  let { record, staleStatus } = stale;
+  if (!staleStatus) {
+    const refreshed = await refreshRemovedPendingRequest(repo, key, record, options);
+    record = refreshed.record;
+    if (refreshed.unrecorded) staleStatus = "unrecorded";
+  }
   const facts: PriorFacts = {
     ...(staleStatus && { staleStatus }),
     removalAcknowledged: await acknowledgedQueueRemoval(key, record, options),
