@@ -20,18 +20,28 @@ type PushCheckNode = {
  * stale once this head reached the PR after the removal (see `headArrivalUnix`).
  * A force-push after the removal makes any removal stale, even one whose
  * parents list the head: that SHA was pushed back for a new attempt.
+ *
+ * The exception is a stack-split removal (`isStackSplitRemovalReason`): the queue removes those
+ * layers before building a queue commit, so it never has parents. It applies while this head
+ * provably reached the PR no later than the removal (#984).
  */
 export function queueRemovalAppliesToHead(
   input: HeadTimes & {
     parentOids: readonly string[] | null | undefined;
     headOid: string;
     removedAtUnix?: number;
+    /** The raw removal reason; only a stack-split reason makes a commitless removal current. */
+    reason?: string | null;
   },
 ): boolean {
   const parents = input.parentOids ?? [];
-  if (parents.length === 0) return false;
   const removedAt = positive(input.removedAtUnix);
   const forcePushedAt = positive(input.headForcePushedAtUnix);
+  if (parents.length === 0) {
+    if (!isStackSplitRemovalReason(input.reason) || removedAt === undefined) return false;
+    const arrivedAt = headArrivalUnix(input);
+    return arrivedAt !== undefined && arrivedAt <= removedAt;
+  }
   // The same SHA force-pushed back after the removal starts a new tenure.
   if (removedAt !== undefined && forcePushedAt !== undefined && forcePushedAt > removedAt)
     return false;
@@ -40,6 +50,18 @@ export function queueRemovalAppliesToHead(
   if (removedAt === undefined) return true;
   const arrivedAt = headArrivalUnix(input);
   return arrivedAt === undefined || arrivedAt <= removedAt;
+}
+
+/**
+ * Whether GitHub's queue removed a native-stack layer because of the stack itself rather than
+ * the layer's code: observed as `invalid_merge_commit` and `stack_out_of_order` when one stack
+ * request landed only the lower layers (#984), and `stack_invalidated`.
+ */
+export function isStackSplitRemovalReason(reason: string | null | undefined): boolean {
+  const raw = reason?.toLowerCase();
+  return (
+    raw === "invalid_merge_commit" || raw === "stack_out_of_order" || raw === "stack_invalidated"
+  );
 }
 
 /**

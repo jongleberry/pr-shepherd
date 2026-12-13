@@ -1,4 +1,5 @@
 import { clearStallState } from "../../state/iterate-stall.mts";
+import { isStackSplitRemovalReason } from "../../github/queue-removal-freshness.mts";
 import type {
   IterateDeferredWork,
   IterateResult,
@@ -163,7 +164,7 @@ export async function handleActiveMergeState(input: {
   /** False on internal debounce preview ticks, which must not write follow-up markers. */
   persistState?: boolean;
 }): Promise<IterateResult | null> {
-  const { enabled, active, base, report, stallKey } = input;
+  const { enabled, active, base, report, stallKey, persistState = true } = input;
   const inQueue = report.mergeQueue?.inQueue === true;
   if (enabled && active) {
     await clearStallState(stallKey);
@@ -182,8 +183,11 @@ export async function handleActiveMergeState(input: {
   }
 
   const removal = report.mergeQueue?.latestRemoval;
+  // Stack child sessions lack --merge but must restack a split stack (#984) before READY.
+  const split =
+    report.mergeStatus.mergeRequirements?.stack && isStackSplitRemovalReason(removal?.reason);
   if (
-    !enabled ||
+    !(enabled || split) ||
     !removal ||
     report.mergeQueue?.headUpdatedAfterRemoval ||
     report.mergeQueue?.removalAcknowledged ||
@@ -192,5 +196,5 @@ export async function handleActiveMergeState(input: {
   )
     return null;
   await clearStallState(stallKey);
-  return planQueueRemoval({ base, report, stallKey, persistState: input.persistState !== false });
+  return planQueueRemoval({ base, report, stallKey, merge: enabled === true, persistState });
 }

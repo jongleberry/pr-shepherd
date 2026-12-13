@@ -1,0 +1,41 @@
+{
+  "restDivergence": {
+    "action": "wait",
+    "exitCode": 10,
+    "why": "REST cannot read merge-queue removal history, so the commitless removal is invisible and the head looks READY; 133/134 cover REST with carried-over removal evidence."
+  },
+  "description": "The stack's child session for a layer runs without --merge. After the merge queue removed this layer with stack_out_of_order and no queue commit (#984), the session must still return the restack TRIAGE rather than READY: a READY receipt on the unchanged head would mark the removal acknowledged, and the stack's next merge at that head would replay the old enqueue.",
+  "args": [],
+  "batchData": {
+    "latestMergeQueueRemoval": {
+      "reason": "stack_out_of_order",
+      "actor": "github-merge-queue",
+      "createdAtUnix": 1715799000
+    },
+    "isMergeQueueEnabled": true,
+    "headPushedAtUnix": 1715798000,
+    "stack": {
+      "number": 7,
+      "size": 2,
+      "position": 2,
+      "baseRefName": "main"
+    },
+    "checks": [
+      {
+        "name": "CI / source tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/100",
+        "runId": "100"
+      }
+    ],
+    "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "readyDelayState": {
+    "isReady": false,
+    "shouldCancel": false,
+    "remainingSeconds": 600
+  },
+  "expectedExitCode": 12
+}
