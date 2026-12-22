@@ -286,6 +286,7 @@ export function batchResponseFromSummary(
         author: review.author,
         body: review.body,
         createdAt: review.createdAt,
+        url: review.url,
         ...(review.commit && { commit: review.commit }),
       })),
     },

@@ -507,6 +507,7 @@ export function batchPage(layer: LayerModel, model: LayerModel[]) {
             author,
             body: item.body,
             createdAt: item.createdAt,
+            url: url(layer, item.id),
             commit: { oid: HEADS[layer.number] },
           })),
         },
