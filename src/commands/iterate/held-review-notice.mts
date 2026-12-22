@@ -27,11 +27,13 @@ function heldItems(report: ShepherdReport) {
       body,
       item: { kind: "comment" as const, id, author, url },
     })),
-    ...[...changesRequested, ...report.firstLookSummaries].map(({ id, author, body }) => ({
-      seenId: id,
-      body,
-      item: { kind: "review" as const, id, author },
-    })),
+    ...[...changesRequested, ...report.firstLookSummaries, ...report.editedSummaries].map(
+      ({ id, author, body }) => ({
+        seenId: id,
+        body,
+        item: { kind: "review" as const, id, author },
+      }),
+    ),
   ];
 }
 
