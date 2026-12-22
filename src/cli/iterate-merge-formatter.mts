@@ -1,4 +1,9 @@
-import type { IterateDeferredWork, IterateResult, IterateResultMerge } from "../types.mts";
+import type {
+  HeldReviewItem,
+  IterateDeferredWork,
+  IterateResult,
+  IterateResultMerge,
+} from "../types.mts";
 import { joinSections } from "../util/markdown.mts";
 import {
   renderCheckAnnotationSections,
@@ -20,6 +25,15 @@ export function formatDeferredWorkLine(dw: IterateDeferredWork): string {
     parts.push(`${dw.reviewSummaries} review summar${dw.reviewSummaries === 1 ? "y" : "ies"}`);
   }
   return `**deferred (in merge queue)** ${parts.join(", ")}`;
+}
+
+/** The held review items not named before, one per line. */
+export function formatNewHeldItems(items: HeldReviewItem[]): string {
+  const lines = items.map(({ kind, id, author, url }) => {
+    const ref = url ? `[\`${id}\`](${url})` : `\`${id}\``;
+    return `- ${kind} ${ref} (@${author})`;
+  });
+  return `**new while queued** (shown in full after the PR leaves the queue)\n\n${lines.join("\n")}`;
 }
 
 /**

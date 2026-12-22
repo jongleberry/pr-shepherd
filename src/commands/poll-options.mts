@@ -22,7 +22,8 @@ export type HeldResult = Extract<IterateResult, { action: "wait" | "ready" }>;
  * while its countdown moves. A `ready` tick right after another on the same head with exactly the
  * same time left (an unwritable ready-delay marker restarts the full delay every tick) is returned
  * instead; a new head or a new PR event restarts the countdown legitimately. The poll itself returns a
- * tick once, before asking this, when the head moved after its merge was requested.
+ * tick once, before asking this, when the head moved after its merge was requested or new
+ * feedback is held while the PR is queued.
  */
 export function holdsPoll(
   result: IterateResult,

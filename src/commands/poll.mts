@@ -2,6 +2,7 @@
 import { claimHeadChangeNotice, hasHeadChangeNotice } from "../state/head-change-seen.mts";
 import { runIterate } from "./iterate/index.mts";
 import { debounceDeadline, pollTickSeenOptions } from "./poll-seen-options.mts";
+import { recordHeldReviewNotice } from "./iterate/held-review-notice.mts";
 import { markEditedCommentsSeen } from "./iterate/edited-comment-markers.mts";
 import type { IterateResult } from "../types.mts";
 import { holdsPoll, type Announce, type PollCommandOptions } from "./poll-options.mts";
@@ -158,6 +159,10 @@ async function runPollCore(
       )
         break;
     }
+    if (untilTerminal && lastResult.action === "wait" && lastResult.newHeldItems) {
+      await refreshIfReturning();
+      if (await recordHeldReviewNotice(lastResult)) break;
+    }
     if (holdsPoll(lastResult, pastDebounce, untilTerminal, previous)) {
       if (pendingQuotaWarning === undefined) debounceUntil = null;
       const elapsedMs = Date.now() - start;
@@ -208,5 +213,6 @@ async function runPollCore(
     await refreshIfReturning();
     break;
   }
+  await recordHeldReviewNotice(lastResult!);
   return markEditedCommentsSeen(lastResult!);
 }

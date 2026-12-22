@@ -90,6 +90,10 @@ vi.mock("../../src/state/queue-removal-ack.mts", async (importOriginal) => ({
   ...(await importOriginal()),
   readQueueRemovalAcknowledgment: vi.fn().mockResolvedValue(null),
 }));
+vi.mock("../../src/state/held-review-seen.mts", () => ({
+  readHeldReviewIds: vi.fn(async () => new Set()),
+  addHeldReviewIds: vi.fn(async () => true),
+}));
 vi.mock("../../src/state/check-blockers.mts", async (importOriginal) => ({
   ...(await importOriginal()),
   readCheckBlockers: vi.fn().mockResolvedValue([]),

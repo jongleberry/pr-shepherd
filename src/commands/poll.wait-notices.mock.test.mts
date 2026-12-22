@@ -6,6 +6,7 @@ import type { IterateResult } from "../types.mts";
 vi.mock("./iterate/index.mts", () => ({ runIterate: vi.fn() }));
 vi.mock("../util/sleep.mts", () => ({ sleep: vi.fn().mockResolvedValue(undefined) }));
 
+import { readHeldReviewIds } from "../state/held-review-seen.mts";
 import { runIterate } from "./iterate/index.mts";
 import { runPoll } from "./poll.mts";
 
@@ -97,6 +98,35 @@ describe("runPoll --until-terminal — head changed after the merge request", ()
     writeFileSync(file, "");
     vi.stubEnv("PR_SHEPHERD_STATE_DIR", file);
     mockRunIterate.mockResolvedValueOnce(tick("wait", change)).mockResolvedValue(tick("cancel"));
+    expect((await poll()).action).toBe("cancel");
+  });
+});
+
+describe("runPoll — new review work held while queued", () => {
+  const held = { newHeldItems: [{ kind: "review", id: "PRR_1", author: "alice" }] };
+  const recorded = () =>
+    readHeldReviewIds({ owner: "acme", repo: "widgets", pr: 42 }).then((ids) => [...ids]);
+
+  it("returns the unchanged WAIT under --until-terminal and records the item", async () => {
+    mockRunIterate.mockResolvedValueOnce(tick("wait", undefined, held));
+    expect((await poll()).action).toBe("wait");
+    expect(mockRunIterate).toHaveBeenCalledTimes(1);
+    expect(await recorded()).toEqual(["PRR_1"]);
+  });
+
+  it("records the item a bounded poll returns at its timeout", async () => {
+    mockRunIterate.mockResolvedValue(tick("wait", undefined, held));
+    expect((await poll(false)).action).toBe("wait");
+    expect(await recorded()).toEqual(["PRR_1"]);
+  });
+
+  it("keeps polling when the record cannot be saved", async () => {
+    const file = join(stateDir, "file");
+    writeFileSync(file, "");
+    vi.stubEnv("PR_SHEPHERD_STATE_DIR", file);
+    mockRunIterate
+      .mockResolvedValueOnce(tick("wait", undefined, held))
+      .mockResolvedValue(tick("cancel"));
     expect((await poll()).action).toBe("cancel");
   });
 });

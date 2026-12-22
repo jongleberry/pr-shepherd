@@ -44,12 +44,21 @@ import { reportReadinessGaps } from "./report-gaps.mts";
 import { buildEscalateHumanMessage } from "./escalate.mts";
 import { pendingReviewResult } from "./pending-review.mts";
 import { markEditedCommentsSeen } from "./edited-comment-markers.mts";
+import { attachHeldReviewNotice, recordHeldReviewNotice } from "./held-review-notice.mts";
 
 export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> {
   return withIterateApiUsage(opts, () =>
     withStackBoundary(opts.prNumber, opts.stackLayers, async () => {
       const tick: IterateTick = {};
-      return attachEditedComments(await runIterateCore(opts, tick), tick, opts);
+      const result = await attachEditedComments(await runIterateCore(opts, tick), tick, opts);
+      const noticed = await attachHeldReviewNotice(
+        result,
+        tick.report,
+        loadConfig().iterate["minimize-approvals"],
+      );
+      // The poll loop can discard or refresh a tick, so it records the result it returns itself.
+      if (!opts.deferEditedCommentMarkers) await recordHeldReviewNotice(noticed);
+      return noticed;
     }),
   );
 }

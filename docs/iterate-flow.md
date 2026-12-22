@@ -143,7 +143,7 @@ The countdown's outcomes are emitted later, at [step 6](#6-ready-delay-completio
 
 ### 4. Active merge and queue removal
 
-- An active auto-merge request or merge-queue entry emits `wait`, without ready-delay cancellation or the generic stall guard. In the queue, that `wait` also carries raw `deferredWork` counts (threads, comments, changes-requested reviews, review summaries) when [step 3](#3-actionable-work) held work back. Plain auto-merge (no queue membership) never defers anything.
+- An active auto-merge request or merge-queue entry emits `wait`, without ready-delay cancellation or the generic stall guard. In the queue, that `wait` also carries raw `deferredWork` counts (threads, comments, changes-requested reviews, review summaries) when [step 3](#3-actionable-work) held work back, and names each new held item once in `newHeldItems`. Plain auto-merge (no queue membership) never defers anything.
 - With `--merge` and a current queue removal that has no actionable failure, iterate emits one investigation `triage` (marker `queue-removal-follow-up.json`), then `escalate` with the raw removal fields if the same removal is unchanged on the next tick ([`merge-queue-removed`](escalations.md#merge-queue-removed)). A removal whose queue commit GitHub no longer returns is treated as stale. A squash or rebase removal is also stale once the current head reached the PR after the removal, even if that commit's committer time is earlier.
 - If REST could not supply fields readiness depends on (no CI in progress, merge state known), the READY receipt is cleared and the tick escalates with `transport-unsupported`, naming each field.
 

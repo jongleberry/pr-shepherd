@@ -10,6 +10,7 @@ import {
   appendMergeQueueHeader,
   formatDeferredWorkLine,
   formatMergeAction,
+  formatNewHeldItems,
 } from "./iterate-merge-formatter.mts";
 import { formatEventSubscriptionLines } from "./event-subscriptions-format.mts";
 import { formatApiUsage, formatQuotaWarning } from "./api-usage-formatter.mts";
@@ -165,6 +166,7 @@ export function formatIterateResult(
     case "wait": {
       const waitLines = [header, ...telemetrySections, result.log];
       if (result.deferredWork) waitLines.push(formatDeferredWorkLine(result.deferredWork));
+      if (result.newHeldItems) waitLines.push(formatNewHeldItems(result.newHeldItems));
       waitLines.push(
         `## Instructions\n\n${numberInstructions(buildSimpleIterateInstructions(result))}`,
       );
