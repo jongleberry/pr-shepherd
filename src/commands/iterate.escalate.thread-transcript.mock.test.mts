@@ -59,6 +59,14 @@ describe("escalate thread transcripts", () => {
             authorType: "Bot",
             body: "",
             staleBotCr: true,
+            url: "https://example.test/stale",
+          },
+          {
+            id: "PRR_linked",
+            author: "bob",
+            authorType: "User",
+            body: "Rename it.",
+            url: "https://example.test/linked",
           },
           { id: "PRR_new", author: "alice", authorType: "User", body: "Fix the retry loop." },
         ],
@@ -67,8 +75,13 @@ describe("escalate thread transcripts", () => {
       42,
     );
 
-    expect(message).toContain("- review `PRR_stale` (@coderabbitai · Bot) [already surfaced]\n");
-    expect(message).not.toContain("- review `PRR_stale` (@coderabbitai · Bot):");
+    expect(message).toContain(
+      "- review [`PRR_stale`](https://example.test/stale) (@coderabbitai · Bot) [already surfaced]\n",
+    );
+    expect(message).toContain(
+      "- review [`PRR_linked`](https://example.test/linked) (@bob · User):",
+    );
+    expect(message).not.toContain("(@coderabbitai · Bot):");
     expect(message).toContain("- review `PRR_new` (@alice · User):\n\n  > Fix the retry loop.");
   });
 });

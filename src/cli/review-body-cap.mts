@@ -5,8 +5,8 @@ const REVIEW_URL_RE =
   /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)#pullrequestreview-(\d+)$/;
 
 /**
- * A `gh` command that prints a review's full body: REST when the review URL is known (the REST
- * transport reads it, and GraphQL can be refused there), otherwise GraphQL by node ID.
+ * A `gh` command that prints a review's full body: REST when the review URL is known, because
+ * GraphQL can be refused; otherwise GraphQL by node ID.
  */
 function reviewViewCommand(id: string, url?: string): string {
   const match = url === undefined ? null : REVIEW_URL_RE.exec(url);

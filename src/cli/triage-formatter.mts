@@ -3,8 +3,8 @@ import { inlineCode, joinSections } from "../util/markdown.mts";
 import { renderSuggestionBlock, renderLineRange } from "./suggestion-renderer.mts";
 import {
   renderThreadBullet,
+  renderLinkedCode,
   renderReviewBullet,
-  renderReviewId,
   renderReviewCommitTag,
   renderThreadResolutionStatusTag,
   renderAuthor,
@@ -158,7 +158,7 @@ export function formatTriageResult(
         ? " [stale — review is on an old commit, all threads resolved; ask reviewer to re-review or dismiss]"
         : "";
       sections.push(
-        `### ${renderReviewId(r)} (${renderAuthor(r.author, r.authorType, r.authorAssociation)})${renderReviewCommitTag(r)}${staleTag}`,
+        `### ${renderLinkedCode(`reviewId=${r.id}`, r.url)} (${renderAuthor(r.author, r.authorType, r.authorAssociation)})${renderReviewCommitTag(r)}${staleTag}`,
       );
       // The body is already capped by `iterate.changes-requested-review-max-chars`; it shows once.
       sections.push(
