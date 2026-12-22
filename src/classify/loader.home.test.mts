@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,6 +49,17 @@ describe("discoverRuleFiles — user-level rules", () => {
     mkdirSync(nested);
     expect(discoverRuleFiles(nested)).toEqual([homeRule]);
     expect(discoverRuleFiles(homeDir)).toEqual([homeRule]);
+  });
+
+  it("lists home rules once when $HOME is a symlink and cwd is a real path", () => {
+    writeRule(homeDir, "personal.mjs");
+    const link = join(tmpDir, "home-link");
+    symlinkSync(homeDir, link, "dir");
+    vi.stubEnv("HOME", link);
+    vi.stubEnv("USERPROFILE", link);
+    expect(discoverRuleFiles(realpathSync(homeDir))).toEqual([
+      join(link, ".pr-shepherd", "classification", "personal.mjs"),
+    ]);
   });
 
   it("uses only the nearest project directory", () => {

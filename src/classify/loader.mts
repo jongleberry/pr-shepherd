@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join, dirname, extname, basename, resolve } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -22,8 +22,13 @@ export function discoverRuleFiles(cwd: string): string[] {
   const home = resolve(homedir());
   const homeDir = join(home, CLASSIFICATION_DIR);
   const nearest = nearestClassificationDir(resolve(cwd), home);
-  const dirs = nearest === undefined || nearest === homeDir ? [homeDir] : [nearest, homeDir];
-  return dirs.filter(isDirectory).flatMap(collectRuleFiles);
+  const dirs = [nearest, homeDir].filter(
+    (dir) => dir !== undefined && isDirectory(dir),
+  ) as string[];
+  // `$HOME` can be a symlink while cwd is a real path, so one directory can have two names.
+  const [first, second] = dirs;
+  const same = first && second && realpathSync(first) === realpathSync(second);
+  return (same ? [homeDir] : dirs).flatMap(collectRuleFiles);
 }
 
 function nearestClassificationDir(startDir: string, home: string): string | undefined {
