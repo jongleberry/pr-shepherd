@@ -11,6 +11,8 @@ function stateKey(result: IterateResult) {
 /** The held items with the body their seen marker hashes. A thread is named by its newest comment. */
 function heldItems(report: ShepherdReport) {
   const { threads, comments } = report;
+  // A bot review shown before comes back with an empty body, so its marker cannot be compared.
+  const changesRequested = report.changesRequestedReviews.filter((review) => !review.staleBotCr);
   const ruleResolved = new Set(threads.ruleAutoResolveIds);
   return [
     ...[...threads.actionable, ...threads.resolutionOnly, ...threads.firstLook]
@@ -25,13 +27,11 @@ function heldItems(report: ShepherdReport) {
       body,
       item: { kind: "comment" as const, id, author, url },
     })),
-    ...[...report.changesRequestedReviews, ...report.firstLookSummaries].map(
-      ({ id, author, body }) => ({
-        seenId: id,
-        body,
-        item: { kind: "review" as const, id, author },
-      }),
-    ),
+    ...[...changesRequested, ...report.firstLookSummaries].map(({ id, author, body }) => ({
+      seenId: id,
+      body,
+      item: { kind: "review" as const, id, author },
+    })),
   ];
 }
 

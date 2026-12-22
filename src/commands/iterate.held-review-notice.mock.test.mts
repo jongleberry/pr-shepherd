@@ -75,6 +75,14 @@ describe("runIterate — new review work held while queued", () => {
     expect(await newItems()).toEqual([{ kind: "review", id: "PRR_1", author: "alice" }]);
   });
 
+  it("skips a bot review shown before, which comes back without its body", async () => {
+    await markSeen(key, "PRR_2", "original body");
+    queued([], {
+      changesRequestedReviews: [{ ...makeReview("PRR_2", "Bot", ""), staleBotCr: true }],
+    });
+    expect(await newItems()).toBeUndefined();
+  });
+
   it("skips an item the caller read before the PR was queued", async () => {
     const thread = makeThread({ id: "thread-3" });
     await markSeen(key, thread.id, thread.body);
