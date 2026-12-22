@@ -1,5 +1,7 @@
 {
   "batchData": {
+    "mergeRequestedAtUnix": 1715790000,
+    "headPushedAtUnix": 1715780000,
     "mergeable": "CONFLICTING",
     "mergeStateStatus": "DIRTY",
     "reviewDecision": "APPROVED",
@@ -33,6 +35,7 @@
   "expectedExitCode": 12,
   "description": "A conflicting non-stack PR still in the merge queue: the files-changed-on-both-sides step is part of path (a), so a caller who chooses to wait skips it.",
   "restResponses": {
+    "/repos/owner/repo/activity": [],
     "/repos/owner/repo/compare/main...abc123": {
       "merge_base_commit": {
         "sha": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"

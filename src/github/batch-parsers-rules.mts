@@ -60,6 +60,24 @@ export function parseAutoMergeRequest(
   };
 }
 
+/**
+ * When the active merge request was made; null when unknown or none is active. A queue entry that
+ * auto-merge created dates from when auto-merge was enabled, since GitHub queues whatever head the
+ * PR has by then.
+ */
+export function parseMergeRequestedAt(raw: RawPrMergeFields): number | null {
+  const entry = raw.mergeQueueEntry;
+  if (!entry) return positiveUnix(raw.autoMergeRequest?.enabledAt);
+  if (raw.autoMergeHistory?.pageInfo?.hasNextPage) return null;
+  const enqueuedAt = positiveUnix(entry.enqueuedAt);
+  const enabledAt = positiveUnix(raw.autoMergeHistory?.nodes[0]?.createdAt);
+  return enabledAt !== null && enqueuedAt !== null ? Math.min(enabledAt, enqueuedAt) : enqueuedAt;
+}
+
+function positiveUnix(value: string | undefined): number | null {
+  return (value && parseUnix(value)) || null;
+}
+
 export function parseLatestMergeQueueRemoval(
   raw: RawPrMergeFields,
 ): MergeQueueRemovalStatus | null {

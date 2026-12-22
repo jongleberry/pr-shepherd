@@ -1,0 +1,34 @@
+{
+  "description": "Auto-merge was enabled, a new commit was force-pushed, and GitHub then queued the new head and cleared the auto-merge request. The queue entry is newer than the push, but the request is not, so the header line reports the change. Branch activity is unreadable, so the force-push dates the change and the head at the request is not named.",
+  "args": [
+    "--merge"
+  ],
+  "batchData": {
+    "isMergeQueueEnabled": true,
+    "isInMergeQueue": true,
+    "mergeQueueEntry": {
+      "position": 1,
+      "state": "AWAITING_CHECKS",
+      "estimatedTimeToMerge": null,
+      "enqueuedAtUnix": 1715794000
+    },
+    "mergeRequestedAtUnix": 1715790000,
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/100",
+        "runId": "100"
+      }
+    ],
+    "headForcePushedAtUnix": 1715792000
+  },
+  "readyDelayState": {
+    "isReady": false,
+    "shouldCancel": false,
+    "remainingSeconds": 600
+  },
+  "expectedExitCode": 10
+}

@@ -1,6 +1,8 @@
 {
   "description": "The bottom layer of a native stack is still queued but now conflicts with trunk. The conflict step offers dequeue-then-restack through the printed gh stack route, or waiting for GitHub to remove the entry; it never says a push alone leaves the queue.",
   "batchData": {
+    "mergeRequestedAtUnix": 1715790000,
+    "headPushedAtUnix": 1715780000,
     "mergeable": "CONFLICTING",
     "mergeStateStatus": "DIRTY",
     "reviewDecision": "APPROVED",

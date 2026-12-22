@@ -64,6 +64,7 @@ Polling flags (looping commands; in a Claude Code cloud session, CLAUDE_CODE_REM
   --quiet-status                 Print only changed WAIT snapshots. Overrides poll.quiet-status.
   --no-quiet-status              Print every WAIT snapshot. Overrides poll.quiet-status.
   --until-terminal               Continue through WAIT/MARK_READY/READY until TRIAGE/MERGE/CANCEL/ESCALATE or stack SHEPHERD.
+                                 Returns one WAIT or READY when the head moved after its merge was requested.
 
 Clean variants:
   pr [number]          Remove state for one PR. Defaults to current branch PR.

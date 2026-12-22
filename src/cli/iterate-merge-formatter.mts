@@ -57,6 +57,7 @@ export function appendMergeQueueHeader(lines: string[], result: IterateResult): 
   }
   if (queue.checkCommitOid) parts.push(`checkCommit \`${queue.checkCommitOid}\``);
   if (queue.checksIncomplete) parts.push("checks incomplete (first 100 shown)");
+  if (queue.headChangeUnknown) parts.push("head change since merge request unknown");
   if (queue.headUpdatedAfterRemoval) parts.push("head updated after removal");
   if (queue.removalsOnHead) parts.push(`removals on this head \`${queue.removalsOnHead}\``);
   if (queue.removalOnBaseTip) parts.push("queue commit on current base tip");
@@ -69,6 +70,12 @@ export function appendMergeQueueHeader(lines: string[], result: IterateResult): 
     if (queue.autoMergeRequest.enabledBy)
       autoMergeParts.push(`by \`@${queue.autoMergeRequest.enabledBy}\``);
     lines.push(`**auto-merge** ${autoMergeParts.join(" · ")}`);
+  }
+  if (queue.headChangedSinceRequest) {
+    const change = queue.headChangedSinceRequest;
+    lines.push(
+      `**head changed since merge request** requestedAtUnix \`${change.requestedAtUnix}\` · pushedAtUnix \`${change.pushedAtUnix}\`${change.headAtRequest ? ` · headAtRequest \`${change.headAtRequest}\`` : ""} · currentHead \`${change.currentHead}\``,
+    );
   }
   if (queue.latestRemoval) {
     const removal = queue.latestRemoval;

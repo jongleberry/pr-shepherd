@@ -11,35 +11,27 @@ interface ActivityHead {
 
 interface ActivityEntry {
   activity_type?: string;
+  before?: string;
   after?: string;
   timestamp?: string;
 }
 
 /** The activity types that move a branch tip to `after`. */
-const TIP_MOVES = new Set(["push", "force_push", "branch_creation"]);
+const PUSHES: ReadonlySet<string> = new Set(["push", "force_push", "branch_creation"]);
+/** Also pull requests merged into the branch, which change what a pending merge would land. */
+const TIP_MOVES: ReadonlySet<string> = new Set([...PUSHES, "pr_merge", "merge_queue_merge"]);
 
 /**
- * When the head was pushed, from the repository Activity API's entries (newest first): the
- * timestamp of the newest tip move, but only when it landed the current head. Null (unknown) when
- * that entry is another commit (GitHub lag or an inconsistency) or the page has no tip move.
+ * Reads the branch's tip moves (newest first) from one page of the head repository's activity,
+ * through the conditional REST reader. Null (unknown) when the head repository is gone, the
+ * request fails (a private fork the token cannot read answers 404 or 403, and a transient 5xx
+ * must not fail an otherwise complete snapshot), the page has no tip move, or the newest one
+ * landed another commit than the current head (GitHub lag or an inconsistency).
  */
-function activityPushAt(entries: readonly unknown[], headOid: string): number | null {
-  const latest = entries.find(
-    (entry): entry is ActivityEntry =>
-      typeof entry === "object" &&
-      entry !== null &&
-      TIP_MOVES.has((entry as ActivityEntry).activity_type ?? ""),
-  );
-  return (latest?.after === headOid ? newest([latest.timestamp]) : undefined) ?? null;
-}
-
-/**
- * Reads one page of the head repository's activity for the head branch, through the conditional
- * REST reader. Null (unknown) when the head repository is gone or the request fails: a private
- * fork the token cannot read answers 404 or 403, and a transient 5xx must not fail an otherwise
- * complete snapshot. Unknown falls back to the marker, so it can only lengthen the delay.
- */
-async function readHeadPushAt(head: ActivityHead): Promise<number | null> {
+async function readTipMoves(
+  head: ActivityHead,
+  types: ReadonlySet<string>,
+): Promise<{ moves: ActivityEntry[]; truncated: boolean } | null> {
   const [owner, name] = head.repo?.split("/") ?? [];
   if (!owner || !name) return null;
   try {
@@ -49,11 +41,50 @@ async function readHeadPushAt(head: ActivityHead): Promise<number | null> {
       undefined,
       1,
     );
-    return activityPushAt(page.nodes, head.oid);
+    const moves = page.nodes.filter(
+      (entry): entry is ActivityEntry =>
+        typeof entry === "object" &&
+        entry !== null &&
+        types.has((entry as ActivityEntry).activity_type ?? ""),
+    );
+    return moves[0]?.after === head.oid ? { moves, truncated: page.truncated === true } : null;
   } catch (error) {
     if (error instanceof GitHubRequestError) return null;
     throw error;
   }
+}
+
+/**
+ * When the head was pushed: the timestamp of the newest tip move. Unknown falls back to the
+ * ready-delay marker, so it can only lengthen the delay.
+ */
+async function readHeadPushAt(head: ActivityHead): Promise<number | null> {
+  const read = await readTipMoves(head, PUSHES);
+  return newest([read?.moves[0]?.timestamp]) ?? null;
+}
+
+/**
+ * How the head branch moved after `sinceUnix`: `false` when it did not, otherwise when the current
+ * head was pushed and the head it replaced at that time (when the page reaches back to it). Null
+ * when unknown.
+ */
+export async function readHeadMoveSince(
+  head: ActivityHead,
+  sinceUnix: number,
+): Promise<{ pushedAtUnix: number; previousOid?: string } | false | null> {
+  const read = await readTipMoves(head, TIP_MOVES);
+  const pushedAtUnix = newest([read?.moves[0]?.timestamp]);
+  if (read === null || pushedAtUnix === undefined) return null;
+  const { moves, truncated } = read;
+  // The oldest move after the time replaced the head that was current at that time.
+  const first = moves.findLast((move) => (newest([move.timestamp]) ?? 0) > sinceUnix);
+  if (first === undefined) return false;
+  // Older moves after the time may be on the next page, so the head at that time is not known.
+  if (truncated && first === moves.at(-1)) return { pushedAtUnix };
+  if (first.before === head.oid) return false;
+  // A branch creation has no replaced head: GitHub reports an all-zero object id.
+  const previousOid = first.before && !/^0+$/.test(first.before) ? first.before : undefined;
+  return { pushedAtUnix, ...(previousOid && { previousOid }) };
 }
 
 /**

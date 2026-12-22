@@ -2,6 +2,8 @@
   "description": "--merge is enabled and GitHub's own auto-merge is already active on the PR (autoMergeRequest). handleActiveMergeState treats this as an active merge and returns wait ('has auto-merge enabled').",
   "args": ["--merge"],
   "batchData": {
+    "mergeRequestedAtUnix": 1715790000,
+    "headPushedAtUnix": 1715780000,
     "autoMergeRequest": {
       "enabledAtUnix": 1715790000,
       "mergeMethod": "SQUASH",

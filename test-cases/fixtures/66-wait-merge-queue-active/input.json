@@ -2,6 +2,8 @@
   "description": "--merge is enabled and the PR is already in the merge queue. handleActiveMergeState treats this as an active merge and returns wait ('is in the merge queue') without touching the ready-delay timer or generic stall escalation.",
   "args": ["--merge"],
   "batchData": {
+    "mergeRequestedAtUnix": 1715790000,
+    "headPushedAtUnix": 1715780000,
     "isInMergeQueue": true,
     "mergeQueueEntry": {
       "position": 2,

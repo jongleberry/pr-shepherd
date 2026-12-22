@@ -19,6 +19,7 @@ import { readWaitDetectors, recordWaitDetectors } from "./check-wait-detectors.m
 import { withTrunkRequiredContexts } from "../merge-status/required-check-requirements.mts";
 import { collectUnreportedRequired, refreshCachedUnreported } from "./check-unreported.mts";
 import { setAsideRemovedQueueChecks } from "./check-queue-set-aside.mts";
+import { headChangeSinceRequest } from "./merge-request-head.mts";
 import { getRepoInfo, getCurrentPrNumber, type RepoInfo } from "../github/client.mts";
 import { classifyChecks, getCiVerdict } from "../checks/classify.mts";
 import { mergeStartupFailureChecks } from "../checks/startup-failures.mts";
@@ -866,6 +867,7 @@ async function runScopedCheck(
     batchData.autoMergeRequest ||
     batchData.latestMergeQueueRemoval,
   );
+  const requestHead = await headChangeSinceRequest(batchData);
   const lastEventAtUnix = computeLastEventAtUnix(batchData, merged);
   const knownEventFloorUnix =
     lastEventAtUnix === undefined ? computeKnownEventFloorUnix(batchData, merged) : undefined;
@@ -953,6 +955,7 @@ async function runScopedCheck(
           autoMergeRequest: batchData.autoMergeRequest,
         }),
         ...(batchData.mergeQueueEntry && { entry: batchData.mergeQueueEntry }),
+        ...requestHead,
         ...(batchData.latestMergeQueueRemoval && {
           latestRemoval: batchData.latestMergeQueueRemoval,
         }),

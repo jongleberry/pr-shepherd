@@ -43,11 +43,11 @@ The plugin ships skills and the poll guard, not an MCP server, so install the CL
 
 Canonical command: `pr-shepherd [PR] --until-terminal`. Bare `pr-shepherd [PR]` is the bounded poll for shell use ([cli-usage.md](cli-usage.md)).
 
-| The poll...   | When                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| keeps polling | Ordinary `WAIT`, `MARK_READY`, and `READY` while a clean ready-delay counts down.                                                                      |
-| returns       | `TRIAGE` and stack-level `SHEPHERD` after `--debounce` (default 1m; `0` disables), which batches late review comments and CI failures into one result. |
-| returns       | `MERGE`, any non-terminal result that carries a quota warning, and terminal `CANCEL` or `ESCALATE`.                                                    |
+| The poll...   | When                                                                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| keeps polling | Ordinary `WAIT`, `MARK_READY`, and `READY` while a clean ready-delay counts down.                                                                                                 |
+| returns       | `TRIAGE` and stack-level `SHEPHERD` after `--debounce` (default 1m; `0` disables), which batches late review comments and CI failures into one result.                            |
+| returns       | `MERGE`, any non-terminal result that carries a quota warning, one `WAIT` or `READY` for each head that moved after its merge was requested, and terminal `CANCEL` or `ESCALATE`. |
 
 After `## Instructions`, rerun the same command unless the action is `[CANCEL]` or `[ESCALATE]`, the instructions say to end the turn or not rerun (a single tick), or a human says stop.
 

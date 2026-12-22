@@ -35,6 +35,7 @@ import {
   parseBranchRules,
   parseLatestMergeQueueRemoval,
   parseMergeQueueEntry,
+  parseMergeRequestedAt,
   parseStack,
 } from "./batch-parsers-rules.mts";
 
@@ -222,6 +223,7 @@ export function parseRawPr(
       : undefined,
     removedQueueHead?.oid,
   );
+  const mergeRequestedAtUnix = parseMergeRequestedAt(raw);
   const allowedMergeMethods = readAllowedMergeMethods(repository);
 
   return {
@@ -299,6 +301,7 @@ export function parseRawPr(
     isMergeQueueEnabled: raw.isMergeQueueEnabled ?? false,
     mergeQueueEntry: parseMergeQueueEntry(raw.mergeQueueEntry),
     autoMergeRequest: parseAutoMergeRequest(raw.autoMergeRequest),
+    ...(mergeRequestedAtUnix !== null && { mergeRequestedAtUnix }),
     latestMergeQueueRemoval: parseLatestMergeQueueRemoval(raw),
     ...(mergeQueueChecks.length > 0 && { mergeQueueChecks }),
     ...(queueHead?.statusCheckRollup?.contexts.pageInfo.hasNextPage && {

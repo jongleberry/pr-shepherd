@@ -65,6 +65,8 @@ export interface BatchPrMergeFields {
   isMergeQueueEnabled?: boolean;
   mergeQueueEntry?: MergeQueueEntryStatus | null;
   autoMergeRequest?: AutoMergeRequestStatus | null;
+  /** Internal. When the active auto-merge request or queue entry was requested; omitted when unknown. */
+  mergeRequestedAtUnix?: number;
   latestMergeQueueRemoval?: MergeQueueRemovalStatus | null;
   stack?: StackStatus | null;
 }
