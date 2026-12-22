@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { claimHeadChangeNotice } from "../state/head-change-seen.mts";
 import { runIterate } from "./iterate/index.mts";
 import { debounceDeadline, pollTickSeenOptions } from "./poll-seen-options.mts";
 import { markEditedCommentsSeen } from "./iterate/edited-comment-markers.mts";
@@ -147,6 +148,15 @@ async function runPollCore(
         lastResult = { ...lastResult, quotaWarning: pendingQuotaWarning };
       }
       break;
+    }
+    // The caller would otherwise not hear of it before the merge; its action does not change.
+    if (untilTerminal && lastResult.mergeQueue?.headChangedSinceRequest) {
+      await refreshIfReturning();
+      if (
+        ["wait", "ready"].includes(lastResult.action) &&
+        (await claimHeadChangeNotice(lastResult))
+      )
+        break;
     }
     if (holdsPoll(lastResult, pastDebounce, untilTerminal, previous)) {
       if (pendingQuotaWarning === undefined) debounceUntil = null;

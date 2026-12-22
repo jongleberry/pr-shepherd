@@ -171,11 +171,6 @@ vi.mock("../../src/state/queue-removal-follow-up.mts", async (importOriginal) =>
   readQueueRemovalFollowUp: vi.fn().mockResolvedValue(false),
   writeQueueRemovalFollowUp: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../../src/state/head-change-seen.mts", async (importOriginal) => ({
-  ...(await importOriginal()),
-  readHeadChangeSeen: vi.fn().mockResolvedValue(false),
-  writeHeadChangeSeen: vi.fn().mockResolvedValue(undefined),
-}));
 vi.mock("../../src/state/ci-start-follow-up.mts", async (importOriginal) => ({
   ...(await importOriginal()),
   readCiStartFollowUp: vi.fn().mockResolvedValue(false),
@@ -212,7 +207,6 @@ import {
 import { readFixAttempts, writeFixAttempts } from "../../src/state/fix-attempts.mts";
 import { readCheckFollowUp, readShownRunFailures } from "../../src/state/check-follow-up.mts";
 import { readCiStartFollowUp } from "../../src/state/ci-start-follow-up.mts";
-import { readHeadChangeSeen } from "../../src/state/head-change-seen.mts";
 import { readQueueRemovalFollowUp } from "../../src/state/queue-removal-follow-up.mts";
 import { clearWorkflowFileMemo } from "../../src/commands/iterate/workflow-files.mts";
 
@@ -773,7 +767,6 @@ export function applyFixture(fixture: Fixture, transport: FixtureTransport = "gr
   mockWriteFixAttempts.mockResolvedValue(undefined);
   vi.mocked(readCheckFollowUp).mockResolvedValue(fixture.checkFollowUp);
   vi.mocked(readShownRunFailures).mockResolvedValue(fixture.shownRunFailures);
-  vi.mocked(readHeadChangeSeen).mockResolvedValue(false);
   vi.mocked(readQueueRemovalFollowUp).mockResolvedValue(fixture.queueRemovalFollowUp ?? false);
   vi.mocked(readCiStartFollowUp).mockResolvedValue(fixture.ciStartFollowUp ?? false);
 

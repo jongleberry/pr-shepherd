@@ -1,25 +1,26 @@
 /**
- * One presented triage tick for a head that moved after its merge was requested.
+ * One returned notice for a head that moved after its merge was requested.
  *
  * `$PR_SHEPHERD_STATE_DIR/<owner>/<repo>/<pr>/head-change-seen.json`
- * The caller may keep the request, so the same head and request then wait like any other. The
- * request time stays the same when GitHub turns auto-merge into a queue entry.
+ * `--until-terminal` returns its `WAIT` or `READY` once for each head and request, then keeps
+ * polling. The request time stays the same when GitHub turns auto-merge into a queue entry.
  */
 
-import { readSignatureMarker, writeSignatureMarker, type StateKey } from "./signature-marker.mts";
+import type { IterateResult } from "../types.mts";
+import { readSignatureMarker, writeSignatureMarker } from "./signature-marker.mts";
 
 const FILE = "head-change-seen.json";
 
-/** A new head or a newer request is a new situation. */
-export function headChangeSignature(headSha: string, requestedAtUnix: number): string {
-  return `${headSha}#${requestedAtUnix}`;
-}
-
-export function readHeadChangeSeen(key: StateKey, signature: string): Promise<boolean> {
-  return readSignatureMarker(key, FILE, signature);
-}
-
-/** The save error, if any. */
-export function writeHeadChangeSeen(key: StateKey, signature: string): Promise<string | undefined> {
-  return writeSignatureMarker(key, FILE, signature);
+/**
+ * True the first time this head change is claimed. A marker that cannot be saved answers false:
+ * the notice stays in the header, and the poll never returns it again and again.
+ */
+export async function claimHeadChangeNotice(result: IterateResult): Promise<boolean> {
+  const change = result.mergeQueue?.headChangedSinceRequest;
+  if (!change) return false;
+  const [owner, repo] = result.repo.split("/") as [string, string];
+  const key = { owner, repo, pr: result.pr };
+  const signature = `${change.currentHead}#${change.requestedAtUnix}`;
+  if (await readSignatureMarker(key, FILE, signature)) return false;
+  return (await writeSignatureMarker(key, FILE, signature)) === undefined;
 }

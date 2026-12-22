@@ -7,6 +7,7 @@ import type {
 /** The PR head moved after the active auto-merge request or queue entry was requested. */
 interface HeadChangeSinceRequest {
   requestedAtUnix: number;
+  currentHead: string;
   /** When the current head was pushed. */
   pushedAtUnix: number;
   /** The head at the time of the request; omitted when GitHub does not report it. */

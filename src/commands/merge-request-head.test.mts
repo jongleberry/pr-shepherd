@@ -42,6 +42,7 @@ describe("headChangeSinceRequest — branch activity", () => {
     ).toEqual({
       headChangedSinceRequest: {
         requestedAtUnix: REQUESTED,
+        currentHead: HEAD,
         pushedAtUnix: at("2026-01-12T00:00:00Z"),
         headAtRequest: OLD,
       },
@@ -76,6 +77,7 @@ describe("headChangeSinceRequest — branch activity", () => {
     ]);
     expect(result.headChangedSinceRequest).toEqual({
       requestedAtUnix: REQUESTED,
+      currentHead: HEAD,
       pushedAtUnix: at("2026-01-12T00:00:00Z"),
     });
   });
@@ -87,7 +89,11 @@ describe("headChangeSinceRequest — unreadable activity", () => {
     ["a force-push", { headForcePushedAtUnix: REQUESTED + 60 }],
   ])("dates the push from %s", async (_name, over) => {
     expect(await change(over)).toEqual({
-      headChangedSinceRequest: { requestedAtUnix: REQUESTED, pushedAtUnix: REQUESTED + 60 },
+      headChangedSinceRequest: {
+        requestedAtUnix: REQUESTED,
+        currentHead: HEAD,
+        pushedAtUnix: REQUESTED + 60,
+      },
     });
   });
 

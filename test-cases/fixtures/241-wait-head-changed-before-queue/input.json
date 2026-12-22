@@ -1,13 +1,8 @@
 {
-  "description": "Auto-merge was enabled, a new commit was pushed, and GitHub then queued the new head and cleared the auto-merge request. The queue entry is newer than the push, but the request is not, so the tick prints the dequeue command. Branch activity is unreadable, so the head at the request is not named.",
+  "description": "Auto-merge was enabled, a new commit was pushed, and GitHub then queued the new head and cleared the auto-merge request. The queue entry is newer than the push, but the request is not, so the header line reports the change. Branch activity is unreadable, so the head at the request is not named.",
   "args": [
     "--merge"
   ],
-  "restDivergence": {
-    "action": "wait",
-    "exitCode": 10,
-    "why": "REST cannot see merge-queue membership, so the PR looks like an ordinary READY PR."
-  },
   "batchData": {
     "isMergeQueueEnabled": true,
     "isInMergeQueue": true,
@@ -35,5 +30,5 @@
     "shouldCancel": false,
     "remainingSeconds": 600
   },
-  "expectedExitCode": 12
+  "expectedExitCode": 10
 }

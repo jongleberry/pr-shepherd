@@ -74,7 +74,7 @@ export function appendMergeQueueHeader(lines: string[], result: IterateResult): 
   if (queue.headChangedSinceRequest) {
     const change = queue.headChangedSinceRequest;
     lines.push(
-      `**head changed since merge request** requestedAtUnix \`${change.requestedAtUnix}\` · pushedAtUnix \`${change.pushedAtUnix}\`${change.headAtRequest ? ` · headAtRequest \`${change.headAtRequest}\`` : ""}`,
+      `**head changed since merge request** requestedAtUnix \`${change.requestedAtUnix}\` · pushedAtUnix \`${change.pushedAtUnix}\`${change.headAtRequest ? ` · headAtRequest \`${change.headAtRequest}\`` : ""} · currentHead \`${change.currentHead}\``,
     );
   }
   if (queue.latestRemoval) {

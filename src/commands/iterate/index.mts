@@ -1,5 +1,4 @@
 /* eslint-disable max-lines */
-import { planHeadChange } from "./head-change.mts";
 import { runCheck } from "../check.mts";
 import { clearReadyDelay, updateReadyDelay } from "../ready-delay.mts";
 import { getCurrentPrNumber } from "../../github/client.mts";
@@ -359,14 +358,6 @@ async function runIterateCore(
       blockerGate,
     );
   }
-
-  const headChange = await planHeadChange({
-    base,
-    report,
-    stateKey: stallKey,
-    persistState: opts.persistSeen !== false,
-  });
-  if (headChange) return annotateBlockedWait(headChange, blockerGate);
 
   const mergeStateResult = await handleActiveMergeState({
     enabled: opts.merge,

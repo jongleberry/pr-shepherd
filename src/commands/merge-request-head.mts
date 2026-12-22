@@ -22,6 +22,7 @@ export async function headChangeSinceRequest(batch: BatchPrData): Promise<Reques
     return {
       headChangedSinceRequest: {
         requestedAtUnix,
+        currentHead: batch.headRefOid,
         pushedAtUnix: move.pushedAtUnix,
         ...(move.previousOid && { headAtRequest: move.previousOid }),
       },
@@ -30,7 +31,9 @@ export async function headChangeSinceRequest(batch: BatchPrData): Promise<Reques
   const checkedAt = batch.headPushedAtUnix;
   const pushedAtUnix = Math.max(checkedAt ?? 0, batch.headForcePushedAtUnix ?? 0);
   if (pushedAtUnix > requestedAtUnix)
-    return { headChangedSinceRequest: { requestedAtUnix, pushedAtUnix } };
+    return {
+      headChangedSinceRequest: { requestedAtUnix, currentHead: batch.headRefOid, pushedAtUnix },
+    };
   // An old force-push says nothing about a later ordinary push; only a check on this head does.
   return checkedAt === undefined ? { headChangeUnknown: true } : {};
 }
