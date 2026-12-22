@@ -33,7 +33,7 @@ export function formatNewHeldItems(items: HeldReviewItem[]): string {
     const ref = url ? `[\`${id}\`](${url})` : `\`${id}\``;
     return `- ${kind} ${ref} (@${author})`;
   });
-  return `**new while queued** (shown in full after the PR leaves the queue)\n\n${lines.join("\n")}`;
+  return `**new while queued** (shown in full if the PR leaves the queue without merging)\n\n${lines.join("\n")}`;
 }
 
 /**

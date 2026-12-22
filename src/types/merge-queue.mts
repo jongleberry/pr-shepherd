@@ -58,7 +58,7 @@ export interface IterateDeferredWork {
   reviewSummaries: number;
 }
 
-/** A held review item no earlier result named or showed. The body waits until the PR leaves the queue. */
+/** A held review item no earlier result named or showed. The body is shown only if the PR leaves the queue without merging. */
 export interface HeldReviewItem {
   kind: "thread" | "comment" | "review";
   /** For a thread, its newest comment, so a reply counts as new. */

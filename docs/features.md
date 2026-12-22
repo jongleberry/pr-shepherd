@@ -31,7 +31,7 @@ Shepherd works best on PRs that use required status checks and conversation reso
 - Shepherd recognizes its own reply only by a leading `<!-- pr-shepherd -->` marker. A marked thread is resolve-only on retry.
 - Review summaries are not minimized while their inline threads are still unresolved.
 - Clean drafts are marked ready unless `mark-ready.auto: false` or `--no-auto-mark-ready` is set; when disabled, a clean draft remains in draft and returns `CANCEL` after its pending work is handled.
-- With `--merge` on the GraphQL transport, review work is deferred while the PR is in the merge queue, because a push would eject it. New threads, comments, and reviews are still named once, without changing the action. Set `actions.work-while-queued: true` to act anyway. Failing checks and conflicts are never deferred. REST cannot see queue membership, so it does not defer.
+- With `--merge` on the GraphQL transport, review work is deferred while the PR is in the merge queue, because a push would eject it. When polling one PR, new threads, comments, and reviews are still named once, without changing the action (approvals only with `iterate.minimize-approvals: true`). Set `actions.work-while-queued: true` to act anyway. Failing checks and conflicts are never deferred. REST cannot see queue membership, so it does not defer.
 - With REST, viewer capability is unknown. Otherwise-eligible mutations are attempted and GitHub's response decides.
 - `BEHIND` is status, not a rebase. The agent updates the branch when it chooses.
 

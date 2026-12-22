@@ -33,10 +33,10 @@ function heldItems(report: ShepherdReport, minimizeApprovals: boolean) {
       ...report.editedSummaries,
       // Approvals are held work only when `deferredWork` counts them.
       ...(minimizeApprovals ? report.approvedReviews : []),
-    ].map(({ id, author, body }) => ({
+    ].map(({ id, author, url, body }) => ({
       seenId: id,
       body,
-      item: { kind: "review" as const, id, author },
+      item: { kind: "review" as const, id, author, ...(url && { url }) },
     })),
   ];
 }

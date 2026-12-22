@@ -3,7 +3,7 @@
  *
  * `$PR_SHEPHERD_STATE_DIR/<owner>/<repo>/<pr>/held-review-seen.json`
  * This is separate from the seen markers: a held item's body was not shown, so the item still
- * appears in full once the PR leaves the queue.
+ * appears in full if the PR leaves the queue without merging.
  */
 
 import { readFile } from "node:fs/promises";
