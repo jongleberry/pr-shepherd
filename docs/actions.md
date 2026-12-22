@@ -115,8 +115,9 @@ Every one-PR action, default lean format:
 [**ignored** `<check-name>`, …[, +<N> more]]
 [**superseded** `<check-name>`, …[, +<N> more]]
 [**activity** <N> commits · <N> review rounds[ · <N> review items since latest commit][ · active: `<check>`, …[, +<N> more]]]
-[**merge queue** enabled `<bool>` · inQueue `<bool>`[ · state `<state>` · position `<N>`][ · checkCommit `<oid>`][ · head updated after removal][ · removals on this head `<N>`][ · queue commit on current base tip][ · removal acknowledged]]
+[**merge queue** enabled `<bool>` · inQueue `<bool>`[ · state `<state>` · position `<N>`][ · checkCommit `<oid>`][ · head change since merge request unknown][ · head updated after removal][ · removals on this head `<N>`][ · queue commit on current base tip][ · removal acknowledged]]
 [**auto-merge** method `<method>` · enabledAtUnix `<unix>`[ · by `@<login>`]]
+[**head changed since merge request** requestedAtUnix `<unix>` · pushedAtUnix `<unix>`[ · headAtRequest `<oid>`]]
 [**queue removal** reason `<reason>` · createdAtUnix `<unix>`[ · actor `@<login>`][ · commit `<oid>`][ · parents `<oid,...>`]]
 
 <action-specific body>
@@ -560,6 +561,12 @@ Every `MERGE` variant ends with the sentence "If your other run has these flags,
 **After the merge command.** Iteration continues after the caller runs an emitted auto-merge or queue command (or its fallback).
 
 - An active auto-merge request or queue entry emits `WAIT` without ready-delay cancellation or generic stall escalation. REST keeps an available `auto_merge` request as `mergeQueue.autoMergeRequest`, including `mergeMethod` and `enabledBy` when known; its unavailable `enabledAtUnix` is omitted in JSON and Markdown. The aggregate merge-enabled route also waits, with reason `already-auto-merging`.
+- **Head changed after the request.** GitHub merges whatever head the PR has: `--match-head-commit` is checked only when the merge command runs. When the head moved after auto-merge was enabled or the PR was queued, the header adds `**head changed since merge request**` (JSON `mergeQueue.headChangedSinceRequest`: `requestedAtUnix`, `pushedAtUnix`, and `headAtRequest` when GitHub reports it), and one `TRIAGE` names both heads and prints the command that undoes the request (`gh pr merge <N> --repo <owner/repo> --disable-auto`, or the `dequeuePullRequest` mutation). It applies with or without `--merge`, after other actionable work.
+  - The caller decides. Keeping the request is fine, so the same head and request (marker `head-change-seen.json`) then follow the normal route, with the header line still present. A new head or a new request triages again.
+  - A queue entry that auto-merge created dates from when auto-merge was enabled, not from the enqueue, because GitHub queues whatever head the PR has by then. The date comes from the PR timeline, since a queued PR may no longer carry the auto-merge request.
+  - The push time and earlier head come from the head branch's repository activity, or, when that is unreadable, the push time alone comes from the head's first `pull_request` check or latest force-push.
+  - An update from the base also counts: GitHub does not say whether a merge commit was conflict-free, so the step tells the caller to keep the request when that is all the push did and the repository keeps approvals across it.
+  - When the request or push time is unavailable, the merge-queue line says `head change since merge request unknown` (JSON `mergeQueue.headChangeUnknown`) and the action does not change. That is always so on REST, which has no enable time. The aggregate commands do not make this comparison.
 - Synthetic queue-commit `merge_group` failures emit `TRIAGE` with their run/log context. Queue check contexts are fully paginated. Recovery commands (`requeue`, native-stack removal acknowledgment) are under [Merge-queue ejection](#merge-queue-ejection).
 - A queue removal without an actionable failure first emits one bounded investigation `TRIAGE` (the raw reason and actor stay in the `**queue removal**` header; `Playbook: "Merge queue ejection"`), then `ESCALATE` if the same removal is unchanged on the next presented tick. A new head ends the removal's currency, so it never escalates. Marker file, freshness rules, and the raw fields: [`merge-queue-removed`](escalations.md#merge-queue-removed).
 

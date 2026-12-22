@@ -1,0 +1,39 @@
+{
+  "description": "Auto-merge was enabled, a new commit was pushed, and GitHub then queued the new head and cleared the auto-merge request. The queue entry is newer than the push, but the request is not, so the tick prints the dequeue command. Branch activity is unreadable, so the head at the request is not named.",
+  "args": [
+    "--merge"
+  ],
+  "restDivergence": {
+    "action": "wait",
+    "exitCode": 10,
+    "why": "REST cannot see merge-queue membership, so the PR looks like an ordinary READY PR."
+  },
+  "batchData": {
+    "isMergeQueueEnabled": true,
+    "isInMergeQueue": true,
+    "headPushedAtUnix": 1715792000,
+    "mergeQueueEntry": {
+      "position": 1,
+      "state": "AWAITING_CHECKS",
+      "estimatedTimeToMerge": null,
+      "enqueuedAtUnix": 1715794000
+    },
+    "mergeRequestedAtUnix": 1715790000,
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/100",
+        "runId": "100"
+      }
+    ]
+  },
+  "readyDelayState": {
+    "isReady": false,
+    "shouldCancel": false,
+    "remainingSeconds": 600
+  },
+  "expectedExitCode": 12
+}

@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { serve, wire } from "../../test-helpers/github/rest-read.test-support.mts";
+import type { BatchPrData } from "../types.mts";
+import { headChangeSinceRequest } from "./merge-request-head.mts";
+
+const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+const HEAD = "a".repeat(40);
+const OLD = "b".repeat(40);
+const MID = "c".repeat(40);
+const REQUESTED = at("2026-01-10T00:00:00Z");
+
+const move = (before: string, after: string, timestamp: string, activity_type = "push") => ({
+  activity_type,
+  before,
+  after,
+  timestamp,
+});
+
+async function change(over: Partial<BatchPrData>, activity: unknown[] | null = null) {
+  await serve((_request, response) => {
+    if (activity === null) response.statusCode = 404;
+    response.end(JSON.stringify(activity ?? { message: "Not Found" }));
+  });
+  return headChangeSinceRequest({
+    headRepoWithOwner: "octocat/hello-world",
+    headRefName: "user-model",
+    headRefOid: HEAD,
+    autoMergeRequest: { mergeMethod: "SQUASH" },
+    mergeRequestedAtUnix: REQUESTED,
+    ...over,
+  } as BatchPrData);
+}
+
+describe("headChangeSinceRequest — branch activity", () => {
+  it("names the head at the request, not an intermediate push", async () => {
+    expect(
+      await change({}, [
+        move(MID, HEAD, "2026-01-12T00:00:00Z", "force_push"),
+        move(OLD, MID, "2026-01-11T00:00:00Z"),
+        move("d".repeat(40), OLD, "2026-01-09T00:00:00Z"),
+      ]),
+    ).toEqual({
+      headChangedSinceRequest: {
+        requestedAtUnix: REQUESTED,
+        pushedAtUnix: at("2026-01-12T00:00:00Z"),
+        headAtRequest: OLD,
+      },
+    });
+  });
+
+  it("covers a queue entry without an auto-merge request", async () => {
+    const result = await change({ autoMergeRequest: null, isInMergeQueue: true }, [
+      move(OLD, HEAD, "2026-01-12T00:00:00Z"),
+    ]);
+    expect(result.headChangedSinceRequest?.headAtRequest).toBe(OLD);
+  });
+
+  it("reports nothing when the head was pushed before the request, even with a later check", async () => {
+    expect(
+      await change({ headPushedAtUnix: REQUESTED + 60 }, [move(OLD, HEAD, "2026-01-09T00:00:00Z")]),
+    ).toEqual({});
+  });
+
+  it("reports nothing when the requested head was pushed back", async () => {
+    expect(
+      await change({}, [
+        move(OLD, HEAD, "2026-01-12T00:00:00Z", "force_push"),
+        move(HEAD, OLD, "2026-01-11T00:00:00Z"),
+      ]),
+    ).toEqual({});
+  });
+
+  it("does not name an all-zero object id as the earlier head", async () => {
+    const result = await change({}, [
+      move("0".repeat(40), HEAD, "2026-01-12T00:00:00Z", "branch_creation"),
+    ]);
+    expect(result.headChangedSinceRequest).toEqual({
+      requestedAtUnix: REQUESTED,
+      pushedAtUnix: at("2026-01-12T00:00:00Z"),
+    });
+  });
+});
+
+describe("headChangeSinceRequest — unreadable activity", () => {
+  it.each([
+    ["the head's first check", { headPushedAtUnix: REQUESTED + 60 }],
+    ["a force-push", { headForcePushedAtUnix: REQUESTED + 60 }],
+  ])("dates the push from %s", async (_name, over) => {
+    expect(await change(over)).toEqual({
+      headChangedSinceRequest: { requestedAtUnix: REQUESTED, pushedAtUnix: REQUESTED + 60 },
+    });
+  });
+
+  it("reports nothing when the head was checked before the request", async () => {
+    expect(await change({ headPushedAtUnix: REQUESTED - 60 })).toEqual({});
+  });
+
+  it("is unknown without a check, even after an old force-push", async () => {
+    expect(await change({ headForcePushedAtUnix: REQUESTED - 60 })).toEqual({
+      headChangeUnknown: true,
+    });
+  });
+});
+
+describe("headChangeSinceRequest — no comparison", () => {
+  it("is unknown, without a read, when the request time is missing", async () => {
+    expect(await change({ mergeRequestedAtUnix: undefined }, [])).toEqual({
+      headChangeUnknown: true,
+    });
+    expect(wire.requests).toHaveLength(0);
+  });
+
+  it("reads nothing without an active request", async () => {
+    expect(await change({ autoMergeRequest: null }, [])).toEqual({});
+    expect(wire.requests).toHaveLength(0);
+  });
+});

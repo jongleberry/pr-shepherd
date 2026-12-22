@@ -98,6 +98,12 @@ export interface RawPrMergeFields {
   autoMergeRequest?: RawAutoMergeRequest | null;
   mergeQueueRemovals?: { nodes: RawMergeQueueRemoval[] } | null;
   mergeQueueAdditions?: { nodes: Array<{ createdAt: string }> } | null;
+  /** The latest auto-merge enable, disable, or queue removal; only an enable event is dated. */
+  autoMergeHistory?: {
+    nodes: Array<{ __typename?: string; createdAt?: string }>;
+    /** Set by `dropNullNodes` when it dropped an unreadable event. */
+    pageInfo?: { hasNextPage: boolean };
+  } | null;
   /**
    * The last 10 queue removals with the parents of each queue commit; counts repeat ejections of
    * one head on one base tip.

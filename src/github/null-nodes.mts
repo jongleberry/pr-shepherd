@@ -14,6 +14,7 @@ export interface UnreadNodes {
 const INFORMATIONAL = new Set([
   "parents",
   "mergeQueueRemovalTimes",
+  "autoMergeHistory",
   "headRefForcePushes",
   "prCommitOids",
 ]);
@@ -44,6 +45,7 @@ function tidyConnection(
     key === "checkSuites" ||
     key === "headRefForcePushes" ||
     key === "mergeQueueRemovalTimes" ||
+    key === "autoMergeHistory" ||
     key === "parents"
   )
     connection.pageInfo = { ...connection.pageInfo, hasNextPage: true };

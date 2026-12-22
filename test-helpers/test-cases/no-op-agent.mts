@@ -16,6 +16,7 @@ import {
   readQueueRemovalFollowUp,
   writeQueueRemovalFollowUp,
 } from "../../src/state/queue-removal-follow-up.mts";
+import { readHeadChangeSeen, writeHeadChangeSeen } from "../../src/state/head-change-seen.mts";
 import { readCiStartFollowUp, writeCiStartFollowUp } from "../../src/state/ci-start-follow-up.mts";
 
 export const MAX_TICKS = 4;
@@ -28,6 +29,7 @@ const WRITERS = [
   writeShownRunFailures,
   writeCiRetrigger,
   writeQueueRemovalFollowUp,
+  writeHeadChangeSeen,
   writeCiStartFollowUp,
 ];
 
@@ -38,6 +40,7 @@ function newCarry(fixture) {
   return {
     seen: new Map(Object.entries(fixture.seenMap ?? {})),
     queueRemoval: new Set(),
+    headChange: new Set(),
     ciStart: new Set(),
     stall: null,
     ciRetrigger: undefined,
@@ -55,6 +58,7 @@ function absorbWrites(carry, fixture) {
   carry.ciRetrigger = lastCall(writeCiRetrigger)?.[1] ?? carry.ciRetrigger;
   for (const [, sig] of vi.mocked(writeQueueRemovalFollowUp).mock.calls)
     carry.queueRemoval.add(sig);
+  for (const [, sig] of vi.mocked(writeHeadChangeSeen).mock.calls) carry.headChange.add(sig);
   for (const [, sig] of vi.mocked(writeCiStartFollowUp).mock.calls) carry.ciStart.add(sig);
 }
 
@@ -64,6 +68,9 @@ function installCarry(fixture, carry) {
   vi.mocked(readCiRetrigger).mockResolvedValue(carry.ciRetrigger);
   vi.mocked(readQueueRemovalFollowUp).mockImplementation((_k, sig) =>
     Promise.resolve(carry.queueRemoval.has(sig)),
+  );
+  vi.mocked(readHeadChangeSeen).mockImplementation((_k, sig) =>
+    Promise.resolve(carry.headChange.has(sig)),
   );
   vi.mocked(readCiStartFollowUp).mockImplementation((_k, sig) =>
     Promise.resolve(carry.ciStart.has(sig)),

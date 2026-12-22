@@ -5,6 +5,8 @@
     "why": "REST cannot see merge-queue membership, so the review thread is surfaced as ordinary TRIAGE work instead of being deferred while queued."
   },
   "batchData": {
+    "mergeRequestedAtUnix": 1715790000,
+    "headPushedAtUnix": 1715780000,
     "isMergeQueueEnabled": true,
     "isInMergeQueue": true,
     "mergeQueueEntry": {

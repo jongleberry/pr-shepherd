@@ -121,6 +121,14 @@ describe("fingerprintReuser", () => {
     await expect(tryReuseFingerprintReport(42, REPO, KEY, CONFIG)).resolves.toBeNull();
   });
 
+  it("re-reads an unknown head change on GraphQL, where a later read may date the push", async () => {
+    const mergeQueue = { enabled: false, inQueue: false, headChangeUnknown: true as const };
+    mockLoad.mockResolvedValue(stored(waitReport({ mergeQueue })));
+    await expect(tryReuseFingerprintReport(42, REPO, KEY, CONFIG)).resolves.toBeNull();
+    mockLoad.mockResolvedValue(stored(waitReport({ mergeQueue, transport: "rest" })));
+    await expect(tryReuseFingerprintReport(42, REPO, KEY, CONFIG)).resolves.not.toBeNull();
+  });
+
   it("does not skip when more than 20 review threads exist", async () => {
     const report = waitReport();
     mockLoad.mockResolvedValue(stored(report));

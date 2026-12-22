@@ -79,6 +79,31 @@ query BatchPr($owner: String!, $repo: String!, $pr: Int!) {
           }
         }
       }
+      # The latest event that started or ended a merge request. A queued PR may no longer
+      # carry autoMergeRequest, so an enable event here dates the request behind the queue entry.
+      autoMergeHistory: timelineItems(
+        last: 1
+        itemTypes: [
+          AUTO_MERGE_ENABLED_EVENT
+          AUTO_SQUASH_ENABLED_EVENT
+          AUTO_REBASE_ENABLED_EVENT
+          AUTO_MERGE_DISABLED_EVENT
+          REMOVED_FROM_MERGE_QUEUE_EVENT
+        ]
+      ) {
+        nodes {
+          __typename
+          ... on AutoMergeEnabledEvent {
+            createdAt
+          }
+          ... on AutoSquashEnabledEvent {
+            createdAt
+          }
+          ... on AutoRebaseEnabledEvent {
+            createdAt
+          }
+        }
+      }
       mergeQueueRemovals: timelineItems(last: 1, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) {
         nodes {
           ... on RemovedFromMergeQueueEvent {

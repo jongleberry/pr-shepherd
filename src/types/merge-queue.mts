@@ -4,11 +4,24 @@ import type {
   MergeQueueRemovalStatus,
 } from "./merge-requirements.mts";
 
+/** The PR head moved after the active auto-merge request or queue entry was requested. */
+interface HeadChangeSinceRequest {
+  requestedAtUnix: number;
+  /** When the current head was pushed. */
+  pushedAtUnix: number;
+  /** The head at the time of the request; omitted when GitHub does not report it. */
+  headAtRequest?: string;
+}
+
 export interface MergeQueueReport {
   enabled: boolean;
   inQueue: boolean;
   autoMergeRequest?: AutoMergeRequestStatus;
   entry?: MergeQueueEntryStatus;
+  /** Omitted when the head is the one that was requested, or when no request is active. */
+  headChangedSinceRequest?: HeadChangeSinceRequest;
+  /** A request is active, but the request or push time is unavailable (always on REST). */
+  headChangeUnknown?: true;
   latestRemoval?: MergeQueueRemovalStatus;
   checkCommitOid?: string;
   /** GitHub reported more than the first 100 contexts on the queue commit. */

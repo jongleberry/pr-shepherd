@@ -1,5 +1,7 @@
 {
   "batchData": {
+    "mergeRequestedAtUnix": 1715790000,
+    "headPushedAtUnix": 1715780000,
     "mergeable": "CONFLICTING",
     "mergeStateStatus": "DIRTY",
     "reviewDecision": "APPROVED",

@@ -1,0 +1,52 @@
+{
+  "description": "Auto-merge was enabled at one head and a new commit was pushed afterwards. The one triage tick names both heads and prints the command that disables auto-merge, pinned to the PR.",
+  "args": [
+    "--merge"
+  ],
+  "restDivergence": {
+    "action": "wait",
+    "exitCode": 10,
+    "why": "REST does not report when auto-merge was enabled, so the header says the comparison is unknown and the active request waits."
+  },
+  "batchData": {
+    "autoMergeRequest": {
+      "enabledAtUnix": 1715790000,
+      "mergeMethod": "SQUASH",
+      "enabledBy": "alice"
+    },
+    "headRepoWithOwner": "owner/repo",
+    "mergeRequestedAtUnix": 1715790000,
+    "checks": [
+      {
+        "name": "CI / tests",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/100",
+        "runId": "100"
+      }
+    ]
+  },
+  "restResponses": {
+    "/repos/owner/repo/activity": [
+      {
+        "activity_type": "push",
+        "before": "0ld456",
+        "after": "abc123",
+        "timestamp": "2024-05-15T17:00:00Z"
+      },
+      {
+        "activity_type": "branch_creation",
+        "before": "0000000",
+        "after": "0ld456",
+        "timestamp": "2024-05-15T10:00:00Z"
+      }
+    ]
+  },
+  "readyDelayState": {
+    "isReady": false,
+    "shouldCancel": false,
+    "remainingSeconds": 600
+  },
+  "expectedExitCode": 12
+}
