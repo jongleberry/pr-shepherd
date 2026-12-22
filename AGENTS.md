@@ -182,7 +182,9 @@ Implementation lives in `src/state/seen-comments.mts`. The main call site is
 work because the PR is queued (`actions.work-while-queued` is `false`, the
 default — see the merge-queue deferral note under `## wait` in
 [`docs/actions.md`](docs/actions.md)), the deferred item was never actually
-shown to the agent this tick — only its raw count appears in `deferredWork`.
+shown to the agent this tick — only its raw count appears in `deferredWork`,
+and `newHeldItems` names each new one once (its own marker, `held-review-seen.json`,
+never the seen marker, because the body was not shown).
 `check.mts` skips persisting seen markers for exactly those deferred
 categories (threads, comments, changes-requested reviews, review summaries)
 on that tick; checks/annotations/rule-auto-resolve suppression marking are

@@ -121,6 +121,8 @@ interface IterateResultWait extends IterateResultBase {
   action: "wait";
   log: string;
   deferredWork?: import("./merge-queue.mts").IterateDeferredWork;
+  /** Held review items named once each. Omitted when none are new. */
+  newHeldItems?: import("./merge-queue.mts").HeldReviewItem[];
 }
 
 /** Clean PR whose ready-delay is still counting. The bounded poll returns this; `--until-terminal` polls through it, except once per head that moved after its merge was requested. */

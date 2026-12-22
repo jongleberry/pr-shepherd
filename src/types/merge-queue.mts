@@ -57,3 +57,12 @@ export interface IterateDeferredWork {
   /** Unique review summaries across the minimize queue, first-look, edited, and (if opted in) surfaced approvals. */
   reviewSummaries: number;
 }
+
+/** A held review item no earlier result named or showed. The body waits until the PR leaves the queue. */
+export interface HeldReviewItem {
+  kind: "thread" | "comment" | "review";
+  /** For a thread, its newest comment, so a reply counts as new. */
+  id: string;
+  author: string;
+  url?: string;
+}

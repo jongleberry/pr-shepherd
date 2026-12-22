@@ -143,6 +143,7 @@ export function projectIterateLean(
         ...(result.deferredWork && {
           deferredWork: nonZeroCounts(result.deferredWork),
         }),
+        ...(result.newHeldItems && { newHeldItems: result.newHeldItems }),
         log: result.log,
         instructions: simpleInstructions(result),
       };
