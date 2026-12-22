@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultConfig,
   makeOpts,
   makeReport,
   makeReview,
+  mockLoadConfig,
   mockRunCheck,
   registerIterateHooks,
 } from "../../test-helpers/commands/iterate-test-support.mts";
@@ -79,6 +81,16 @@ describe("runIterate — new review work held while queued", () => {
     await markSeen(key, "PRR_3", "original body");
     queued([], { editedSummaries: [makeReview("PRR_3", "User", "edited body")] });
     expect(await newItems()).toMatchObject([{ kind: "review", id: "PRR_3" }]);
+  });
+
+  it("names an approval only when approvals count as held work", async () => {
+    const approval = makeReview("PRR_4", "User", "one more thing");
+    queued([makeThread({ id: "thread-5" })], { approvedReviews: [approval] });
+    expect(await newItems()).toMatchObject([{ id: "thread-5" }]);
+
+    mockLoadConfig.mockReturnValue(defaultConfig({ iterate: { "minimize-approvals": true } }));
+    queued([], { approvedReviews: [approval] });
+    expect(await newItems()).toMatchObject([{ kind: "review", id: "PRR_4" }]);
   });
 
   it("skips a bot review shown before, which comes back without its body", async () => {

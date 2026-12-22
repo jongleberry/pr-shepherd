@@ -51,7 +51,11 @@ export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> 
     withStackBoundary(opts.prNumber, opts.stackLayers, async () => {
       const tick: IterateTick = {};
       const result = await attachEditedComments(await runIterateCore(opts, tick), tick, opts);
-      const noticed = await attachHeldReviewNotice(result, tick.report);
+      const noticed = await attachHeldReviewNotice(
+        result,
+        tick.report,
+        loadConfig().iterate["minimize-approvals"],
+      );
       // The poll loop can discard or refresh a tick, so it records the result it returns itself.
       if (!opts.deferEditedCommentMarkers) await recordHeldReviewNotice(noticed);
       return noticed;

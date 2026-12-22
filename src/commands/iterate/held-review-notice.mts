@@ -9,7 +9,7 @@ function stateKey(result: IterateResult) {
 }
 
 /** The held items with the body their seen marker hashes. A thread is named by its newest comment. */
-function heldItems(report: ShepherdReport) {
+function heldItems(report: ShepherdReport, minimizeApprovals: boolean) {
   const { threads, comments } = report;
   // A bot review shown before comes back with an empty body, so its marker cannot be compared.
   const changesRequested = report.changesRequestedReviews.filter((review) => !review.staleBotCr);
@@ -27,13 +27,17 @@ function heldItems(report: ShepherdReport) {
       body,
       item: { kind: "comment" as const, id, author, url },
     })),
-    ...[...changesRequested, ...report.firstLookSummaries, ...report.editedSummaries].map(
-      ({ id, author, body }) => ({
-        seenId: id,
-        body,
-        item: { kind: "review" as const, id, author },
-      }),
-    ),
+    ...[
+      ...changesRequested,
+      ...report.firstLookSummaries,
+      ...report.editedSummaries,
+      // Approvals are held work only when `deferredWork` counts them.
+      ...(minimizeApprovals ? report.approvedReviews : []),
+    ].map(({ id, author, body }) => ({
+      seenId: id,
+      body,
+      item: { kind: "review" as const, id, author },
+    })),
   ];
 }
 
@@ -44,12 +48,13 @@ function heldItems(report: ShepherdReport) {
 export async function attachHeldReviewNotice(
   result: IterateResult,
   report: ShepherdReport | undefined,
+  minimizeApprovals: boolean,
 ): Promise<IterateResult> {
   if (result.action !== "wait" || !result.deferredWork || !report) return result;
   const key = stateKey(result);
   const [seen, noticed] = await Promise.all([loadSeenMap(key), readHeldReviewIds(key)]);
   const fresh = new Map<string, HeldReviewItem>();
-  for (const { seenId, body, item } of heldItems(report)) {
+  for (const { seenId, body, item } of heldItems(report, minimizeApprovals)) {
     if (!noticed.has(item.id) && classifyItem(seenId, body, seen) !== "unchanged")
       fresh.set(item.id, item);
   }
