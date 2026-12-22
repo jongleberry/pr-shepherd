@@ -306,6 +306,7 @@ query BatchPr($owner: String!, $repo: String!, $pr: Int!) {
           body
           createdAt
           submittedAt
+          url
           commit {
             oid
           }

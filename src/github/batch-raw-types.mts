@@ -187,6 +187,7 @@ export interface RawReview {
   createdAt?: string;
   /** When the review was submitted; a pending review's `createdAt` is when it was started. */
   submittedAt?: string | null;
+  url?: string;
   commit?: { oid: string };
 }
 

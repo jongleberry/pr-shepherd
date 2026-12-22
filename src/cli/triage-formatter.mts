@@ -4,6 +4,7 @@ import { renderSuggestionBlock, renderLineRange } from "./suggestion-renderer.mt
 import {
   renderThreadBullet,
   renderReviewBullet,
+  renderReviewId,
   renderReviewCommitTag,
   renderThreadResolutionStatusTag,
   renderAuthor,
@@ -157,7 +158,7 @@ export function formatTriageResult(
         ? " [stale — review is on an old commit, all threads resolved; ask reviewer to re-review or dismiss]"
         : "";
       sections.push(
-        `### \`reviewId=${r.id}\` (${renderAuthor(r.author, r.authorType, r.authorAssociation)})${renderReviewCommitTag(r)}${staleTag}`,
+        `### ${renderReviewId(r)} (${renderAuthor(r.author, r.authorType, r.authorAssociation)})${renderReviewCommitTag(r)}${staleTag}`,
       );
       // The body is already capped by `iterate.changes-requested-review-max-chars`; it shows once.
       sections.push(

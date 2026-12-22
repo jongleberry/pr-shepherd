@@ -110,6 +110,7 @@ query BatchPrPage(
           body
           createdAt
           submittedAt
+          url
           commit {
             oid
           }
