@@ -95,6 +95,9 @@ describe("list and suggestion render helpers", () => {
       renderReviewBullet({ id: "R1", author: "reviewer", body: "" }, { includeBody: true }),
     ).not.toContain(": ");
     expect(
+      renderReviewBullet({ id: "R3", author: "reviewer", url: "https://example.test/r3" }),
+    ).toContain("- [`reviewId=R3`](https://example.test/r3) (@reviewer");
+    expect(
       renderReviewBullet({ id: "R2", author: "reviewer", body: "summary" }, { includeBody: true }),
     ).toContain(": summary");
   });

@@ -9,7 +9,7 @@ WAIT: PR #42 is in the merge queue
 
 **deferred (in merge queue)** 1 thread
 
-**new while queued** (shown in full after the PR leaves the queue)
+**new while queued** (shown in full if the PR leaves the queue without merging)
 
 - thread [`PRRT_active`](https://github.com/owner/repo/pull/42#discussion_r1) (@reviewer)
 

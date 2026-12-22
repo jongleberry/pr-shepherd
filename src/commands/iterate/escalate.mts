@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { renderReviewCommitTag } from "../../cli/list-formatters.mts";
+import { renderLinkedCode, renderReviewCommitTag } from "../../cli/list-formatters.mts";
 import { renderRelatedJobLines } from "../../cli/related-jobs-format.mts";
 import { renderPendingDeploymentLines } from "../../cli/pending-deployments-format.mts";
 import { renderStalledCheckLines } from "../../cli/stalled-check-format.mts";
@@ -178,12 +178,14 @@ export function buildEscalateHumanMessage(
       if (r.staleBotCr) {
         // Its body was shown on an earlier tick.
         lines.push(
-          `- review \`${r.id}\` (${renderEscalateAuthor(r)})${renderReviewCommitTag(r)} [already surfaced]`,
+          `- review ${renderLinkedCode(r.id, r.url)} (${renderEscalateAuthor(r)})${renderReviewCommitTag(r)} [already surfaced]`,
           "",
         );
         continue;
       }
-      lines.push(`- review \`${r.id}\` (${renderEscalateAuthor(r)})${renderReviewCommitTag(r)}:`);
+      lines.push(
+        `- review ${renderLinkedCode(r.id, r.url)} (${renderEscalateAuthor(r)})${renderReviewCommitTag(r)}:`,
+      );
       lines.push("");
       for (const bodyLine of r.body.split("\n")) lines.push(`  > ${bodyLine}`);
       lines.push("");

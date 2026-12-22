@@ -191,9 +191,15 @@ export function renderReviewCommitTag(r: {
   return ` [reviewed \`${r.commitOid}\`, head \`${r.headOid}\`${since}]`;
 }
 
+/** `label` as code, linked when the URL is known. */
+export function renderLinkedCode(label: string, url?: string): string {
+  return url ? `[\`${label}\`](${url})` : `\`${label}\``;
+}
+
 export function renderReviewBullet(
   r: {
     id: string;
+    url?: string;
     author: string;
     authorType?: AuthorType;
     authorAssociation?: CommentAuthorAssociation;
@@ -206,7 +212,7 @@ export function renderReviewBullet(
   },
   opts: { includeBody?: boolean; pendingInlineThreads?: boolean } = {},
 ): string {
-  const base = `- \`reviewId=${r.id}\` (${renderAuthor(r.author, r.authorType, r.authorAssociation)})${renderReviewCommitTag(r)}`;
+  const base = `- ${renderLinkedCode(`reviewId=${r.id}`, r.url)} (${renderAuthor(r.author, r.authorType, r.authorAssociation)})${renderReviewCommitTag(r)}`;
   const staleTag = r.staleReview
     ? " [stale — review is on an old commit, all threads resolved]"
     : "";

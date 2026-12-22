@@ -42,6 +42,18 @@ describe("queries — GQL constants load at import time", () => {
     expect(BATCH_PR_PAGE_QUERY.match(/\bauthorAssociation\b/g)).toHaveLength(5);
   });
 
+  it.each([
+    ["first page", BATCH_PR_QUERY],
+    ["extra page", BATCH_PR_PAGE_QUERY],
+  ])("requests the url of every review kind on the %s", (_page, query) => {
+    for (const field of ["changesRequestedReviews", "reviewSummaries", "approvedReviews"]) {
+      const selection = query.slice(query.indexOf(`${field}: reviews(`));
+      expect(selection.slice(0, selection.indexOf("submittedAt") + 40)).toMatch(
+        /submittedAt\s+url\b/,
+      );
+    }
+  });
+
   it("uses @include on extra-page connections and omits unused first-page cursors", () => {
     expect(BATCH_PR_PAGE_QUERY).toContain("@include(if: $includeThreads)");
     expect(BATCH_PR_PAGE_QUERY).toContain("@include(if: $includeChecks)");

@@ -72,9 +72,9 @@ describe("runIterate — new review work held while queued", () => {
 
   it("names a new changes-requested review", async () => {
     queued([], {
-      changesRequestedReviews: [{ ...makeReview("PRR_1", "User", "body"), author: "alice" }],
+      changesRequestedReviews: [{ ...makeReview("PRR_1", "User", "body"), author: "alice", url }],
     });
-    expect(await newItems()).toEqual([{ kind: "review", id: "PRR_1", author: "alice" }]);
+    expect(await newItems()).toEqual([{ kind: "review", id: "PRR_1", author: "alice", url }]);
   });
 
   it("names a review summary edited since the caller read it", async () => {
