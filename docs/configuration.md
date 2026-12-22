@@ -563,7 +563,7 @@ See [Merge-queue ejection](actions.md#merge-queue-ejection).
 
 Bundled [classification rules](actions.md#classification-rules) for vendor bot noise.
 
-- They run after the local rules in `.pr-shepherd/classification/`.
+- They run after the project and home rules in `.pr-shepherd/classification/`.
 - They ship with the package and update when you upgrade.
 - Nothing is enabled by default.
 

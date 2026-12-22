@@ -2,20 +2,26 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { discoverRuleFiles, loadClassifyRules, loadRules, _resetRuleCache } from "./loader.mts";
 
 let tmpDir: string;
 let classificationDir: string;
+let homeDir: string;
 
 beforeEach(() => {
   tmpDir = mkdtempSync(join(tmpdir(), "prs-classify-test-"));
   classificationDir = join(tmpDir, ".pr-shepherd", "classification");
   mkdirSync(classificationDir, { recursive: true });
+  homeDir = mkdtempSync(join(tmpdir(), "prs-classify-home-"));
+  vi.stubEnv("HOME", homeDir);
+  vi.stubEnv("USERPROFILE", homeDir);
   _resetRuleCache();
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(homeDir, { recursive: true, force: true });
   rmSync(tmpDir, { recursive: true, force: true });
 });
 

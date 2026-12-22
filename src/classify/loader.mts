@@ -1,5 +1,5 @@
 import { readdirSync, statSync } from "node:fs";
-import { join, dirname, extname, basename } from "node:path";
+import { join, dirname, extname, basename, resolve } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
 import type { ClassifyRule } from "./types.mts";
@@ -14,17 +14,30 @@ export interface LoadedRule {
 const CLASSIFICATION_DIR = ".pr-shepherd/classification";
 const VALID_EXTENSIONS = new Set([".ts", ".mts", ".mjs", ".js"]);
 
+/**
+ * Rule files from the nearest classification directory at or above `cwd`, then the user-level
+ * ones in `$HOME`, which apply to every working directory like the user-level config file does.
+ */
 export function discoverRuleFiles(cwd: string): string[] {
-  const home = homedir();
-  let current = cwd;
+  const home = resolve(homedir());
+  const homeDir = join(home, CLASSIFICATION_DIR);
+  const nearest = nearestClassificationDir(resolve(cwd), home);
+  const dirs = nearest === undefined || nearest === homeDir ? [homeDir] : [nearest, homeDir];
+  return dirs.filter(isDirectory).flatMap(collectRuleFiles);
+}
+
+function nearestClassificationDir(startDir: string, home: string): string | undefined {
+  let current = startDir;
   while (true) {
     const candidate = join(current, CLASSIFICATION_DIR);
-    if (statSync(candidate, { throwIfNoEntry: false })?.isDirectory()) {
-      return collectRuleFiles(candidate);
-    }
-    if (current === home || current === dirname(current)) return [];
+    if (isDirectory(candidate)) return candidate;
+    if (current === home || current === dirname(current)) return undefined;
     current = dirname(current);
   }
+}
+
+function isDirectory(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
 function collectRuleFiles(dir: string): string[] {
@@ -76,7 +89,7 @@ function standardRules(names: readonly string[]): LoadedRule[] {
   });
 }
 
-/** Local `.pr-shepherd/classification/` rules followed by the enabled bundled rules. */
+/** Project and user-level `.pr-shepherd/classification/` rules followed by the enabled bundled rules. */
 export async function loadClassifyRules(
   cwd: string,
   standardRuleNames: readonly string[] = [],
