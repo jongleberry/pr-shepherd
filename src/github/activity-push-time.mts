@@ -17,7 +17,9 @@ interface ActivityEntry {
 }
 
 /** The activity types that move a branch tip to `after`. */
-const TIP_MOVES = new Set(["push", "force_push", "branch_creation"]);
+const PUSHES: ReadonlySet<string> = new Set(["push", "force_push", "branch_creation"]);
+/** Also pull requests merged into the branch, which change what a pending merge would land. */
+const TIP_MOVES: ReadonlySet<string> = new Set([...PUSHES, "pr_merge", "merge_queue_merge"]);
 
 /**
  * Reads the branch's tip moves (newest first) from one page of the head repository's activity,
@@ -28,6 +30,7 @@ const TIP_MOVES = new Set(["push", "force_push", "branch_creation"]);
  */
 async function readTipMoves(
   head: ActivityHead,
+  types: ReadonlySet<string>,
 ): Promise<{ moves: ActivityEntry[]; truncated: boolean } | null> {
   const [owner, name] = head.repo?.split("/") ?? [];
   if (!owner || !name) return null;
@@ -42,7 +45,7 @@ async function readTipMoves(
       (entry): entry is ActivityEntry =>
         typeof entry === "object" &&
         entry !== null &&
-        TIP_MOVES.has((entry as ActivityEntry).activity_type ?? ""),
+        types.has((entry as ActivityEntry).activity_type ?? ""),
     );
     return moves[0]?.after === head.oid ? { moves, truncated: page.truncated === true } : null;
   } catch (error) {
@@ -56,7 +59,7 @@ async function readTipMoves(
  * ready-delay marker, so it can only lengthen the delay.
  */
 async function readHeadPushAt(head: ActivityHead): Promise<number | null> {
-  const read = await readTipMoves(head);
+  const read = await readTipMoves(head, PUSHES);
   return newest([read?.moves[0]?.timestamp]) ?? null;
 }
 
@@ -69,7 +72,7 @@ export async function readHeadMoveSince(
   head: ActivityHead,
   sinceUnix: number,
 ): Promise<{ pushedAtUnix: number; previousOid?: string } | false | null> {
-  const read = await readTipMoves(head);
+  const read = await readTipMoves(head, TIP_MOVES);
   const pushedAtUnix = newest([read?.moves[0]?.timestamp]);
   if (read === null || pushedAtUnix === undefined) return null;
   const { moves, truncated } = read;

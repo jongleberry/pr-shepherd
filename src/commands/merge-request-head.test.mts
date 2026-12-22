@@ -58,6 +58,19 @@ describe("headChangeSinceRequest — branch activity", () => {
     });
   });
 
+  it.each(["pr_merge", "merge_queue_merge"])("counts a %s into the head branch", async (type) => {
+    const merged = move(OLD, HEAD, "2026-01-11T00:00:00Z", type);
+    expect((await change({}, [merged])).headChangedSinceRequest).toMatchObject({
+      pushedAtUnix: at("2026-01-11T00:00:00Z"),
+      headAtRequest: OLD,
+    });
+    const thenPush = [
+      move(MID, HEAD, "2026-01-12T00:00:00Z"),
+      move(OLD, MID, "2026-01-11T00:00:00Z", type),
+    ];
+    expect((await change({}, thenPush)).headChangedSinceRequest?.headAtRequest).toBe(OLD);
+  });
+
   it("covers a queue entry without an auto-merge request", async () => {
     const result = await change({ autoMergeRequest: null, isInMergeQueue: true }, [
       move(OLD, HEAD, "2026-01-12T00:00:00Z"),
