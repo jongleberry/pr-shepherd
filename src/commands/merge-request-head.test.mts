@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  nextLink,
-  prefix,
-  serve,
-  wire,
-} from "../../test-helpers/github/rest-read.test-support.mts";
+import { prefix, serve, wire } from "../../test-helpers/github/rest-read.test-support.mts";
 import type { BatchPrData } from "../types.mts";
 import { headChangeSinceRequest } from "./merge-request-head.mts";
 
