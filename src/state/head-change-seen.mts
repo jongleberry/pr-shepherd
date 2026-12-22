@@ -11,16 +11,28 @@ import { readSignatureMarker, writeSignatureMarker } from "./signature-marker.mt
 
 const FILE = "head-change-seen.json";
 
+function notice(result: IterateResult) {
+  const change = result.mergeQueue?.headChangedSinceRequest;
+  if (!change) return null;
+  const [owner, repo] = result.repo.split("/") as [string, string];
+  return {
+    key: { owner, repo, pr: result.pr },
+    signature: `${change.currentHead}#${change.requestedAtUnix}`,
+  };
+}
+
+/** Whether the result carries a head change that no poll has returned yet. */
+export async function hasHeadChangeNotice(result: IterateResult): Promise<boolean> {
+  const pending = notice(result);
+  return pending !== null && !(await readSignatureMarker(pending.key, FILE, pending.signature));
+}
+
 /**
- * True the first time this head change is claimed. A marker that cannot be saved answers false:
- * the notice stays in the header, and the poll never returns it again and again.
+ * True when this call recorded the notice, so the poll may return it. A marker that cannot be
+ * saved answers false: the change stays in the header, and the poll never returns it repeatedly.
  */
 export async function claimHeadChangeNotice(result: IterateResult): Promise<boolean> {
-  const change = result.mergeQueue?.headChangedSinceRequest;
-  if (!change) return false;
-  const [owner, repo] = result.repo.split("/") as [string, string];
-  const key = { owner, repo, pr: result.pr };
-  const signature = `${change.currentHead}#${change.requestedAtUnix}`;
-  if (await readSignatureMarker(key, FILE, signature)) return false;
-  return (await writeSignatureMarker(key, FILE, signature)) === undefined;
+  const pending = notice(result);
+  if (pending === null || !(await hasHeadChangeNotice(result))) return false;
+  return (await writeSignatureMarker(pending.key, FILE, pending.signature)) === undefined;
 }

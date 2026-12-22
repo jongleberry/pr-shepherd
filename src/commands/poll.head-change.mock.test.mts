@@ -81,6 +81,17 @@ describe("runPoll --until-terminal — head changed after the merge request", ()
     expect(await poll()).toMatchObject({ action: "wait", log: "WAIT: fresh" });
   });
 
+  it("does not refresh a reused report once the change was returned", async () => {
+    mockRunIterate.mockResolvedValueOnce(tick("wait", change));
+    await poll();
+    mockRunIterate.mockReset();
+    mockRunIterate
+      .mockResolvedValueOnce(tick("wait", change, { fingerprintReused: true }))
+      .mockResolvedValue(tick("cancel"));
+    expect((await poll()).action).toBe("cancel");
+    expect(mockRunIterate).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps polling when the marker cannot be saved", async () => {
     const file = join(stateDir, "file");
     writeFileSync(file, "");

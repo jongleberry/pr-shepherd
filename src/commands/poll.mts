@@ -1,5 +1,5 @@
 /* eslint-disable max-lines */
-import { claimHeadChangeNotice } from "../state/head-change-seen.mts";
+import { claimHeadChangeNotice, hasHeadChangeNotice } from "../state/head-change-seen.mts";
 import { runIterate } from "./iterate/index.mts";
 import { debounceDeadline, pollTickSeenOptions } from "./poll-seen-options.mts";
 import { markEditedCommentsSeen } from "./iterate/edited-comment-markers.mts";
@@ -150,7 +150,7 @@ async function runPollCore(
       break;
     }
     // The caller would otherwise not hear of it before the merge; its action does not change.
-    if (untilTerminal && lastResult.mergeQueue?.headChangedSinceRequest) {
+    if (untilTerminal && (await hasHeadChangeNotice(lastResult))) {
       await refreshIfReturning();
       if (
         ["wait", "ready"].includes(lastResult.action) &&

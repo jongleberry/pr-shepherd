@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { serve, wire } from "../../test-helpers/github/rest-read.test-support.mts";
+import {
+  nextLink,
+  prefix,
+  serve,
+  wire,
+} from "../../test-helpers/github/rest-read.test-support.mts";
 import type { BatchPrData } from "../types.mts";
 import { headChangeSinceRequest } from "./merge-request-head.mts";
 
@@ -16,8 +21,17 @@ const move = (before: string, after: string, timestamp: string, activity_type = 
   timestamp,
 });
 
-async function change(over: Partial<BatchPrData>, activity: unknown[] | null = null) {
+async function change(
+  over: Partial<BatchPrData>,
+  activity: unknown[] | null = null,
+  nextPage = false,
+) {
   await serve((_request, response) => {
+    if (nextPage) {
+      const query = `ref=${encodeURIComponent("refs/heads/user-model")}&per_page=100&page=2`;
+      const next = `https://api.github.com${prefix}/activity?${query}`;
+      response.setHeader("link", `<${next}>; rel="next"`);
+    }
     if (activity === null) response.statusCode = 404;
     response.end(JSON.stringify(activity ?? { message: "Not Found" }));
   });
@@ -71,6 +85,18 @@ describe("headChangeSinceRequest — branch activity", () => {
     ).toEqual({});
   });
 
+  it.each([
+    ["does not name an intermediate head", OLD],
+    ["still reports a head that returned to itself", HEAD],
+  ])("%s when the page ends after the request", async (_name, before) => {
+    const result = await change({}, [move(before, HEAD, "2026-01-12T00:00:00Z")], true);
+    expect(result.headChangedSinceRequest).toEqual({
+      requestedAtUnix: REQUESTED,
+      currentHead: HEAD,
+      pushedAtUnix: at("2026-01-12T00:00:00Z"),
+    });
+  });
+
   it("does not name an all-zero object id as the earlier head", async () => {
     const result = await change({}, [
       move("0".repeat(40), HEAD, "2026-01-12T00:00:00Z", "branch_creation"),
@@ -84,11 +110,8 @@ describe("headChangeSinceRequest — branch activity", () => {
 });
 
 describe("headChangeSinceRequest — unreadable activity", () => {
-  it.each([
-    ["the head's first check", { headPushedAtUnix: REQUESTED + 60 }],
-    ["a force-push", { headForcePushedAtUnix: REQUESTED + 60 }],
-  ])("dates the push from %s", async (_name, over) => {
-    expect(await change(over)).toEqual({
+  it("dates the push from a force-push", async () => {
+    expect(await change({ headForcePushedAtUnix: REQUESTED + 60 })).toEqual({
       headChangedSinceRequest: {
         requestedAtUnix: REQUESTED,
         currentHead: HEAD,
@@ -99,6 +122,10 @@ describe("headChangeSinceRequest — unreadable activity", () => {
 
   it("reports nothing when the head was checked before the request", async () => {
     expect(await change({ headPushedAtUnix: REQUESTED - 60 })).toEqual({});
+  });
+
+  it("is unknown when the head's first check is later: a label can start one without a push", async () => {
+    expect(await change({ headPushedAtUnix: REQUESTED + 60 })).toEqual({ headChangeUnknown: true });
   });
 
   it("is unknown without a check, even after an old force-push", async () => {

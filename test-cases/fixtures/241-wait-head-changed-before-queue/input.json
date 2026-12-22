@@ -1,12 +1,11 @@
 {
-  "description": "Auto-merge was enabled, a new commit was pushed, and GitHub then queued the new head and cleared the auto-merge request. The queue entry is newer than the push, but the request is not, so the header line reports the change. Branch activity is unreadable, so the head at the request is not named.",
+  "description": "Auto-merge was enabled, a new commit was force-pushed, and GitHub then queued the new head and cleared the auto-merge request. The queue entry is newer than the push, but the request is not, so the header line reports the change. Branch activity is unreadable, so the force-push dates the change and the head at the request is not named.",
   "args": [
     "--merge"
   ],
   "batchData": {
     "isMergeQueueEnabled": true,
     "isInMergeQueue": true,
-    "headPushedAtUnix": 1715792000,
     "mergeQueueEntry": {
       "position": 1,
       "state": "AWAITING_CHECKS",
@@ -23,7 +22,8 @@
         "detailsUrl": "https://github.com/owner/repo/actions/runs/100",
         "runId": "100"
       }
-    ]
+    ],
+    "headForcePushedAtUnix": 1715792000
   },
   "readyDelayState": {
     "isReady": false,

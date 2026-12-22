@@ -6,8 +6,8 @@ type RequestHeadFields = Pick<MergeQueueReport, "headChangedSinceRequest" | "hea
 /**
  * Whether the PR head moved after its active auto-merge request or queue entry was made. GitHub
  * merges whatever head the PR has, and `--match-head-commit` is checked only when the command runs.
- * The Activity API dates the push and names the replaced head; when it cannot be read, the head's
- * first pull_request check or latest force-push decides.
+ * The Activity API dates the push and names the replaced head. When it cannot be read, only a later
+ * force-push proves a move, and only a check on this head before the request proves there was none.
  */
 export async function headChangeSinceRequest(batch: BatchPrData): Promise<RequestHeadFields> {
   if (!batch.isInMergeQueue && !batch.autoMergeRequest) return {};
@@ -28,12 +28,12 @@ export async function headChangeSinceRequest(batch: BatchPrData): Promise<Reques
       },
     };
   }
-  const checkedAt = batch.headPushedAtUnix;
-  const pushedAtUnix = Math.max(checkedAt ?? 0, batch.headForcePushedAtUnix ?? 0);
-  if (pushedAtUnix > requestedAtUnix)
+  const pushedAtUnix = batch.headForcePushedAtUnix;
+  if (pushedAtUnix !== undefined && pushedAtUnix > requestedAtUnix)
     return {
       headChangedSinceRequest: { requestedAtUnix, currentHead: batch.headRefOid, pushedAtUnix },
     };
-  // An old force-push says nothing about a later ordinary push; only a check on this head does.
-  return checkedAt === undefined ? { headChangeUnknown: true } : {};
+  // A later first check may come from a label or reopen on an unchanged head.
+  const checkedAt = batch.headPushedAtUnix;
+  return checkedAt !== undefined && checkedAt <= requestedAtUnix ? {} : { headChangeUnknown: true };
 }
