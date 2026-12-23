@@ -33,10 +33,11 @@
 
 ## Instructions
 
-1. Fix each warranted item.
-2. Read each body under `## Review summaries (first look)` before acting.
-3. Read every item marked `[edited since first look]`, including edited summaries and edited first-look bullets, before deciding whether to resolve a matching thread.
-4. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 --transport rest '- <reason>'`.
-5. Commit and push any changes to the PR head.
-6. `$CHANGE_MESSAGE`: one sentence on what changed. Run even if no code changed: `pr-shepherd apply review https://github.com/owner/repo/pull/42 --transport rest --reply-thread-ids rest-thread-990000 --message "$CHANGE_MESSAGE" --adopt-existing-replies --require-sha HEAD`
-7. Rerun Shepherd now.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids PRR_first,PRR_edited --transport rest`.
+2. Fix each warranted item.
+3. Read each body under `## Review summaries (first look)` before acting.
+4. Read every item marked `[edited since first look]`, including edited summaries and edited first-look bullets, before deciding whether to resolve a matching thread.
+5. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 --transport rest '- <reason>'`.
+6. Commit and push any changes to the PR head.
+7. `$CHANGE_MESSAGE`: one sentence on what changed. Run even if no code changed: `pr-shepherd apply review https://github.com/owner/repo/pull/42 --transport rest --reply-thread-ids rest-thread-990000 --message "$CHANGE_MESSAGE" --adopt-existing-replies --require-sha HEAD`
+8. Rerun Shepherd now.

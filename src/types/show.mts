@@ -44,6 +44,9 @@ export interface ShowResult {
   repo: string;
   /** Requested items in request order. */
   items: ShownItem[];
-  /** Requested IDs that name no review item on this PR. Omitted when every ID was found. */
+  /**
+   * Requested IDs not matched to a review item on this PR. Over REST that includes a GraphQL thread
+   * ID Shepherd never recorded, even when the thread exists. Omitted when every ID was found.
+   */
   notFound?: string[];
 }

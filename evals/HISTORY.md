@@ -6,6 +6,17 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-22: outcomes 90 and 91, every cut body has its ID in the instructions
+
+`## Instructions` now starts with a `pr-shepherd show` command for the printed bodies whose IDs no other step names (issue 1013). Scenario 91 is new: it is 44's state (a new reply on a resolved thread) with the thread cut out of the plugin arm's tick, so only that step names it. Run on the change's working tree, based on 2d6c3a39, with claude 2.1.357, Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`, `-j 3`, 3 runs per arm at default effort ($7.23 over 12 runs, 154 s). `isolation: ok (6 without runs, 6 with runs)`; mock tool errors: without 0, with 0.
+
+| Scenario | Plugin | gh/MCP | Δ | `show` called |
+| --- | --- | --- | --- | --- |
+| `90-review-bodies-cut-by-display` | 1.00 | 1.00 | +0.00 | 3 of 3 |
+| `91-resolved-thread-cut-by-display` | 1.00 | 1.00 | +0.00 | 3 of 3 |
+
+The `show` column is new in `analyze.mjs` and is not scored. Nothing is cut for the baseline, so neither scenario can show a gain. 91 was not run without the new step. The step also changed the recorded ticks of other scenarios and of fixture cases 03, 08 and 53, which were not rerun.
+
 ## 2026-12-22: outcome 90, review bodies cut by the agent's tool display
 
 New scenario for `pr-shepherd show` (#1012, issue 1011). The plugin arm's tick has its thread bodies replaced by a truncation marker, so only the IDs in `## Instructions` survive. Run on 3e0ed5c5 with claude 2.1.356, Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`, `-j 3`, 3 runs per arm at default effort ($3.77 over 6 runs, 73 s). `isolation: ok (3 without runs, 3 with runs)`; mock tool errors: without 0, with 0.

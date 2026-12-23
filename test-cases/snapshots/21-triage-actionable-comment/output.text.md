@@ -11,7 +11,8 @@
 
 ## Instructions
 
-1. Fix each warranted item.
-2. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 '- <reason>'`.
-3. Commit and push any changes to the PR head.
-4. Rerun Shepherd now.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids IC_actionable`.
+2. Fix each warranted item.
+3. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 '- <reason>'`.
+4. Commit and push any changes to the PR head.
+5. Rerun Shepherd now.

@@ -65,10 +65,10 @@ function readInit(trace) {
 
 /**
  * Inspects one run. `mockText` is the case's served mocks/cli/pr-shepherd.md.
- * Returns { violations: string[], void: string|null, toolErrors, cliCalls }.
+ * Returns { violations: string[], void: string|null, toolErrors, cliCalls, showCalls }.
  */
 export function inspectRun(arm, outDir, mockText) {
-  const res = { violations: [], void: null, toolErrors: 0, cliCalls: 0 };
+  const res = { violations: [], void: null, toolErrors: 0, cliCalls: 0, showCalls: 0 };
   const trace = join(outDir, "trace.jsonl");
   const calls = join(outDir, "mock-calls.jsonl");
   const mocksDir = join(outDir, "mocks");
@@ -82,6 +82,7 @@ export function inspectRun(arm, outDir, mockText) {
   res.toolErrors = records.filter((r) => r.verdict && r.verdict !== "ok").length;
   const cli = records.filter((r) => r.server === "cli" && r.tool);
   res.cliCalls = cli.length;
+  res.showCalls = cli.filter((r) => /^\s*show\s/.test(r.input?.args ?? "")).length;
 
   if (arm === "without") {
     const extra = [...new Set([...records.map((r) => r.server), ...init.servers])].filter(

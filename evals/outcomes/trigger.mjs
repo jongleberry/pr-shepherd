@@ -14,6 +14,12 @@ export function skillFired(run) {
   return typeof g.passed === "boolean" ? g.passed : (g.score ?? 0) >= 0.5;
 }
 
+/** Unscored: how many kept plugin runs of a `shepherd.show` scenario called `show`. `runs` are { showCalls }. */
+export function showLine(slug, runs) {
+  const called = runs.filter((r) => r.showCalls > 0).length;
+  return `show \`${slug}\`: called in ${called} of ${runs.length} kept plugin runs`;
+}
+
 /** One summary line for a trigger scenario. `runs` are kept plugin runs: { fired, cliCalls }. */
 export function triggerLine(slug, runs) {
   const fired = runs.filter((r) => r.fired).length;

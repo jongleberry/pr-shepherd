@@ -43,6 +43,7 @@ import { createCheckExecutionContext } from "../check-execution-context.mts";
 import { reportReadinessGaps } from "./report-gaps.mts";
 import { buildEscalateHumanMessage } from "./escalate.mts";
 import { pendingReviewResult } from "./pending-review.mts";
+import { withShowStep } from "./show-step.mts";
 import { markEditedCommentsSeen } from "./edited-comment-markers.mts";
 import { attachHeldReviewNotice, recordHeldReviewNotice } from "./held-review-notice.mts";
 
@@ -50,7 +51,9 @@ export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> 
   return withIterateApiUsage(opts, () =>
     withStackBoundary(opts.prNumber, opts.stackLayers, async () => {
       const tick: IterateTick = {};
-      const result = await attachEditedComments(await runIterateCore(opts, tick), tick, opts);
+      const result = attachShowStep(
+        await attachEditedComments(await runIterateCore(opts, tick), tick, opts),
+      );
       const noticed = await attachHeldReviewNotice(
         result,
         tick.report,
@@ -61,6 +64,13 @@ export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> 
       return noticed;
     }),
   );
+}
+
+/** The other actions build their steps when they are formatted, so only `triage` stores this one. */
+function attachShowStep(result: IterateResult): IterateResult {
+  if (result.action !== "triage") return result;
+  const instructions = withShowStep(result, result.triage.instructions);
+  return { ...result, triage: { ...result.triage, instructions } };
 }
 
 interface IterateTick {

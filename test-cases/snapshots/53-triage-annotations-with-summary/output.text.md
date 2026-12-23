@@ -22,11 +22,12 @@
 
 ## Instructions
 
-1. Fix each warranted item.
-2. Read each body under `## Review summaries (first look)` before acting.
-3. Triage `## Failing checks`. Playbook: "CI failure triage".
-4. Some checks under `## Failing checks` have no rerun Shepherd can offer. Playbook: "Check follow-up".
-5. Inspect every referenced range under `## Check annotations` and apply any warranted change.
-6. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 '- <reason>'`.
-7. Commit and push any changes to the PR head.
-8. Rerun Shepherd now.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids PRR_summary_with_annotations`.
+2. Fix each warranted item.
+3. Read each body under `## Review summaries (first look)` before acting.
+4. Triage `## Failing checks`. Playbook: "CI failure triage".
+5. Some checks under `## Failing checks` have no rerun Shepherd can offer. Playbook: "Check follow-up".
+6. Inspect every referenced range under `## Check annotations` and apply any warranted change.
+7. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 '- <reason>'`.
+8. Commit and push any changes to the PR head.
+9. Rerun Shepherd now.

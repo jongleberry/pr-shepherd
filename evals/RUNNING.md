@@ -327,6 +327,11 @@ stay in. After the tables it prints one line per trigger scenario with how many 
 plugin runs loaded the skill (the `skill-fired` grader) and how many called the CLI.
 The first full run read 0 of 9; the description is unchanged.
 
+For a scenario whose CLI mock answers `show` (90 and 91), `analyze.mjs` also prints how many kept
+plugin runs called `show`, read from the recorded mock calls. It is not scored: the outcome
+grader passes a run that reads the cut threads another way, so a drop in this count is the
+sign that the `show` guidance stopped working.
+
 The two scenarios tagged `cache-ttl` (79 and 80, category "Waiting") check the foreground wait
 rule in `references/waiting.md`. Their `host` field adds a sentence to the system prompt in both
 arms, as a real harness does: the next pass runs as a foreground subagent with a Bash tool

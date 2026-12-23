@@ -27,6 +27,7 @@ describe("fetchReviewItems over REST", () => {
         response.end(JSON.stringify([root, comment(12, 11)]));
       else if (path === `${prefix}/issues/101/comments`) response.end(JSON.stringify([issue]));
       else if (path === `${prefix}/pulls/101/reviews`) response.end(JSON.stringify([review]));
+      else if (path === "/user") response.end(JSON.stringify({ login: root.user.login }));
       else response.end("[]");
     });
 
@@ -45,6 +46,9 @@ describe("fetchReviewItems over REST", () => {
       { type: "comment", body: "PR comment" },
       null,
     ]);
+    // Your own items are marked alone, as they are inside their thread.
+    for (const item of [items[0], items[2], items[3]])
+      expect(item).toMatchObject({ viewerDidAuthor: true });
     // REST cannot read thread state here: it stays unknown instead of reading as unresolved.
     expect(items[1]).not.toHaveProperty("isResolved");
     expect(wire.requests.every((request) => request.method === "GET")).toBe(true);

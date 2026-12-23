@@ -1,6 +1,6 @@
 # PR #42 [TRIAGE]
 
-**status** `READY` · **repo** `owner/repo`
+**status** `READY`
 **transport** `rest`
 
 ## Unavailable transport fields
@@ -18,4 +18,5 @@
 
 ## Instructions
 
-1. Rerun Shepherd now.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids PRR_bot_approval_minimize --transport rest`.
+2. Rerun Shepherd now.

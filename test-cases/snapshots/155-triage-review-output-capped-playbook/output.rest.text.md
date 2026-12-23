@@ -249,9 +249,10 @@
 
 ## Instructions
 
-1. Fix each warranted item.
-2. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 --transport rest '- <reason>'`.
-3. Commit and push any changes to the PR head. Playbook: "Triage loop". CLI: `pr-shepherd playbook "Triage loop"`.
-4. `$CHANGE_MESSAGE`: one sentence on what changed. Run even if no code changed: `pr-shepherd apply review https://github.com/owner/repo/pull/42 --transport rest --reply-thread-ids rest-thread-1030,rest-thread-1029,rest-thread-1028,rest-thread-1027,rest-thread-1026,rest-thread-1025,rest-thread-1024,rest-thread-1023,rest-thread-1022,rest-thread-1021,rest-thread-1020,rest-thread-1019,rest-thread-1018,rest-thread-1017,rest-thread-1016,rest-thread-1015,rest-thread-1014,rest-thread-1013,rest-thread-1012,rest-thread-1011,rest-thread-1010,rest-thread-1009,rest-thread-1008,rest-thread-1007,rest-thread-1006,rest-thread-1005,rest-thread-1004,rest-thread-1003,rest-thread-1002,rest-thread-1001 --message "$CHANGE_MESSAGE" --adopt-existing-replies --require-sha HEAD`
-5. This is a subset: 42 of 115 review items are shown, and only their IDs are in the commands above. After handling these items, rerun Shepherd for the next batch; do not fetch the held items yourself.
-6. Rerun Shepherd now.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids IC_botmin001,IC_botmin002,IC_botmin003,IC_botmin004,IC_botmin005,IC_botmin006,IC_botmin007,IC_botmin008,IC_botmin009,IC_botmin010,PRR_cr1,PRR_cr2 --transport rest`.
+2. Fix each warranted item.
+3. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 --transport rest '- <reason>'`.
+4. Commit and push any changes to the PR head. Playbook: "Triage loop". CLI: `pr-shepherd playbook "Triage loop"`.
+5. `$CHANGE_MESSAGE`: one sentence on what changed. Run even if no code changed: `pr-shepherd apply review https://github.com/owner/repo/pull/42 --transport rest --reply-thread-ids rest-thread-1030,rest-thread-1029,rest-thread-1028,rest-thread-1027,rest-thread-1026,rest-thread-1025,rest-thread-1024,rest-thread-1023,rest-thread-1022,rest-thread-1021,rest-thread-1020,rest-thread-1019,rest-thread-1018,rest-thread-1017,rest-thread-1016,rest-thread-1015,rest-thread-1014,rest-thread-1013,rest-thread-1012,rest-thread-1011,rest-thread-1010,rest-thread-1009,rest-thread-1008,rest-thread-1007,rest-thread-1006,rest-thread-1005,rest-thread-1004,rest-thread-1003,rest-thread-1002,rest-thread-1001 --message "$CHANGE_MESSAGE" --adopt-existing-replies --require-sha HEAD`
+6. This is a subset: 42 of 115 review items are shown, and only their IDs are in the commands above. After handling these items, rerun Shepherd for the next batch; do not fetch the held items yourself.
+7. Rerun Shepherd now.

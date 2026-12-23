@@ -32,7 +32,7 @@ export async function fetchRestReviewItems(
   const feedback = await readRestFeedback(pr, repo);
   const restBody = (raw: RestComment): Omit<ShownComment, "type"> => ({
     id: raw.node_id,
-    ...restCommentAuthorFields(raw),
+    ...restCommentAuthorFields(raw, feedback.viewerLogin),
     url: raw.html_url,
     body: raw.body ?? "",
   });
