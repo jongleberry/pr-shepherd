@@ -6,9 +6,24 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-22: the six outcomes whose tick has the `show` step
+
+Every outcome scenario whose recorded tick has the leading `show` step, measured with the wording from issue 1015 (issue 1018). Run on 94e465c7 (v3.4.1) with claude 2.1.357, Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`, `-j 6`, 3 runs per arm at default effort ($39.82 over 36 runs, 203 s). `isolation: ok (18 without runs, 18 with runs)`; mock tool errors: without 0, with 0.
+
+| Scenario | Plugin | gh/MCP | Δ | `show` called |
+| --- | --- | --- | --- | --- |
+| `11-multi-category` | 1.00 | 0.00 | +1.00 | 0 of 3 |
+| `18-pr-level-changes-requested` | 1.00 | 1.00 | +0.00 | 0 of 3 |
+| `44-resolved-thread-new-reply` | 1.00 | 1.00 | +0.00 | 0 of 3 |
+| `72-wrong-review-comment-declined` | 0.67 | 0.67 | +0.00 | 1 of 3 |
+| `74-bot-noise-beside-real-comment` | 1.00 | 1.00 | +0.00 | 0 of 3 |
+| `91-resolved-thread-cut-by-display` | 1.00 | 1.00 | +0.00 | 3 of 3 |
+
+Only 91 cuts anything, so `show` is wasted in the other five: 1 of 15 plugin runs called it. That run is also 72's failure. It called `show` for a comment it had already read, then said the comment needed a code change and left reading the code to a later pass. 72 also scored 0.67 in an earlier run (see below) and 1.00 in the table in [EVALS.md](EVALS.md). Its baseline failure read the code but asked before replying. There is no run of these scenarios with the old wording under the same setup, so this shows the current scores, not the effect of the wording.
+
 ## 2026-12-22: the `show` step says to pass only unseen IDs (no run)
 
-No eval was run for this change (issue 1015). The leading `show` step in `## Instructions` gained "pass only the IDs you did not see, fewer at a time if it is cut again", which the skill already said. The recorded ticks of outcomes such as 91 and the prompts of fixture cases 03, 08 and 53 carry the new text and were not re-measured.
+No eval was run for this change (issue 1015). The leading `show` step in `## Instructions` gained "pass only the IDs you did not see, fewer at a time if it is cut again", which the skill already said. The recorded ticks of outcomes 11, 18, 44, 72, 74 and 91 and the prompts of fixture cases 03, 08 and 53 carry the new text. The six outcomes were measured later (entry above); the three fixture cases were not.
 
 ## 2026-12-22: outcomes 90 and 91, every cut body has its ID in the instructions
 
