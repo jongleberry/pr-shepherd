@@ -1,5 +1,8 @@
 /* eslint-disable max-lines */
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../state/seen-comments.mts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../state/seen-comments.mts")>();
@@ -12,6 +15,22 @@ import { loadSeenMap, hashBody, type SeenMarker } from "../state/seen-comments.m
 import { runWithGithubTransport } from "./transport.mts";
 
 const repo = { owner: "acme", name: "widgets" };
+
+// Some checks here have no name, which a developer's own `checks.ignore` patterns cannot match, so
+// these tests load no config from the checkout's parents or the home folder.
+const originalCwd = process.cwd();
+let isolated: string;
+beforeAll(() => {
+  isolated = mkdtempSync(join(tmpdir(), "shepherd-projector-"));
+  vi.stubEnv("HOME", isolated);
+  vi.stubEnv("USERPROFILE", isolated);
+  process.chdir(isolated);
+});
+afterAll(() => {
+  process.chdir(originalCwd);
+  vi.unstubAllEnvs();
+  rmSync(isolated, { recursive: true, force: true });
+});
 
 function raw(overrides: Record<string, unknown> = {}): RawSummaryPr {
   return {
