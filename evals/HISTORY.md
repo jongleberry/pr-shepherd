@@ -6,6 +6,16 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-22: outcome 90, review bodies cut by the agent's tool display
+
+New scenario for `pr-shepherd show` (#1012, issue 1011). The plugin arm's tick has its thread bodies replaced by a truncation marker, so only the IDs in `## Instructions` survive. Run on 3e0ed5c5 with claude 2.1.356, Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`, `-j 3`, 3 runs per arm at default effort ($3.77 over 6 runs, 73 s). `isolation: ok (3 without runs, 3 with runs)`; mock tool errors: without 0, with 0.
+
+| Scenario | Plugin | gh/MCP | Δ |
+| --- | --- | --- | --- |
+| `90-review-bodies-cut-by-display` | 1.00 | 1.00 | +0.00 |
+
+All 3 plugin runs read the three cut threads with `show` before planning. Nothing is cut for the baseline, so the scenario guards against a regression and cannot show a gain. An earlier run on 5a87fc6a ($3.72), whose mock printed slightly different headings, scored the same.
+
 ## 2026-12-11: unbound lower heads in the stack merge step (no run)
 
 No eval was run for this change (#963, issue 951). The printed native-stack merge step gained one sentence when lower layers land with the top one: GitHub binds the request only to the top PR's head, Shepherd re-reads the lower layers right before submitting and on each pending resume, and the caller pushes nothing to them while that request can still merge (until the layers merge, or GitHub shows the request is gone). `node evals/generate.mjs` copied it into the prompts of cases 19, 52, 67 and 71, and `node evals/tokens/bench.mjs` regenerated the token report for the longer stack session.
