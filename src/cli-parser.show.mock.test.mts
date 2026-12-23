@@ -24,6 +24,14 @@ const THREAD: ShownItem = {
   url: "https://example/1",
   comments: [
     { id: "PRRC_1", author: "alice", authorType: "User", url: "https://example/1", body: LONG },
+    {
+      id: "PRRC_2",
+      author: "bob",
+      authorType: "User",
+      isMinimized: true,
+      url: "https://example/3",
+      body: "off topic",
+    },
   ],
 };
 const REVIEW: ShownItem = {
@@ -56,6 +64,10 @@ describe("show", () => {
     const out = getStdout();
     expect(out).toContain(
       "## [`threadId=PRRT_1`](https://example/1) — `src/foo.ts:3-5` [status: unresolved, outdated]",
+    );
+    expect(out).toContain("#### [commentId=PRRC_1](https://example/1) (@alice)\n\n> start");
+    expect(out).toContain(
+      "#### [commentId=PRRC_2](https://example/3) (@bob) [status: minimized]\n\n> off topic",
     );
     expect(out).toContain("middle ".repeat(1_000).trimEnd());
     expect(out).not.toContain("chars elided");

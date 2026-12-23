@@ -1,10 +1,5 @@
 import type { ShowResult, ShownItem } from "../types/show.mts";
-import {
-  blockquote,
-  renderAuthor,
-  renderLinkedCode,
-  renderThreadConversation,
-} from "./list-formatters.mts";
+import { blockquote, renderAuthor, renderLinkedCode } from "./list-formatters.mts";
 import { renderLineRange } from "./suggestion-renderer.mts";
 
 function statusTag(parts: (string | false | undefined)[]): string {
@@ -14,18 +9,19 @@ function statusTag(parts: (string | false | undefined)[]): string {
 
 function formatItem(item: ShownItem): string {
   if (item.type === "thread") {
-    const root = item.comments[0];
     const location = item.path
       ? `\`${item.path}:${renderLineRange(item.startLine ?? undefined, item.line)}\``
       : "`(no location)`";
     const status = statusTag([
       item.isResolved !== undefined && (item.isResolved ? "resolved" : "unresolved"),
       item.isOutdated && "outdated",
-      root?.isMinimized && "minimized",
     ]);
     const heading = `## ${renderLinkedCode(`threadId=${item.id}`, item.url)} — ${location}${status}`;
-    if (!root) return heading;
-    return `${heading}\n\n${renderThreadConversation({ ...root, ...item }, true)}`;
+    const comments = item.comments.map((c) => {
+      const author = renderAuthor(c.author, c.authorType, c.authorAssociation, c.viewerDidAuthor);
+      return `#### [commentId=${c.id}](${c.url}) (${author})${statusTag([c.isMinimized && "minimized"])}\n\n${blockquote(c.body)}`;
+    });
+    return [heading, ...comments].join("\n\n");
   }
   const author = renderAuthor(
     item.author,
