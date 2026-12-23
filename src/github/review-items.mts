@@ -1,14 +1,12 @@
 import { EXIT, ShepherdError } from "../exit-codes.mts";
-import type { ReviewThread } from "../types.mts";
 import type { ShownComment, ShownItem, ShownThread } from "../types/show.mts";
 import { mapAuthorType } from "./batch-parser-helpers.mts";
 import type { RawThread, RawThreadComment } from "./batch-raw-types.mts";
 import { graphql, type RepoInfo } from "./client.mts";
 import { GitHubRequestError, type GitHubGraphQlError } from "./errors.mts";
 import { REVIEW_ITEMS_QUERY } from "./queries.mts";
-import { restCommentAuthorFields } from "./rest-comment-authorship.mts";
-import { readRestFeedback, type RestComment } from "./rest-feedback-read.mts";
-import { resolveGraphqlThreadId, resolveRestThreadRoot, restThreadId } from "./rest-identities.mts";
+import { resolveGraphqlThreadId } from "./rest-identities.mts";
+import { fetchRestReviewItems, shownThread } from "./rest-review-items.mts";
 import { hydrateThreadCommentPages } from "./thread-comments.mts";
 import { getGithubTransportMode, githubOperation } from "./transport.mts";
 
@@ -48,24 +46,6 @@ function shownBody(raw: RawBody): Omit<ShownComment, "type"> {
     ...(raw.isMinimized === true && { isMinimized: true as const }),
     url: raw.url,
     body: raw.body,
-  };
-}
-
-function shownThread(
-  id: string,
-  thread: Pick<ReviewThread, "isResolved" | "isOutdated" | "path" | "line" | "startLine">,
-  comments: ShownThread["comments"],
-): ShownThread {
-  return {
-    type: "thread",
-    id,
-    ...(thread.isResolved !== undefined && { isResolved: thread.isResolved }),
-    ...(thread.isOutdated === true && { isOutdated: true as const }),
-    path: thread.path,
-    line: thread.line,
-    startLine: thread.startLine,
-    url: comments[0]?.url ?? "",
-    comments,
   };
 }
 
@@ -149,46 +129,6 @@ async function fetchGraphqlReviewItems(
         default:
           return { type: "comment", ...shownBody(raw) };
       }
-    }),
-  );
-}
-
-async function fetchRestReviewItems(
-  pr: number,
-  repo: RepoInfo,
-  ids: readonly string[],
-): Promise<(ShownItem | null)[]> {
-  const feedback = await readRestFeedback(pr, repo);
-  const restBody = (raw: RestComment): Omit<ShownComment, "type"> => ({
-    id: raw.node_id,
-    ...restCommentAuthorFields(raw),
-    url: raw.html_url,
-    body: raw.body ?? "",
-  });
-  return Promise.all(
-    ids.map(async (id): Promise<ShownItem | null> => {
-      const review = feedback.reviews.find((candidate) => candidate.node_id === id);
-      if (review) return { type: "review", state: review.state, ...restBody(review) };
-      const comment = [...feedback.issue, ...feedback.inline].find((c) => c.node_id === id);
-      if (comment) return { type: "comment", ...restBody(comment) };
-      let threadId: string;
-      try {
-        threadId = restThreadId(await resolveRestThreadRoot(repo, pr, id));
-      } catch {
-        return null; // No recorded identity ties this ID to a thread on this PR.
-      }
-      const thread = feedback.threads.find((candidate) => candidate.id === threadId);
-      if (!thread) return null;
-      const comments = (thread.comments ?? []).map((c) => ({
-        id: c.id,
-        author: c.author,
-        authorType: c.authorType,
-        ...(c.authorAssociation !== undefined && { authorAssociation: c.authorAssociation }),
-        ...(c.viewerDidAuthor === true && { viewerDidAuthor: true as const }),
-        url: c.url,
-        body: c.body,
-      }));
-      return shownThread(id, thread, comments);
     }),
   );
 }
