@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { caseSensitiveFs } from "../../test-helpers/state/case-sensitive-fs.mts";
 import { resolveRepoStateDir } from "./base.mts";
 import { migrateStateCasing } from "./repo-casing.mts";
 
@@ -28,7 +29,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-describe("older casings that are links", () => {
+describe.skipIf(!caseSensitiveFs)("older casings that are links", () => {
   it("moves nothing out of a symlinked owner folder", async () => {
     await mkdir(join(root, "elsewhere", "Widgets", "7"), { recursive: true });
     await writeFile(join(root, "elsewhere", "Widgets", "7", "marker"), "not state");
@@ -61,7 +62,7 @@ describe("older casings that are links", () => {
   });
 });
 
-describe("an older casing that cannot be inspected", () => {
+describe.skipIf(!caseSensitiveFs)("an older casing that cannot be inspected", () => {
   it("is left alone, and the path still resolves", async () => {
     await mkdir(join(base, "Acme", "Widgets", "7"), { recursive: true });
     const { lstatSync: realLstat } = await vi.importActual<typeof import("node:fs")>("node:fs");

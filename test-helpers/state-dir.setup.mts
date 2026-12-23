@@ -29,6 +29,22 @@ vi.mock("../src/github/canonical-repo.mts", () => ({
   canonicalRepo: async (repo: { owner: string; name: string }) => repo,
 }));
 
+// `githubFetch` routes around the global `fetch`, and so around a test's stub, when a proxy is set.
+// Tests of the proxy path set their own.
+for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"]) {
+  delete process.env[name];
+  delete process.env[name.toLowerCase()];
+}
+
+// A request no test stubbed fails here instead of reaching the network. Local test servers work.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const { hostname, href } = new URL(input instanceof Request ? input.url : input);
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(hostname))
+    throw new Error(`Unmocked network request in a test: ${href}`);
+  return realFetch(input, init);
+};
+
 // Each test file gets its own state directory, so derived caches one file writes (such as a
 // stack-size hint) never change the reads another file's mocked GitHub sequence expects.
 if (!process.env["PR_SHEPHERD_STATE_DIR"]) {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,7 +9,8 @@ let origCwd: string;
 
 beforeEach(() => {
   origCwd = process.cwd();
-  tmpDir = mkdtempSync(join(tmpdir(), "shepherd-load-test-"));
+  // macOS links its temp folder, and `process.cwd()` reports the real path.
+  tmpDir = realpathSync(mkdtempSync(join(tmpdir(), "shepherd-load-test-")));
   vi.stubEnv("HOME", tmpDir);
   vi.stubEnv("USERPROFILE", tmpDir);
   vi.resetModules();
