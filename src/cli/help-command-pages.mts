@@ -148,6 +148,22 @@ The current branch must match the PR head ref. Local HEAD may equal or descend f
 every generated patch is dry-run in order with git apply --check before output.
 --help, -h                      Print this help and exit before GitHub, git, config, or log I/O.`,
 
+  show: `pr-shepherd show
+
+Print review items again by ID, with full uncapped bodies. Use it when a tool display cut an
+earlier result: the IDs are still in that result's ## Instructions.
+Read-only: it changes nothing on GitHub and does not affect what a later run shows.
+
+Usage:
+  pr-shepherd show [PR] --ids A,B [--format text|json]
+
+--ids <A,B>               1 to 100 comma-separated thread, review, or comment IDs from one PR.
+                          If this output is cut too, pass fewer IDs per command.
+--format text|json        Output format. Default: text.
+--help, -h                Print this help and exit before any I/O.
+
+Exits 0 when every ID was found, and 69 when any was not; the found items still print.`,
+
   admin: `pr-shepherd admin
 
 Administrative state and diagnostics commands.

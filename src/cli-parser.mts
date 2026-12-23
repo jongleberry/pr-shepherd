@@ -30,6 +30,7 @@ import {
   rejectPrrcMinimizeIds,
   rejectStrayArguments,
 } from "./cli/resolve-validators.mts";
+import { handleShow } from "./cli/show-handler.mts";
 import { handleWatchStatus } from "./cli/watch-status-handler.mts";
 import { handleCheckBlocker } from "./cli/check-blocker-handler.mts";
 import { handleQueueRemoval } from "./cli/queue-removal-handler.mts";
@@ -174,6 +175,9 @@ async function dispatchLogged(argv: string[]): Promise<void> {
       break;
     case "suggest":
       await handleSuggest(args.slice(1));
+      break;
+    case "show":
+      await handleShow(args.slice(1));
       break;
     case "stack":
       await handleStack(args.slice(1));

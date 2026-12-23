@@ -4,7 +4,7 @@
 
 How to install and call `pr-shepherd-mcp`, the local stdio MCP server (no hosted HTTP endpoint), and the contract for every tool it registers.
 
-The server shares command implementations, GitHub token resolution, and cascading `.pr-shepherdrc.yml` files with the CLI. Tools gather PR context (`iterate`, `stack`), apply deterministic GitHub mutations (`apply`), build checked suggestion patches (`suggest`), read Shepherd Journals (`extract_journal`, `get_journal`), and print playbooks (`playbook`). The calling client owns recurrence and any git mutations.
+The server shares command implementations, GitHub token resolution, and cascading `.pr-shepherdrc.yml` files with the CLI. Tools gather PR context (`iterate`, `stack`), print review items again (`show`), apply deterministic GitHub mutations (`apply`), build checked suggestion patches (`suggest`), read Shepherd Journals (`extract_journal`, `get_journal`), and print playbooks (`playbook`). The calling client owns recurrence and any git mutations.
 
 Transport follows `github.transport` or the per-call `transport: "auto"|"graphql"|"rest"` input, with the CLI's selection and fallback. REST results may omit GraphQL-only fields; those stay unknown, and unsupported operations are reported explicitly. See [api.md](api.md) and [github-api.md](github-api.md#transport-selection).
 
@@ -33,7 +33,7 @@ The server needs no global CLI install. Confirm GitHub auth before the first too
 
 ### Plugin
 
-Install the plugin as described in [skills.md](skills.md); register the server below if you also want MCP. The `pr-shepherd` skill uses MCP `iterate` only when the CLI is unavailable and the server is registered, and MCP `apply` and `suggest` only when the tick used MCP `iterate`.
+Install the plugin as described in [skills.md](skills.md); register the server below if you also want MCP. The `pr-shepherd` skill uses MCP `iterate` only when the CLI is unavailable and the server is registered, and MCP `apply`, `show`, and `suggest` only when the tick used MCP `iterate`.
 
 ### MCP server only
 
@@ -88,7 +88,7 @@ Replace `/path/to/pr-shepherd` with the checkout's absolute path. A stale global
 
 ## Tools
 
-The server registers seven tools. Hosts may prefix names with the server name (`pr-shepherd__iterate` in Grok, `mcp__pr-shepherd__iterate` in some Claude setups); the names below are the registered ones.
+The server registers eight tools. Hosts may prefix names with the server name (`pr-shepherd__iterate` in Grok, `mcp__pr-shepherd__iterate` in some Claude setups); the names below are the registered ones.
 
 | Tool              | CLI counterpart                                                                                             | Side effects                                                                                                                                                                                                         |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,6 +99,7 @@ The server registers seven tools. Hosts may prefix names with the server name (`
 | `extract_journal` | `pr-shepherd journal extract` (from a `body` string, not a file)                                            | None; no file, stdin, GitHub, or Shepherd-log I/O.                                                                                                                                                                   |
 | `get_journal`     | none                                                                                                        | Read-only fetch of the PR body through the selected transport; never writes it.                                                                                                                                      |
 | `suggest`         | `pr-shepherd suggest`                                                                                       | None. Never edits the worktree or git history.                                                                                                                                                                       |
+| `show`            | `pr-shepherd show`                                                                                          | None.                                                                                                                                                                                                                |
 
 `admin clean`, `admin log-file`, and `admin watch-status` have no MCP tool.
 
@@ -115,7 +116,7 @@ Each result's Markdown `content` and `structuredContent` come from the same proj
 | `iterate` with `pr`              | The CLI's lean `--format=json` projection of `IterateResult`, not the raw object (details below).                                  |
 | `iterate` with `prs`             | The raw `PollSummaryResult`.                                                                                                       |
 | `stack`                          | The lean stack overview the CLI prints as JSON; Markdown is rendered from the same projection.                                     |
-| `apply`, `suggest`               | The raw result object, matching their CLI JSON output.                                                                             |
+| `apply`, `show`, `suggest`       | The raw result object, matching their CLI JSON output.                                                                             |
 | `extract_journal`, `get_journal` | The same JSON in both channels.                                                                                                    |
 | `playbook`                       | The result object. Markdown `content` is the playbook body for a named playbook, or a bullet list of names when `name` is omitted. |
 
@@ -239,6 +240,16 @@ GitHub's anchored line range at the fetched PR head is authoritative. A clean lo
 
 The result includes ordered `patches[]` entries with thread, path, range, author, patch, files-to-stage, and commit metadata, plus shared `postActionInstructions`. Apply and commit each patch in order. Shepherd does not recommend a push or review mutation from this standalone result because it cannot verify those authorizations; use the originating iterate output for authorization-checked actions.
 
+### `show`
+
+| Input       | Type                            | Required | Meaning                                    |
+| ----------- | ------------------------------- | -------- | ------------------------------------------ |
+| `pr`        | GitHub PR URL or `owner/repo#N` | yes      | PR the items belong to.                    |
+| `ids`       | array of 1 to 100 strings       | yes      | Thread, review, or comment IDs.            |
+| `transport` | `auto`, `graphql`, or `rest`    | no       | Override `github.transport` for this call. |
+
+Returns the items again with full bodies, for when the host cut an earlier result. IDs that name nothing on the PR come back in `notFound`. If this result is cut too, pass fewer IDs.
+
 ### `extract_journal`, `get_journal`, and `playbook`
 
 | Tool              | Input                                                       | Behavior                                                                                |
@@ -271,7 +282,7 @@ Client tool-call timeouts vary widely, and a local server cannot change them:
 | Gemini CLI              | 10 min                                               | `timeout` per server.                                                                                                                                                                                                                                                               |
 | MCP TypeScript SDK      | 60 s per request                                     | Resetting the timeout on progress notifications is the caller's option.                                                                                                                                                                                                             |
 
-Most hosts cut calls off at about 60 s, and a tool call blocks the agent's turn regardless of the limit. So no tool polls or sleeps. `iterate`, `stack`, and `suggest` each do one bounded fetch. `apply` runs its `operations` sequentially, each with GitHub I/O, so a large request on a slow GitHub can approach the timeout; a failure partway leaves earlier mutations applied. A returned `PartialApplyError` carries a `completed` list, which is the recovery path. A client timeout returns no such list, so check the PR's current state before retrying, because replaying the batch can repeat mutations.
+Most hosts cut calls off at about 60 s, and a tool call blocks the agent's turn regardless of the limit. So no tool polls or sleeps. `iterate`, `stack`, `show`, and `suggest` each do one bounded fetch. `apply` runs its `operations` sequentially, each with GitHub I/O, so a large request on a slow GitHub can approach the timeout; a failure partway leaves earlier mutations applied. A returned `PartialApplyError` carries a `completed` list, which is the recovery path. A client timeout returns no such list, so check the PR's current state before retrying, because replaying the batch can repeat mutations.
 
 1. Call `iterate` with a repository-qualified `pr`.
 2. Follow the returned `## Instructions`.
@@ -315,7 +326,7 @@ const server = createPrShepherdMcpServer({ cwd: "/path/to/repo" });
 await runPrShepherdMcpStdio({ cwd: "/path/to/repo" });
 ```
 
-`createPrShepherdMcpServer` also accepts `transport` and an optional `shepherd` for tests or alternate transports, and exposes the same seven tools.
+`createPrShepherdMcpServer` also accepts `transport` and an optional `shepherd` for tests or alternate transports, and exposes the same eight tools.
 
 ## Related docs
 

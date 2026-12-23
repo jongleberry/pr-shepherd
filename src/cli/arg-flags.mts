@@ -16,6 +16,7 @@ export const FLAGS_WITH_VALUES = new Set([
   "--body-file",
   "--file",
   "--thread-id",
+  "--ids",
   "--resolve-thread-ids",
   "--reply-thread-ids",
   "--minimize-comment-ids",

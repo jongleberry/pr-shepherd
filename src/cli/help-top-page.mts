@@ -16,6 +16,7 @@ Usage:
   pr-shepherd apply queue-removal [PR] --require-sha <head> --queue-commit <commit> --removed-at <unix>
   pr-shepherd journal extract --body-file <path>
   pr-shepherd suggest [PR] --thread-id ID --message MSG [groups...]
+  pr-shepherd show [PR] --ids A,B [--format text|json]
   pr-shepherd subscriptions prune [owner|owner/repo] [--format text|json]
   pr-shepherd admin clean <pr|stack|branch|current|repo|all> [value] [flags]
   pr-shepherd admin log-file [--format text|json]
@@ -33,6 +34,7 @@ Commands:
   apply queue-removal  Acknowledge one current CI-driven native-stack queue removal.
   journal extract      Extract a validated Shepherd Journal from a local PR-body file as JSON.
   suggest              Convert ordered GitHub suggestion threads into patches and commit instructions.
+  show                 Print review threads, reviews, or comments again by ID, in full.
   playbook             Print a playbook named by an instruction pointer.
   subscriptions prune  Delete gh event subscriptions on merged or closed pull requests.
   admin clean          Remove pr-shepherd state files.

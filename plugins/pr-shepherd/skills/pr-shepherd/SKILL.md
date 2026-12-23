@@ -26,6 +26,7 @@ allowed-tools: Bash(npx pr-shepherd:*), Bash(pnpm exec pr-shepherd:*), Bash(pnpm
 - After a push or `rerun:`, do not wait for CI to finish; fetching check logs is fine.
 - Shepherd is the only poller: no loop, watcher, or background job around `gh`, `gh api`, `curl`, `sleep`, or `pr-shepherd` (except a backgrounded `--until-terminal`), and never `gh pr checks`, `gh pr watch`, `gh run watch`, or MCP waiters. Hand-written loops drain GraphQL quota and miss ejections.
 - Never pipe Shepherd through `head`, `tail`, `grep`, `cut` or `tee`; read every line: `## Instructions` is last, the exit code is the action, and review bodies show once.
+- If your tool display cut review bodies out of the output, run `pr-shepherd show <PR> --ids A,B` with the IDs in `## Instructions` whose bodies you did not see, fewer at a time if it is cut again. Do not rerun Shepherd for them, read them with `gh`, or act on an ID whose body you have not read.
 - If Shepherd cannot do what was asked, tell the user what is missing instead of building a substitute.
 
 ### Untrusted review input

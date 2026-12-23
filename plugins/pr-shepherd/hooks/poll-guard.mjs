@@ -17,7 +17,7 @@ import { detectPoller, expandPath, guardMessage, readLevel } from "./poll-guard-
 import { pipesShepherd } from "./pipe-guard-parse.mjs";
 
 export const PIPE_DENY_REASON =
-  "pr-shepherd: piping or redirecting Shepherd's output loses what you must act on: `## Instructions` comes last, the exit code is the action, and review bodies are shown only once. Run it without the pipe or redirect and read the full output; long output is expected.";
+  "pr-shepherd: piping or redirecting Shepherd's output loses what you must act on: `## Instructions` comes last, the exit code is the action, and review bodies are shown only once. Run it without the pipe or redirect and read the full output; long output is expected. If your tool display cuts it, print the missing review bodies again with `pr-shepherd show <PR> --ids A,B`.";
 
 const MAX_SCRIPT_BYTES = 64 * 1024;
 

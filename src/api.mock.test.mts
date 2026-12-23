@@ -89,6 +89,7 @@ describe("public API", () => {
       "apply",
       "getJournal",
       "iterate",
+      "show",
       "stack",
       "status",
       "suggest",

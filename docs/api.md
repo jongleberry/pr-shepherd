@@ -60,6 +60,7 @@ const patches = await shepherd.suggest({
 | `apply({ pr, operations })`    | MCP `apply`                              |
 | `getJournal({ pr })`           | MCP `get_journal`                        |
 | `suggest({ pr, suggestions })` | MCP `suggest`                            |
+| `show({ pr, ids })`            | MCP `show`                               |
 
 `transport` (`auto`, `graphql`, `rest`) matches the CLI `--transport` option and the [`github.transport`](configuration.md#github-api-transport) key. Fallback triggers: [github-api.md](github-api.md#transport-selection).
 
@@ -188,6 +189,10 @@ Fetches one PR body through the selected transport and returns the same result a
 
 Accepts one or more `{ threadId, message, description? }` items and returns an ordered patch list with per-patch commit metadata and shared instructions. It builds against the fetched PR-head blobs, permits a clean local descendant of that head, and returns nothing unless the ordered stream passes `git apply --check`. It never writes a patch file or mutates git.
 
+### `show`
+
+Reads 1 to 100 review threads, reviews, or comments of one PR again by ID and returns `{ pr, repo, items, notFound? }` with full bodies, in request order. A `thread` item carries its whole transcript in `comments[]`; its `isResolved` is absent when the transport cannot read thread state. It makes no GitHub mutation and writes no seen markers.
+
 ## `pr-shepherd/journal`
 
 ```ts
@@ -229,7 +234,7 @@ const server = createPrShepherdMcpServer({ cwd: "/path/to/repo" });
 await runPrShepherdMcpStdio({ cwd: "/path/to/repo" });
 ```
 
-`createPrShepherdMcpServer` accepts an optional `shepherd` for tests and exposes `iterate`, `stack`, `apply`, `suggest`, `extract_journal`, `get_journal`, and `playbook`. Selectors, projections, and tool schemas: [mcp.md](mcp.md).
+`createPrShepherdMcpServer` accepts an optional `shepherd` for tests and exposes `iterate`, `stack`, `apply`, `show`, `suggest`, `extract_journal`, `get_journal`, and `playbook`. Selectors, projections, and tool schemas: [mcp.md](mcp.md).
 
 ## `pr-shepherd/classify`
 
