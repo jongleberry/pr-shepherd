@@ -3,7 +3,6 @@ import { inlineCode } from "../util/markdown.mts";
 import { buildQuotaAwareContinuation } from "../quota-warning.mts";
 import { renderShellCommand } from "./runner.mts";
 import { tickWaitSteps } from "../commands/tick-instructions.mts";
-import { withShowStep } from "../commands/iterate/show-step.mts";
 
 /** The UTC time `seconds` from now, rounded up to a whole second, e.g. `2026-12-05T22:50:12Z`. */
 function rerunAt(seconds: number): string {
@@ -15,8 +14,7 @@ type SimpleResult = Exclude<IterateResult, { action: "triage" }>;
 
 export function buildSimpleIterateInstructions(result: SimpleResult): string[] {
   const steps = buildActionSteps(result);
-  // `cancel` prints no `## Instructions`.
-  return result.action === "cancel" ? steps : withShowStep(result, steps);
+  return result.showStep ? [result.showStep, ...steps] : steps;
 }
 
 function buildActionSteps(result: SimpleResult): string[] {

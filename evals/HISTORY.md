@@ -6,6 +6,10 @@ invalidate cross-run comparison, and `analyze.mjs` refuses such pairs. For the
 current results see [README.md](README.md). For the suite design see
 [RUNNING.md](RUNNING.md) and [CASES.md](CASES.md).
 
+## 2026-12-22: the `show` step says to pass only unseen IDs (no run)
+
+No eval was run for this change (issue 1015). The leading `show` step in `## Instructions` gained "pass only the IDs you did not see, fewer at a time if it is cut again", which the skill already said. The recorded ticks of outcomes such as 91 and the prompts of fixture cases 03, 08 and 53 carry the new text and were not re-measured.
+
 ## 2026-12-22: outcomes 90 and 91, every cut body has its ID in the instructions
 
 `## Instructions` now starts with a `pr-shepherd show` command for the printed bodies whose IDs no other step names (issue 1013). Scenario 91 is new: it is 44's state (a new reply on a resolved thread) with the thread cut out of the plugin arm's tick, so only that step names it. Run on the change's working tree, based on 2d6c3a39, with claude 2.1.357, Sonnet 5.5, opus judge, `--ablation with-without`, `--keep-temp`, `-j 3`, 3 runs per arm at default effort ($7.23 over 12 runs, 154 s). `isolation: ok (6 without runs, 6 with runs)`; mock tool errors: without 0, with 0.

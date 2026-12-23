@@ -248,7 +248,7 @@ The result includes ordered `patches[]` entries with thread, path, range, author
 | `ids`       | array of 1 to 100 strings       | yes      | Thread, review, or comment IDs.            |
 | `transport` | `auto`, `graphql`, or `rest`    | no       | Override `github.transport` for this call. |
 
-Returns the items again with full bodies, for when the host cut an earlier result. IDs that name nothing on the PR come back in `notFound`. If this result is cut too, pass fewer IDs.
+Returns the items again with full bodies, for when the host cut an earlier result. IDs not matched on the PR come back in `notFound`. Over REST that includes a GraphQL thread ID Shepherd never recorded, even when the thread exists. If this result is cut too, pass fewer IDs.
 
 ### `extract_journal`, `get_journal`, and `playbook`
 

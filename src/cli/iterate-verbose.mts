@@ -21,5 +21,7 @@ export function projectIterateVerbose(
   // `cancel` has no instructions, so verbose JSON omits the field as verbose Markdown omits the section.
   const instructions =
     result.action === "cancel" ? {} : { instructions: buildSimpleIterateInstructions(result) };
-  return { ...result, ...log, ...readyDelayOverride, ...instructions, ...edited };
+  // `instructions` already starts with this step.
+  const { showStep: _showStep, ...rest } = result;
+  return { ...rest, ...log, ...readyDelayOverride, ...instructions, ...edited };
 }
