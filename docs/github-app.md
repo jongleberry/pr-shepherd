@@ -62,6 +62,7 @@ These stay on your token:
 | `PollStackSummary`, `PollStackTopology`   | Stack and multi-PR summaries. Select viewer fields.                                                                                          |
 | `ReviewThreadComments`                    | Combined thread-comment pages, in the same cases as `BatchPr`. Selects `viewerDidAuthor`.                                                    |
 | `SuggestionThreads`                       | Threads for `suggest`. Selects viewer fields.                                                                                                |
+| `ReviewItems`                             | Review items for `show`. Selects `viewerDidAuthor`.                                                                                          |
 | `ApplyReviewPreflight`                    | The combined read before `apply review` replies. Selects `viewer { login }`.                                                                 |
 | `MarkPrReady`, `UpdatePrBody`             | Mutations.                                                                                                                                   |
 

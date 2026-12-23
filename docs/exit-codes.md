@@ -62,7 +62,7 @@ The full row list prints regardless of the aggregate action.
 
 ## 64–78 — shepherd failed (`sysexits.h`)
 
-Standard BSD `sysexits.h` codes (`/usr/include/sysexits.h`), uniform across every subcommand: `iterate`, `apply`, `suggest`, and the `admin` commands.
+Standard BSD `sysexits.h` codes (`/usr/include/sysexits.h`), uniform across every subcommand: `iterate`, `apply`, `show`, `suggest`, and the `admin` commands.
 
 | Code | Name             | When                                                                                                                                                                                                                                                                                                               |
 | ---- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -86,7 +86,7 @@ Standard BSD `sysexits.h` codes (`/usr/include/sysexits.h`), uniform across ever
 | Explicit `--transport graphql` (or `github.transport: graphql`) inside a Claude Code cloud session | 77   | The proxy answers every GraphQL request with 403 `GitHub GraphQL is not available from Claude Code sessions`. Rerun with `--transport rest` or `--transport auto`; there is no token to fix. `auto` (the default) switches to REST on that refusal.                                                                                                                                                                                                                                                                         |
 | `apply review` with one or more failed operations                                                  | 69   | `75` when the result reports a rate-limit stop, or `replyLockBusy` because another `apply review` with replies on the PR held its reply lock ([comments.md](comments.md#one-reply-call-at-a-time-per-pr)). The complete result still prints. This includes a batch Shepherd stops because this login holds a pending review on the PR: before any mutation when the preflight counts one, or at the first reply GitHub adds to it or refuses because of it ([comments.md](comments.md#replies-that-join-a-pending-review)). |
 
-`suggest` and `admin` commands never emit 10–19 PR-state codes. They exit `0` on success and a `sysexits.h` code on failure; each command's `--help` lists the codes it can realistically hit. `apply merge` reports its status: `pending` exits `10`; `failed` exits `75` when `uncertain`, else `69`; any other status exits `0`.
+`show`, `suggest`, and `admin` commands never emit 10–19 PR-state codes. `show` exits `69` when any requested ID is not on the PR, after printing the rest. They otherwise exit `0` on success and a `sysexits.h` code on failure; each command's `--help` lists the codes it can realistically hit. `apply merge` reports its status: `pending` exits `10`; `failed` exits `75` when `uncertain`, else `69`; any other status exits `0`.
 
 ### How GitHub errors are classified
 

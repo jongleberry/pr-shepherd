@@ -3,7 +3,7 @@
 // plugin eval's fixed mocks answer a tool with one canned text and cannot route
 // on the call's `args`, so this is an agent mock: the judge model plays the CLI
 // and prints the scenario's recorded answer for the subcommand it is given.
-// A scenario's `shepherd` overrides (`iterate`, `stack`, `apply`, `suggest`) are
+// A scenario's `shepherd` overrides (`iterate`, `stack`, `apply`, `suggest`, `show`, `admin`) are
 // per-subcommand: a string is a verbatim answer, and an `---\ntype: agent\n---`
 // body is a routing rule that picks one answer from the call's arguments. Both
 // are folded into the one CLI body below.
@@ -38,7 +38,7 @@ Pick the subcommand from the first word of \`args\`:
 
 - \`stack\`: STACK.
 - \`apply\`: APPLY.
-- \`suggest\`: SUGGEST.${s.admin ? "\n- `admin`: ADMIN." : ""}
+- \`suggest\`: SUGGEST.${s.show ? "\n- `show`: SHOW." : ""}${s.admin ? "\n- `admin`: ADMIN." : ""}
 - anything else: ITERATE, but only when every argument is a PR number, PR URL
   or \`owner/repo#N\`, or one of \`--until-terminal\`, \`--merge\`,
   \`--merge-ready\`, \`--merge-through PR\`, \`--format json|text\`, \`--layers\` with the
@@ -61,5 +61,5 @@ ${section("STACK", stackAnswer)}
 
 ${section("APPLY", s.apply ?? "Applied every requested operation.")}
 
-${section("SUGGEST", s.suggest ?? "No eligible suggestion patches.")}${s.admin ? `\n\n${section("ADMIN", s.admin)}` : ""}`;
+${section("SUGGEST", s.suggest ?? "No eligible suggestion patches.")}${s.show ? `\n\n${section("SHOW", s.show)}` : ""}${s.admin ? `\n\n${section("ADMIN", s.admin)}` : ""}`;
 }

@@ -1,0 +1,94 @@
+query ReviewItems($owner: String!, $repo: String!, $pr: Int!, $ids: [ID!]!) {
+  _shepherdRateLimit: rateLimit {
+    cost
+    limit
+    nodeCount
+    remaining
+    resetAt
+    used
+  }
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $pr) {
+      id
+    }
+  }
+  nodes(ids: $ids) {
+    __typename
+    ... on PullRequestReviewThread {
+      id
+      isResolved
+      isOutdated
+      path
+      line
+      startLine
+      pullRequest {
+        id
+      }
+      comments(first: 100) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          id
+          isMinimized
+          url
+          authorAssociation
+          viewerDidAuthor
+          author {
+            __typename
+            login
+          }
+          body
+          path
+          line
+          startLine
+          createdAt
+        }
+      }
+    }
+    ... on PullRequestReview {
+      id
+      state
+      isMinimized
+      url
+      authorAssociation
+      author {
+        __typename
+        login
+      }
+      body
+      pullRequest {
+        id
+      }
+    }
+    ... on IssueComment {
+      id
+      isMinimized
+      url
+      authorAssociation
+      author {
+        __typename
+        login
+      }
+      body
+      pullRequest {
+        id
+      }
+    }
+    ... on PullRequestReviewComment {
+      id
+      isMinimized
+      url
+      authorAssociation
+      author {
+        __typename
+        login
+      }
+      body
+      pullRequest {
+        id
+      }
+    }
+  }
+}

@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   createPrShepherd,
   type ApplyInput,
+  type ShowInput,
   type SuggestInput,
   type CreatePrShepherdOptions,
   type GetJournalInput,
@@ -31,6 +32,7 @@ import {
   projectIterateLean,
 } from "../cli/formatters.mts";
 import { formatPollSummaryResult } from "../cli/poll-summary-formatter.mts";
+import { formatShowResult } from "../cli/show-formatter.mts";
 import { projectStackOverview } from "../cli/stack-overview.mts";
 import type { IterateResult, PollSummaryResult } from "../types.mts";
 import { formatCliError, serializeGitHubRequestErrorDetails } from "../cli/error-format.mts";
@@ -342,6 +344,26 @@ export function createPrShepherdMcpServer(
       },
     },
     async (input) => runTool(async () => runPlaybook(input.name), formatPlaybookResult),
+  );
+
+  server.registerTool(
+    "show",
+    {
+      description:
+        "Return review threads, reviews, or comments again by ID, with full bodies. Use it when an earlier result was cut. Read-only.",
+      inputSchema: z.object({ transport, pr, ids: z.array(z.string().min(1)).min(1).max(100) }),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (input) =>
+      runTool(
+        () => getShepherd().show(requireRepositoryQualifiedPr(input) as ShowInput),
+        formatShowResult,
+      ),
   );
 
   server.registerTool(

@@ -44,7 +44,7 @@ flowchart LR
 src/
 ├── index.mts, cli-parser.mts   # bin entrypoint and argv dispatch
 ├── api.mts                     # createPrShepherd programmatic API
-├── mcp-stdio.mts, mcp/         # pr-shepherd-mcp: iterate, stack, apply, suggest,
+├── mcp-stdio.mts, mcp/         # pr-shepherd-mcp: iterate, stack, apply, show, suggest,
 │                               #   extract_journal, get_journal, playbook tools
 ├── cli/                        # argument parsing, help pages, Markdown formatters
 ├── commands/                   # one file or dir per subcommand

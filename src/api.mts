@@ -11,6 +11,7 @@ import {
 import type { RestMergeAction, RestMergeStackGuard } from "./github/rest-merge.mts";
 export type { RestMergeStackGuard } from "./github/rest-merge.mts";
 import type { MergeMethod } from "./config/merge-method.mts";
+import { runShow, SHOW_MAX_IDS } from "./commands/show.mts";
 import { runSuggestionPatches } from "./commands/suggestion-patches.mts";
 import { runIterateTick, runPollSummaryTick } from "./commands/tick.mts";
 import {
@@ -45,6 +46,7 @@ import {
   type ResolvedPrTarget,
 } from "./pr-reference.mts";
 import type { ResolveResult } from "./comments/resolve.mts";
+import type { ShowResult } from "./types/show.mts";
 import type {
   SuggestResult,
   IterateCommandOptions,
@@ -66,6 +68,7 @@ export type {
   SuggestResult,
   SuggestionPatchResult,
 } from "./types.mts";
+export type { ShowResult, ShownItem } from "./types/show.mts";
 export type { ApplyMergeResult } from "./commands/apply-merge.mts";
 export type { MarkFilesAsViewedResult } from "./commands/mark-files-as-viewed.mts";
 export type { ApplyQueueRemovalResult } from "./commands/apply-queue-removal.mts";
@@ -225,6 +228,13 @@ export interface SuggestInput {
   suggestions: SuggestionPatchInput[];
 }
 
+export interface ShowInput {
+  transport?: GithubTransport;
+  pr?: PrReference;
+  /** 1 to 100 thread, review, or comment IDs on the PR. */
+  ids: string[];
+}
+
 export interface GetJournalInput {
   transport?: GithubTransport;
   pr: PrReference;
@@ -242,6 +252,8 @@ export interface PrShepherd {
   stack(input: StackInput): Promise<PollSummaryResult>;
   apply(input: ApplyInput): Promise<ApplyResult>;
   suggest(input: SuggestInput): Promise<SuggestResult>;
+  /** Read review items again by ID, with full bodies. No GitHub mutation and no seen markers. */
+  show(input: ShowInput): Promise<ShowResult>;
   getJournal(input: GetJournalInput): Promise<ShepherdJournalExtraction>;
 }
 
@@ -269,7 +281,7 @@ export class PartialApplyError extends Error {
 
 /**
  * Creates the programmatic API. The returned object intentionally exposes only
- * read/plan (`iterate`, `stack`), ordered apply, and suggestion-patch (`suggest`) operations.
+ * read/plan (`iterate`, `stack`, `show`), ordered apply, and suggestion-patch (`suggest`) operations.
  */
 export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrShepherd {
   const cwd = options.cwd === undefined ? undefined : resolve(options.cwd);
@@ -284,7 +296,7 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
       loadConfig();
       loadGithubApps();
       // Before any state access: resolving a state path no longer moves older casings (issue 979).
-      // Read-only methods that keep no state (`getJournal`, `suggest`) move nothing.
+      // Read-only methods that keep no state (`getJournal`, `show`, `suggest`) move nothing.
       if (movesState) migrateStateCasing();
       return runWithAuthScope(() => transportRunner(work, input?.transport));
     });
@@ -476,6 +488,20 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
         }
         return { operations: results };
       });
+    },
+
+    show(input: ShowInput) {
+      validateStringArray(input?.ids, "show.ids");
+      const count = new Set(input?.ids).size;
+      if (count === 0 || count > SHOW_MAX_IDS) {
+        throw new PrShepherdValidationError(`show.ids must hold 1 to ${SHOW_MAX_IDS} IDs`);
+      }
+      const target = resolvePrReference(input.pr);
+      return runInClient(
+        input,
+        () => runShow({ ids: input.ids, ...target, format: "json" }),
+        false,
+      );
     },
 
     suggest(input: SuggestInput) {

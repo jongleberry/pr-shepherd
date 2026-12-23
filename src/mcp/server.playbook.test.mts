@@ -19,6 +19,7 @@ function toolsOf(iterate = vi.fn()) {
       apply: vi.fn(),
       stack: vi.fn(),
       status: vi.fn(),
+      show: vi.fn(),
       suggest: vi.fn(),
       getJournal: vi.fn(),
     },

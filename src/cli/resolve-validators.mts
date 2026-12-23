@@ -2,10 +2,14 @@ import { EXIT } from "../exit-codes.mts";
 import { FLAGS_WITH_VALUES } from "./arg-flags.mts";
 
 /**
- * Issue 946: `apply review` takes one PR and comma-separated IDs, so any other bare word is a
- * mistake, most often space-separated IDs. Refuse it instead of dropping it.
+ * Issue 946: `apply review` and `show` take one PR and comma-separated IDs, so any other bare word
+ * is a mistake, most often space-separated IDs. Refuse it instead of dropping it.
  */
-export function rejectStrayArguments(extra: string[]): boolean {
+export function rejectStrayArguments(
+  extra: string[],
+  command = "apply review",
+  idsFlag = "--resolve-thread-ids",
+): boolean {
   for (let i = 0; i < extra.length; i += 1) {
     const arg = extra[i]!;
     if (arg.startsWith("-")) {
@@ -13,7 +17,7 @@ export function rejectStrayArguments(extra: string[]): boolean {
       continue;
     }
     process.stderr.write(
-      `pr-shepherd: apply review: unexpected argument "${arg}". Separate IDs with commas (--resolve-thread-ids A,B), and name one PR. See pr-shepherd apply review --help.\n`,
+      `pr-shepherd: ${command}: unexpected argument "${arg}". Separate IDs with commas (${idsFlag} A,B), and name one PR. See pr-shepherd ${command} --help.\n`,
     );
     process.exitCode = EXIT.USAGE;
     return true;

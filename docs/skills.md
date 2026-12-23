@@ -198,3 +198,4 @@ Do not attach Cursor `/autopilot` or a `gh pr checks` / `gh pr watch` skill in t
 - `pr-shepherd` returns the next action and capability-filtered review-mutation arguments.
 - The `apply` command named in the output runs ordered review mutations, `mark_files_viewed`, or `append_journal`, and surfaces GitHub's results.
 - `suggest` validates ordered patches for anchored suggestions.
+- `show` prints review items again by ID when a tool display cut them.

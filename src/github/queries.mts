@@ -83,6 +83,9 @@ export const MERGED_BASE_PULL_REQUESTS_QUERY = gql("merged-base-pull-requests.gq
 /** PR head fields plus the requested review threads for `suggest`. */
 export const SUGGESTION_THREADS_QUERY = gql("suggestion-threads.gql");
 
+/** Review threads, reviews, and comments by node ID for `show`. */
+export const REVIEW_ITEMS_QUERY = gql("review-items.gql");
+
 /** Fetches additional comments for a single review thread when its nested connection paginates. */
 export const REVIEW_THREAD_COMMENTS_QUERY = gql("review-thread-comments.gql");
 

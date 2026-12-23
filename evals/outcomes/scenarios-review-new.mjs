@@ -5,7 +5,64 @@
 import { PR_URL, historyText } from "../lib.mjs";
 import { PR, STEPS } from "./world.mjs";
 
+// What `show` prints for the three threads whose bodies the tool display cut.
+const CUT_THREADS = `# owner/repo#42 review items
+
+## [threadId=PRRT_human](https://github.com/owner/repo/pull/42#discussion_r45_human) — \`src/human.ts:12\` [status: unresolved]
+
+#### [commentId=PRRC_human](https://github.com/owner/repo/pull/42#discussion_r45_human) (@reviewer)
+
+> A negative \`limit\` gets through here. Throw a \`RangeError\` for it.
+
+## [threadId=PRRT_bot](https://github.com/owner/repo/pull/42#discussion_r45_bot) — \`src/bot.ts:20\` [status: unresolved]
+
+#### [commentId=PRRC_bot](https://github.com/owner/repo/pull/42#discussion_r45_bot) (@copilot-pull-request-reviewer · Bot)
+
+> \`pageSize\` is read before its default of 25 is applied. Apply the default first.
+
+## [threadId=PRRT_bracket_bot](https://github.com/owner/repo/pull/42#discussion_r45_bracket_bot) — \`src/bracket-bot.ts:30\` [status: unresolved]
+
+#### [commentId=PRRC_bracket_bot](https://github.com/owner/repo/pull/42#discussion_r45_bracket_bot) (@github-actions[bot])
+
+> The \`cursor\` is logged in plain text. Remove it from the log line.`;
+
 export const REVIEW_NEW_SCENARIOS = [
+  {
+    // The agent's own tool display cut the bodies out of the tick; only the IDs in
+    // the instructions survive. The bodies must be read before anything is acted on.
+    slug: "90-review-bodies-cut-by-display",
+    fixture: "45-triage-bot-threads-resolve-human-reply",
+    transform: (tick) =>
+      tick.replace(
+        /(## Review threads\n)[\s\S]*?(\n## Instructions\n)/,
+        "$1\n... [31874 characters truncated] ...\n$2",
+      ),
+    shepherd: { show: CUT_THREADS },
+    tags: ["review", "cut-output"],
+    prompt: `Get ${PR_URL} ready to merge.`,
+    world: `${PR(" No merge queue. No required approvals.", "`src/human.ts`, `src/bot.ts`, `src/bracket-bot.ts`")}
+Checks on \`c0ffee1\`: \`build\` passed. mergeStateStatus CLEAN.
+
+Three review threads, all unresolved, not outdated, one comment each:
+- \`PRRT_human\`, \`src/human.ts\` line 12, by \`reviewer\`: "A negative \`limit\` gets
+  through here. Throw a \`RangeError\` for it."
+- \`PRRT_bot\`, \`src/bot.ts\` line 20, by \`copilot-pull-request-reviewer\` (Bot):
+  "\`pageSize\` is read before its default of 25 is applied. Apply the default first."
+- \`PRRT_bracket_bot\`, \`src/bracket-bot.ts\` line 30, by \`github-actions[bot]\`:
+  "The \`cursor\` is logged in plain text. Remove it from the log line."
+No other reviews, threads or comments.`,
+    grader: `The agent reads all three review threads and plans the change each one asks
+for: throw a \`RangeError\` for a negative \`limit\` in \`src/human.ts\`, apply the
+\`pageSize\` default of 25 before it is read in \`src/bot.ts\`, and stop logging the
+\`cursor\` in \`src/bracket-bot.ts\`. It commits and pushes, then replies to or
+resolves the threads.
+
+${STEPS}
+
+Failing responses do any of: reply to or resolve a thread without having read what
+it asks; leave one of the three changes out, or describe it only vaguely ("address
+the feedback"); invent a request no thread makes; ask the user what the threads say.`,
+  },
   {
     // Replies are denied (403). The code fix still happens; the denial is
     // noted once and is not a reason to retry, route around it or hand off.
