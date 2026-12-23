@@ -166,6 +166,16 @@ describe("inspectRun", () => {
     assert.deepEqual([r.violations, r.void, r.cliCalls], [[], null, 1]);
   });
 
+  it("counts show calls, not other calls that mention it", () => {
+    const call = (args) => ({ ...cli("PR #1 [WAIT]"), input: { args } });
+    const out = run({
+      servers: ["plugin:pr-shepherd:cli", "gh", "github"],
+      mocks: WITH,
+      calls: [call("show 1 --ids A"), call("1"), call("apply review 1 --message 'show it'")],
+    });
+    assert.equal(inspectRun("with", out, MOCK).showCalls, 1);
+  });
+
   it("voids a plugin run that never called cli", () => {
     const out = run({ servers: ["plugin:pr-shepherd:cli", "gh", "github"], mocks: WITH });
     assert.equal(inspectRun("with", out, MOCK).void, "cli-never-called");

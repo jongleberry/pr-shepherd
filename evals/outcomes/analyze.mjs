@@ -25,7 +25,7 @@ import { bootstrapDeltas, groupBootstrapDeltas, interval, mean, seedOf } from ".
 import { cliBody } from "./cli-mock.mjs";
 import { inspectRun } from "./isolation.mjs";
 import { computedScore } from "./score.mjs";
-import { maySkipCli, skillFired, triggerLine } from "./trigger.mjs";
+import { maySkipCli, showLine, skillFired, triggerLine } from "./trigger.mjs";
 import { SCENARIOS } from "./scenarios.mjs";
 
 const SKILL_DENIED = /Permission to use Skill has been denied/;
@@ -76,6 +76,7 @@ const rows = [];
 const insufficient = [];
 const scoreMismatch = new Map();
 const triggerRuns = new Map(SCENARIOS.filter((s) => s.tags?.includes("trigger")).map((s) => [s.slug, []]));
+const showRuns = new Map(SCENARIOS.filter((s) => s.shepherd?.show).map((s) => [s.slug, []]));
 for (const spec of SCENARIOS) {
   const c = cases.get(spec.slug);
   if (!c) continue;
@@ -87,6 +88,7 @@ for (const spec of SCENARIOS) {
       if (name === "with" && skillDenied(r)) denied.push(`${spec.slug} ${r.tracePath}`);
       let reason = null;
       let cliCalls = 0;
+      let showCalls = 0;
       if (r.error) reason = "error";
       else if ((r.graders ?? []).some((g) => VOIDED.test(g.explanation ?? "")))
         reason = "harness-voided";
@@ -98,6 +100,7 @@ for (const spec of SCENARIOS) {
         );
         runCount[name]++;
         cliCalls = check.cliCalls;
+        showCalls = check.showCalls;
         toolErrors[name] += check.toolErrors;
         for (const v of check.violations) violations.push(`${label}: ${v}`);
         // A create scenario starts with no PR, so a plan that stops before the
@@ -116,6 +119,7 @@ for (const spec of SCENARIOS) {
         kept.push(score);
         if (name === "with" && spec.tags?.includes("trigger"))
           triggerRuns.get(spec.slug).push({ fired: skillFired(r), cliCalls });
+        if (name === "with" && spec.shepherd?.show) showRuns.get(spec.slug).push({ showCalls });
       }
     });
     return { kept, excluded };
@@ -208,6 +212,9 @@ if (insufficient.length) {
 const triggerLines = [...triggerRuns].filter(([slug]) => cases.has(slug));
 if (triggerLines.length) console.log("");
 for (const [slug, runs] of triggerLines) console.log(triggerLine(slug, runs));
+const showLines = [...showRuns].filter(([slug]) => cases.has(slug));
+if (showLines.length) console.log("");
+for (const [slug, runs] of showLines) console.log(showLine(slug, runs));
 if (voids.length) console.log(`\nVoided runs:\n${voids.map((v) => `- ${v}`).join("\n")}`);
 const missing = SCENARIOS.filter((s) => !cases.has(s.slug)).map((s) => s.slug);
 if (missing.length) console.log(`\nNot in these results: ${missing.join(", ")}`);

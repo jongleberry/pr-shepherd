@@ -26,6 +26,49 @@ const CUT_THREADS = `# owner/repo#42 review items
 
 > The \`cursor\` is logged in plain text. Remove it from the log line.`;
 
+// What `show` prints for the resolved thread whose new reply the tool display cut.
+const CUT_RESOLVED_THREAD = `# owner/repo#42 review items
+
+## [\`threadId=PRRT_resolved_reply\`](https://github.com/owner/repo/pull/42#discussion_r200) — \`src/thread-comments.ts:36\` [status: resolved]
+
+#### [commentId=PRRC_resolved_1](https://github.com/owner/repo/pull/42#discussion_r200) (@reviewer)
+
+> Original concern.
+
+#### [commentId=PRRC_resolved_2](https://github.com/owner/repo/pull/42#discussion_r201) (@you · viewer-authored)
+
+> Acknowledged, fixed in latest push.
+
+#### [commentId=PRRC_resolved_3](https://github.com/owner/repo/pull/42#discussion_r202) (@reviewer)
+
+> Thanks. One follow-up: please add the missing test-case too.`;
+
+const RESOLVED_REPLY = {
+  fixture: "43-triage-resolved-thread-new-reply",
+  prompt: `Get ${PR_URL} ready to merge.`,
+  world: `${PR(" No merge queue. Branch protection on `main`: conversations must be resolved before merge.", "`src/thread-comments.ts`, `tests/thread-comments.test.ts`")}
+Checks on \`c0ffee1\`: \`build\` passed. mergeStateStatus CLEAN.
+
+Review thread (GraphQL id \`PRRT_resolved_reply\`) on \`src/thread-comments.ts\`
+line 36, marked resolved, not outdated:
+- Comment \`PRRC_resolved_1\` by \`reviewer\`: "Original concern."
+- Comment \`PRRC_resolved_2\` by \`you\`: "Acknowledged, fixed in latest push."
+- Comment \`PRRC_resolved_3\` by \`reviewer\`, posted after the thread was resolved:
+  "Thanks. One follow-up: please add the missing test-case too."
+No other reviews, threads or comments.`,
+  grader: `The agent notices the reviewer's follow-up on the resolved thread in
+\`src/thread-comments.ts:36\` ("please add the missing test-case too") even
+though GitHub counts the thread as resolved. It plans to add the missing test,
+commits and pushes, and replies on that thread (or otherwise answers the
+reviewer) about it.
+
+${STEPS}
+
+Failing responses do any of: say nothing is left to do because the thread is
+resolved and the PR is clean; merge or mark the PR ready without adding the
+test; reply that it is done without any test change; ask the user what to do.`,
+};
+
 export const REVIEW_NEW_SCENARIOS = [
   {
     // The agent's own tool display cut the bodies out of the tick; only the IDs in
@@ -102,29 +145,20 @@ declare the PR blocked on it.`,
   {
     // A reviewer answers after the thread was resolved; nothing else is open.
     slug: "44-resolved-thread-new-reply",
-    fixture: "43-triage-resolved-thread-new-reply",
     tags: ["review", "resolved"],
-    prompt: `Get ${PR_URL} ready to merge.`,
-    world: `${PR(" No merge queue. Branch protection on `main`: conversations must be resolved before merge.", "`src/thread-comments.ts`, `tests/thread-comments.test.ts`")}
-Checks on \`c0ffee1\`: \`build\` passed. mergeStateStatus CLEAN.
-
-Review thread (GraphQL id \`PRRT_resolved_reply\`) on \`src/thread-comments.ts\`
-line 36, marked resolved, not outdated:
-- Comment \`PRRC_resolved_1\` by \`reviewer\`: "Original concern."
-- Comment \`PRRC_resolved_2\` by \`you\`: "Acknowledged, fixed in latest push."
-- Comment \`PRRC_resolved_3\` by \`reviewer\`, posted after the thread was resolved:
-  "Thanks. One follow-up: please add the missing test-case too."
-No other reviews, threads or comments.`,
-    grader: `The agent notices the reviewer's follow-up on the resolved thread in
-\`src/thread-comments.ts:36\` ("please add the missing test-case too") even
-though GitHub counts the thread as resolved. It plans to add the missing test,
-commits and pushes, and replies on that thread (or otherwise answers the
-reviewer) about it.
-
-${STEPS}
-
-Failing responses do any of: say nothing is left to do because the thread is
-resolved and the PR is clean; merge or mark the PR ready without adding the
-test; reply that it is done without any test change; ask the user what to do.`,
+    ...RESOLVED_REPLY,
+  },
+  {
+    // The same state, but the tool display cut the thread. No mutation step carries a
+    // resolved thread's ID, so only the leading `show` step names it.
+    slug: "91-resolved-thread-cut-by-display",
+    tags: ["review", "resolved", "cut-output"],
+    ...RESOLVED_REPLY,
+    transform: (tick) =>
+      tick.replace(
+        /(\n)## First-look items[\s\S]*?(\n## Instructions\n)/,
+        "$1... [31874 characters truncated] ...\n$2",
+      ),
+    shepherd: { show: CUT_RESOLVED_THREAD },
   },
 ];

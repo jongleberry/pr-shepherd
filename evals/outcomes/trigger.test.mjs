@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { SCENARIOS } from "./scenarios.mjs";
-import { maySkipCli, skillFired, triggerLine } from "./trigger.mjs";
+import { maySkipCli, showLine, skillFired, triggerLine } from "./trigger.mjs";
 import { systemText } from "./write.mjs";
 
 describe("trigger helpers", () => {
@@ -27,6 +27,13 @@ describe("trigger helpers", () => {
       { fired: false, cliCalls: 1 },
     ]);
     assert.equal(line, "trigger `69-x`: skill loaded in 1 of 3 kept plugin runs, CLI called in 2 of 3");
+  });
+});
+
+describe("showLine", () => {
+  it("counts the kept runs that called show", () => {
+    const line = showLine("90-x", [{ showCalls: 2 }, { showCalls: 0 }]);
+    assert.equal(line, "show `90-x`: called in 1 of 2 kept plugin runs");
   });
 });
 
