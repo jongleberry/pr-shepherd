@@ -296,7 +296,7 @@ export function createPrShepherd(options: CreatePrShepherdOptions = {}): PrSheph
       loadConfig();
       loadGithubApps();
       // Before any state access: resolving a state path no longer moves older casings (issue 979).
-      // Read-only methods that keep no state (`getJournal`, `show`, `suggest`) move nothing.
+      // Methods that use no per-repository state (`getJournal`, `show`, `suggest`) move nothing.
       if (movesState) migrateStateCasing();
       return runWithAuthScope(() => transportRunner(work, input?.transport));
     });

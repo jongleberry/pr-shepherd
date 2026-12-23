@@ -40,6 +40,7 @@ import { errorToExitCode, EXIT } from "../exit-codes.mts";
 import { formatApplyMergeResult } from "../cli/apply-merge-handler.mts";
 import { extractShepherdJournal } from "../journal/index.mts";
 import { formatPlaybookResult, runPlaybook } from "../commands/playbook.mts";
+import { SHOW_MAX_IDS } from "../commands/show.mts";
 import { formatCheckBlockerResult } from "../commands/apply-check-blocker.mts";
 
 export interface CreatePrShepherdMcpServerOptions extends CreatePrShepherdOptions {
@@ -349,9 +350,8 @@ export function createPrShepherdMcpServer(
   server.registerTool(
     "show",
     {
-      description:
-        "Return review threads, reviews, or comments again by ID, with full bodies. Use it when an earlier result was cut. Read-only.",
-      inputSchema: z.object({ transport, pr, ids: z.array(z.string().min(1)).min(1).max(100) }),
+      description: `Return 1 to ${SHOW_MAX_IDS} review threads, reviews, or comments again by ID, with full bodies. Use it when an earlier result was cut. Read-only.`,
+      inputSchema: z.object({ transport, pr, ids: z.array(z.string().min(1)).min(1) }),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

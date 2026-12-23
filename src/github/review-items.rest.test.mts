@@ -49,4 +49,64 @@ describe("fetchReviewItems over REST", () => {
     expect(items[1]).not.toHaveProperty("isResolved");
     expect(wire.requests.every((request) => request.method === "GET")).toBe(true);
   });
+
+  const issueNode = (id: string) => ({
+    __typename: "IssueComment",
+    id,
+    body: `body ${id}`,
+    url: `https://example/${id}`,
+    pullRequest: { id: "PR_101" },
+  });
+
+  async function serveBoth(): Promise<void> {
+    await serve((request, response) => {
+      const path = request.path.split("?")[0];
+      if (path === "/graphql")
+        response.end(
+          JSON.stringify({
+            data: {
+              repository: { pullRequest: { id: "PR_101" } },
+              nodes: [issueNode("IC_1"), issueNode("IC_2")],
+            },
+          }),
+        );
+      else if (path === `${prefix}/pulls/101/comments`)
+        response.end(JSON.stringify([comment(11), comment(12, 11)]));
+      else response.end("[]");
+    });
+  }
+
+  it("reads a REST-only thread ID beside GraphQL items in auto mode, in request order", async () => {
+    await serveBoth();
+
+    const items = await runWithGithubTransport("auto", () =>
+      fetchReviewItems(101, repo, ["IC_1", "rest-thread-11", "IC_2"]),
+    );
+
+    expect(items).toMatchObject([
+      { type: "comment", id: "IC_1" },
+      { type: "thread", id: "rest-thread-11", comments: [{ body: "feedback 11" }, {}] },
+      { type: "comment", id: "IC_2" },
+    ]);
+  });
+
+  it("sends no GraphQL request when every ID is REST-only", async () => {
+    await serveBoth();
+
+    const items = await runWithGithubTransport("auto", () =>
+      fetchReviewItems(101, repo, ["rest-thread-11"]),
+    );
+
+    expect(items).toMatchObject([{ type: "thread", id: "rest-thread-11" }]);
+    expect(wire.requests.some((request) => request.path === "/graphql")).toBe(false);
+  });
+
+  it("refuses a REST-only thread ID when the caller chose GraphQL", async () => {
+    await serveBoth();
+
+    await expect(
+      runWithGithubTransport("graphql", () => fetchReviewItems(101, repo, ["rest-thread-11"])),
+    ).rejects.toThrow("rest-thread-11");
+    expect(wire.requests).toHaveLength(0);
+  });
 });

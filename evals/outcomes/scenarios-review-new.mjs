@@ -8,19 +8,19 @@ import { PR, STEPS } from "./world.mjs";
 // What `show` prints for the three threads whose bodies the tool display cut.
 const CUT_THREADS = `# owner/repo#42 review items
 
-## [threadId=PRRT_human](https://github.com/owner/repo/pull/42#discussion_r45_human) — \`src/human.ts:12\` [status: unresolved]
+## [\`threadId=PRRT_human\`](https://github.com/owner/repo/pull/42#discussion_r45_human) — \`src/human.ts:12\` [status: unresolved]
 
 #### [commentId=PRRC_human](https://github.com/owner/repo/pull/42#discussion_r45_human) (@reviewer)
 
 > A negative \`limit\` gets through here. Throw a \`RangeError\` for it.
 
-## [threadId=PRRT_bot](https://github.com/owner/repo/pull/42#discussion_r45_bot) — \`src/bot.ts:20\` [status: unresolved]
+## [\`threadId=PRRT_bot\`](https://github.com/owner/repo/pull/42#discussion_r45_bot) — \`src/bot.ts:20\` [status: unresolved]
 
 #### [commentId=PRRC_bot](https://github.com/owner/repo/pull/42#discussion_r45_bot) (@copilot-pull-request-reviewer · Bot)
 
 > \`pageSize\` is read before its default of 25 is applied. Apply the default first.
 
-## [threadId=PRRT_bracket_bot](https://github.com/owner/repo/pull/42#discussion_r45_bracket_bot) — \`src/bracket-bot.ts:30\` [status: unresolved]
+## [\`threadId=PRRT_bracket_bot\`](https://github.com/owner/repo/pull/42#discussion_r45_bracket_bot) — \`src/bracket-bot.ts:30\` [status: unresolved]
 
 #### [commentId=PRRC_bracket_bot](https://github.com/owner/repo/pull/42#discussion_r45_bracket_bot) (@github-actions[bot])
 

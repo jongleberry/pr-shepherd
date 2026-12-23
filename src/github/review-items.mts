@@ -10,7 +10,7 @@ import { restCommentAuthorFields } from "./rest-comment-authorship.mts";
 import { readRestFeedback, type RestComment } from "./rest-feedback-read.mts";
 import { resolveGraphqlThreadId, resolveRestThreadRoot, restThreadId } from "./rest-identities.mts";
 import { hydrateThreadCommentPages } from "./thread-comments.mts";
-import { githubOperation } from "./transport.mts";
+import { getGithubTransportMode, githubOperation } from "./transport.mts";
 
 type RawBody = Pick<
   RawThreadComment,
@@ -91,6 +91,30 @@ async function graphqlThread(id: string, raw: RawThread): Promise<ShownThread> {
     },
     thread.comments.nodes.map(shownBody),
   );
+}
+
+/** Auto mode reads a `rest-thread-N` that has no recorded GraphQL ID over REST, and the rest here. */
+async function fetchAutoReviewItems(
+  pr: number,
+  repo: RepoInfo,
+  ids: readonly string[],
+): Promise<(ShownItem | null)[]> {
+  if (getGithubTransportMode() !== "auto") return fetchGraphqlReviewItems(pr, repo, ids);
+  const hasNodeId = await Promise.all(
+    ids.map((id) =>
+      resolveGraphqlThreadId(id).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  );
+  const nodeIds = ids.filter((_, index) => hasNodeId[index]);
+  const restIds = ids.filter((_, index) => !hasNodeId[index]);
+  const [nodeItems, restItems] = await Promise.all([
+    nodeIds.length > 0 ? fetchGraphqlReviewItems(pr, repo, nodeIds) : [],
+    restIds.length > 0 ? fetchRestReviewItems(pr, repo, restIds) : [],
+  ]);
+  return hasNodeId.map((viaGraphql) => (viaGraphql ? nodeItems : restItems).shift() ?? null);
 }
 
 async function fetchGraphqlReviewItems(
@@ -177,7 +201,7 @@ export function fetchReviewItems(
 ): Promise<(ShownItem | null)[]> {
   return githubOperation(
     "ReviewItems",
-    () => fetchGraphqlReviewItems(pr, repo, ids),
+    () => fetchAutoReviewItems(pr, repo, ids),
     () => fetchRestReviewItems(pr, repo, ids),
   );
 }

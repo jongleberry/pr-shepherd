@@ -56,6 +56,30 @@ describe("show API and MCP tool", () => {
     expect(response.content[0]!.text).toContain("- `gone`");
   });
 
+  it("counts duplicate IDs once in MCP, and refuses more than 100 different ones", async () => {
+    const tool = (
+      createPrShepherdMcpServer() as unknown as {
+        _registeredTools: Record<
+          string,
+          {
+            handler: (input: unknown) => Promise<{ isError?: boolean; structuredContent: unknown }>;
+          }
+        >;
+      }
+    )._registeredTools["show"]!;
+    const ids = Array.from({ length: 100 }, (_, i) => `ID_${i}`);
+    mockFetch.mockResolvedValue(ids.map(() => COMMENT));
+
+    expect((await tool.handler({ pr: "acme/widgets#3", ids: [...ids, "ID_0"] })).isError).not.toBe(
+      true,
+    );
+    expect(await tool.handler({ pr: "acme/widgets#3", ids: [...ids, "ID_100"] })).toMatchObject({
+      isError: true,
+      structuredContent: { code: 64 },
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ["no input", undefined],
     ["no ids", { pr: "acme/widgets#3" }],
