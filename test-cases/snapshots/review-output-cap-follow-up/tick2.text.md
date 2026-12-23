@@ -179,7 +179,7 @@
 
 ## Instructions
 
-1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids IC_human001,IC_human002,IC_human003,IC_human004,IC_human005,IC_human006,IC_human007,IC_human008,IC_human009,IC_human010,IC_human011,IC_human012,IC_human013,IC_human014,IC_human015,IC_human016,IC_human017,IC_human018,IC_human019,IC_human020`.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items; pass only the IDs you did not see, fewer at a time if it is cut again: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids IC_human001,IC_human002,IC_human003,IC_human004,IC_human005,IC_human006,IC_human007,IC_human008,IC_human009,IC_human010,IC_human011,IC_human012,IC_human013,IC_human014,IC_human015,IC_human016,IC_human017,IC_human018,IC_human019,IC_human020`.
 2. Fix each warranted item.
 3. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 '- <reason>'`.
 4. Commit and push any changes to the PR head.

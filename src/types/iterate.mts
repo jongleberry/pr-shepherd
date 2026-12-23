@@ -115,6 +115,11 @@ export interface IterateResultBase {
    * held during `wait`/`ready` and shown once on the next other action. Omitted when empty.
    */
   editedComments?: EditedComment[];
+  /**
+   * The leading instruction for reading printed review bodies again with `show`. `triage` carries it
+   * in `triage.instructions` instead. Omitted when no body needs it, and on `cancel`.
+   */
+  showStep?: string;
 }
 
 interface IterateResultWait extends IterateResultBase {

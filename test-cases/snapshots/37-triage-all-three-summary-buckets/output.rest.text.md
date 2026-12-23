@@ -33,7 +33,7 @@
 
 ## Instructions
 
-1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids PRR_first,PRR_edited --transport rest`.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items; pass only the IDs you did not see, fewer at a time if it is cut again: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids PRR_first,PRR_edited --transport rest`.
 2. Fix each warranted item.
 3. Read each body under `## Review summaries (first look)` before acting.
 4. Read every item marked `[edited since first look]`, including edited summaries and edited first-look bullets, before deciding whether to resolve a matching thread.

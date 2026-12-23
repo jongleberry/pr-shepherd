@@ -92,7 +92,7 @@
 
 ## Instructions
 
-1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids PRRT_resolved001,PRRT_resolved002,PRRT_resolved003,PRRT_resolved004,PRRT_resolved005,PRRT_resolved006,PRRT_resolved007,PRRT_resolved008,IC_human021,IC_human022,IC_human023,IC_human024,IC_human025,PRR_summary001,PRR_summary002,PRR_summary003,PRR_summary004,PRR_summary005,PRR_summary006,IC_botmin001,IC_botmin002,IC_botmin003,IC_botmin004,IC_botmin005,IC_botmin006,IC_botmin007,IC_botmin008,IC_botmin009,IC_botmin010,IC_edited001,IC_edited002,IC_edited003,IC_edited004`.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items; pass only the IDs you did not see, fewer at a time if it is cut again: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids PRRT_resolved001,PRRT_resolved002,PRRT_resolved003,PRRT_resolved004,PRRT_resolved005,PRRT_resolved006,PRRT_resolved007,PRRT_resolved008,IC_human021,IC_human022,IC_human023,IC_human024,IC_human025,PRR_summary001,PRR_summary002,PRR_summary003,PRR_summary004,PRR_summary005,PRR_summary006,IC_botmin001,IC_botmin002,IC_botmin003,IC_botmin004,IC_botmin005,IC_botmin006,IC_botmin007,IC_botmin008,IC_botmin009,IC_botmin010,IC_edited001,IC_edited002,IC_edited003,IC_edited004`.
 2. Fix each warranted item.
 3. Review every item under `## First-look items` before acting.
 4. Read each body under `## Review summaries (first look)` before acting.

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { makeIterateResult } from "../../../fixtures/cli-parser.iterate-fixtures.mts";
 import { formatIterateResult } from "../../cli/iterate-formatter.mts";
-import { projectIterateLean } from "../../cli/iterate-lean.mts";
+import { projectIterateLean, projectIterateVerbose } from "../../cli/iterate-lean.mts";
 import type { EditedComment, IterateResult, Review } from "../../types.mts";
-import { withShowStep } from "./show-step.mts";
+import { attachShowStep } from "./show-step.mts";
 
 const review = (id: string, extra: Partial<Review> = {}): Review => ({
   id,
@@ -30,10 +30,20 @@ function triage(fields: Record<string, unknown>): IterateResult {
   return { ...result, triage: { ...result.triage, ...empty, ...fields } };
 }
 
+/** The triage steps after attaching, for a tick whose own steps are `steps`. */
+function withShowStep(result: IterateResult, steps: string[]): string[] {
+  if (result.action !== "triage") throw new Error("expected triage");
+  const attached = attachShowStep({
+    ...result,
+    triage: { ...result.triage, instructions: steps },
+  });
+  return attached.action === "triage" ? attached.triage.instructions : [];
+}
+
 const shownIds = (steps: string[]) =>
   [...steps[0]!.matchAll(/ show \S+ --ids ([^\s`]+)/g)].map((match) => match[1]!.split(","));
 
-describe("withShowStep", () => {
+describe("attachShowStep", () => {
   it("names every printed body that no step lists, once, before the other steps", () => {
     const steps = withShowStep(
       triage({
@@ -90,14 +100,24 @@ describe("withShowStep", () => {
     ];
     const merge = { ...makeIterateResult("merge"), editedComments: [edited] } as IterateResult;
 
-    for (const [result, ids] of [
+    for (const [input, ids] of [
       [escalate, ["PRR_changes", "PRR_escalated", "PRR_escalated_edit"]],
       [merge, ["IC_edited"]],
     ] as const) {
+      const result = attachShowStep(input);
       const { instructions } = projectIterateLean(result) as { instructions: string[] };
+      const verbose = projectIterateVerbose(result);
+      expect(verbose).toMatchObject({ instructions });
+      expect(verbose).not.toHaveProperty("showStep");
       expect(shownIds(instructions)[0]).toEqual(expect.arrayContaining([...ids]));
       expect(shownIds(instructions)[0]).not.toContain("PRR_seen");
       expect(formatIterateResult(result)).toContain(`1. ${instructions[0]}`);
     }
+  });
+
+  it("adds nothing to cancel, which prints no instructions", () => {
+    const edited = { ...review("IC_edited"), url: "", isMinimized: false } as EditedComment;
+    const cancel = { ...makeIterateResult("cancel"), editedComments: [edited] } as IterateResult;
+    expect(attachShowStep(cancel)).toBe(cancel);
   });
 });

@@ -249,7 +249,7 @@
 
 ## Instructions
 
-1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids IC_botmin001,IC_botmin002,IC_botmin003,IC_botmin004,IC_botmin005,IC_botmin006,IC_botmin007,IC_botmin008,IC_botmin009,IC_botmin010,PRR_cr1,PRR_cr2 --transport rest`.
+1. If your tool display cut review text above, read what you missed before acting. The steps below do not name these items; pass only the IDs you did not see, fewer at a time if it is cut again: `pr-shepherd show https://github.com/owner/repo/pull/42 --ids IC_botmin001,IC_botmin002,IC_botmin003,IC_botmin004,IC_botmin005,IC_botmin006,IC_botmin007,IC_botmin008,IC_botmin009,IC_botmin010,PRR_cr1,PRR_cr2 --transport rest`.
 2. Fix each warranted item.
 3. Optional: If you reject a code review suggestion, journal why: `pr-shepherd apply journal https://github.com/owner/repo/pull/42 --transport rest '- <reason>'`.
 4. Commit and push any changes to the PR head. Playbook: "Triage loop". CLI: `pr-shepherd playbook "Triage loop"`.
