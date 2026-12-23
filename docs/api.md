@@ -191,7 +191,7 @@ Accepts one or more `{ threadId, message, description? }` items and returns an o
 
 ### `show`
 
-Reads 1 to 100 review threads, reviews, or comments of one PR again by ID and returns `{ pr, repo, items, notFound? }` with full bodies, in request order. A `thread` item carries its whole transcript in `comments[]`; its `isResolved` is absent when the transport cannot read thread state. It makes no GitHub mutation and writes no seen markers.
+Reads 1 to 100 review threads, reviews, or comments of one PR again by ID and returns `{ pr, repo, items, notFound? }` with full bodies, in request order. A `thread` item carries its whole transcript in `comments[]`; its `isResolved` is absent when the transport cannot read thread state. IDs not matched on the PR come back in `notFound`; over REST that includes a GraphQL thread ID Shepherd never recorded, even when the thread exists. It makes no GitHub mutation and writes no seen markers.
 
 ## `pr-shepherd/journal`
 
