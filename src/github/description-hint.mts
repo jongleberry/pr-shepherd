@@ -59,5 +59,5 @@ export function buildDescriptionFixInstruction(repo: string, pr: number): string
           `gh pr view ${pr} -R ${repo} --json body --jq .body`,
           `gh pr edit ${pr} -R ${repo} --body-file <file>`,
         ];
-  return `Remove the \`gh event listen\` hint from the PR description, because a merge can copy it into the commit message. Save the output of \`${read}\` to a file without its stderr, where \`gh\` prints this hint. Delete each \`hint: if you need to wait for …\` line outside a code fence and the indented lines directly under it, and change nothing else. Then run \`${write}\` with that file.`;
+  return `Remove the \`gh event listen\` hint from the PR description, because a merge can copy it into the commit message. Save the output of \`${read}\` to a file without its stderr, where \`gh\` prints this hint. Delete each \`hint: if you need to wait for …\` line outside a code fence with the indented \`gh event listen\` command and \`- \` notes that \`gh\` printed directly under it, and change nothing else. Then run \`${write}\` with that file.`;
 }

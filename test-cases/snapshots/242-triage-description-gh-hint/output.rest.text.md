@@ -13,5 +13,5 @@
 
 ## Instructions
 
-1. Remove the `gh event listen` hint from the PR description, because a merge can copy it into the commit message. Save the output of `gh api repos/owner/repo/pulls/42 --jq .body` to a file without its stderr, where `gh` prints this hint. Delete each `hint: if you need to wait for …` line outside a code fence and the indented lines directly under it, and change nothing else. Then run `gh api --method PATCH repos/owner/repo/pulls/42 -F body=@<file>` with that file.
+1. Remove the `gh event listen` hint from the PR description, because a merge can copy it into the commit message. Save the output of `gh api repos/owner/repo/pulls/42 --jq .body` to a file without its stderr, where `gh` prints this hint. Delete each `hint: if you need to wait for …` line outside a code fence with the indented `gh event listen` command and `- ` notes that `gh` printed directly under it, and change nothing else. Then run `gh api --method PATCH repos/owner/repo/pulls/42 -F body=@<file>` with that file.
 2. Rerun Shepherd now.
