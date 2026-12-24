@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const { mockFindStale } = vi.hoisted(() => ({
+  mockFindStale: vi.fn(async (): Promise<{ instructions: string[] } | null> => null),
+}));
+vi.mock("./iterate/stale-ancestry.mts", () => ({ findStaleNativeStackAncestry: mockFindStale }));
+
 import {
   makeOpts,
   makeReport,
@@ -48,5 +54,53 @@ describe("runIterate: gh hint in the PR description", () => {
     expect(result.triage.instructions[0]).toContain(STEP);
     expect(result.triage.instructions.join("\n")).toContain("merge conflicts");
     expect(result.triage.instructions.filter((step) => step.includes(STEP))).toHaveLength(1);
+  });
+
+  it("keeps the stale-ancestry steps on the same tick", async () => {
+    mockFindStale.mockResolvedValueOnce({ instructions: ["Restack this layer."] });
+    mockRunCheck.mockResolvedValue(makeReport({ status: "READY", descriptionGhHint: true }));
+
+    const result = await runIterate(makeOpts());
+
+    if (result.action !== "triage") throw new Error(`expected triage, got ${result.action}`);
+    expect(result.triage.instructions[0]).toContain(STEP);
+    expect(result.triage.instructions).toContain("Restack this layer.");
+  });
+
+  it("keeps the queue-removal steps on the same tick", async () => {
+    mockRunCheck.mockResolvedValue(
+      makeReport({
+        descriptionGhHint: true,
+        mergeQueue: {
+          enabled: true,
+          inQueue: false,
+          latestRemoval: { reason: "MANUAL", actor: "maintainer", createdAtUnix: 1_700_000_000 },
+        },
+      }),
+    );
+
+    const result = await runIterate(makeOpts({ merge: true }));
+
+    if (result.action !== "triage") throw new Error(`expected triage, got ${result.action}`);
+    expect(result.triage.instructions[0]).toContain(STEP);
+    expect(result.triage.instructions.join("\n")).toContain('Playbook: "Merge queue ejection"');
+  });
+
+  it("asks for the fix instead of waiting for an active auto-merge", async () => {
+    mockRunCheck.mockResolvedValue(
+      makeReport({
+        descriptionGhHint: true,
+        mergeQueue: {
+          enabled: false,
+          inQueue: false,
+          autoMergeRequest: { mergeMethod: "SQUASH", enabledBy: "author" },
+        },
+      }),
+    );
+
+    const result = await runIterate(makeOpts({ merge: true }));
+
+    if (result.action !== "triage") throw new Error(`expected triage, got ${result.action}`);
+    expect(result.triage.instructions[0]).toContain(STEP);
   });
 });

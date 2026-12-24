@@ -28,7 +28,7 @@ export const NO_OP_ALLOWLIST: Array<{ match: RegExp; why: string }> = [
     why: "the caller must run the printed stack merge handoff; Shepherd cannot merge itself",
   },
   {
-    match: /^242-/,
+    match: /^24[23]-/,
     why: "the caller must edit the PR description; docs/actions.md: a step left undone escalates through stall-timeout",
   },
 ];

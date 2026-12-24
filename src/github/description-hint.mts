@@ -1,3 +1,4 @@
+import { fenceStart, stripMarkdownContainer } from "../journal/markdown-container.mts";
 import { getGithubTransport } from "./transport.mts";
 import type { RawSummaryPr } from "./poll-summary-raw.mts";
 import type { ShepherdReport } from "../types.mts";
@@ -8,21 +9,23 @@ import type { ShepherdReport } from "../types.mts";
  * the commit message. Keep it the same as `src/pr/gh-hint.ts` in jongleberry/supervisor.
  */
 const HINT_RE = /^hint: if you need to wait for (?:the checks of )?this pull request\b/;
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
 /** Whether a PR description carries the hint outside fenced code blocks. */
 export function hasGhHint(body: string | null | undefined): boolean {
-  let fence = "";
-  for (const line of (body ?? "").split("\n")) {
-    const marker = FENCE_RE.exec(line)?.[1];
-    if (fence !== "") {
-      const closes = marker?.startsWith(fence) === true && line.trim() === marker;
-      if (closes) fence = "";
-    } else if (marker) {
-      fence = marker;
-    } else if (HINT_RE.test(line)) {
-      return true;
+  let fence: ReturnType<typeof fenceStart> = null;
+  for (const line of (body ?? "").split(/\r?\n/)) {
+    if (fence) {
+      // A line outside the list or quote that holds the fence ends the fence with it.
+      const content = stripMarkdownContainer(line, fence.container);
+      if (content !== null) {
+        const close = FENCE_CLOSE_RE.exec(content)?.[1];
+        if (close?.[0] === fence.marker && close.length >= fence.length) fence = null;
+        continue;
+      }
     }
+    if (HINT_RE.test(line)) return true;
+    fence = fenceStart(line);
   }
   return false;
 }

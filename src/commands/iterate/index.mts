@@ -78,7 +78,7 @@ interface IterateTick {
   report?: ShepherdReport;
 }
 
-// Leads every triage result, so the description is fixed whatever else the tick asks for.
+// Precedes the other triage work, so the description is fixed whatever else the tick asks for.
 function attachDescriptionFix(result: IterateResult, tick: IterateTick): IterateResult {
   if (result.action !== "triage" || !tick.report || !reportNeedsDescriptionFix(tick.report))
     return result;
@@ -373,8 +373,7 @@ async function runIterateCore(
     });
   }
 
-  // `attachDescriptionFix` adds the step itself.
-  if (unreportedRepair.length > 0 || needsDescriptionFix) {
+  if (unreportedRepair.length > 0) {
     return annotateBlockedWait(
       await applyStallGuard(
         stallKey,
@@ -392,22 +391,26 @@ async function runIterateCore(
     );
   }
 
-  const mergeStateResult = await handleActiveMergeState({
-    enabled: opts.merge,
-    active: activeMerge,
-    base,
-    report,
-    stallKey,
-    reviewSummaryIds,
-    firstLookSummaries,
-    editedSummaries,
-    surfacedApprovals,
-    minimizeApprovals: config.iterate["minimize-approvals"],
-    persistState: opts.persistSeen !== false,
-  });
+  // Auto-merge can land the PR while it waits, so the description is fixed before that wait.
+  const fixBeforeAutoMerge = needsDescriptionFix && activeMerge;
+  const mergeStateResult = fixBeforeAutoMerge
+    ? null
+    : await handleActiveMergeState({
+        enabled: opts.merge,
+        active: activeMerge,
+        base,
+        report,
+        stallKey,
+        reviewSummaryIds,
+        firstLookSummaries,
+        editedSummaries,
+        surfacedApprovals,
+        minimizeApprovals: config.iterate["minimize-approvals"],
+        persistState: opts.persistSeen !== false,
+      });
   if (mergeStateResult) return annotateBlockedWait(mergeStateResult, blockerGate);
 
-  if (staleAncestry) {
+  if (staleAncestry && !fixBeforeAutoMerge) {
     return handleTriage({
       base,
       report: reportForWork,
@@ -429,6 +432,25 @@ async function runIterateCore(
       repairInstructions: [...unreportedRepair, ...staleAncestry.instructions],
       ruleAutoResolveThreadIds: report.threads.ruleAutoResolveIds,
     });
+  }
+
+  if (needsDescriptionFix) {
+    // `attachDescriptionFix` adds the step itself.
+    return annotateBlockedWait(
+      await applyStallGuard(
+        stallKey,
+        stallTimeoutSeconds,
+        headSha,
+        base,
+        prNumber,
+        buildUnreportedFixResult(base, report, []),
+        reportForWork,
+        reviewSummaryIds,
+        opts.stallDeadlineSink,
+        opts.persistSeen !== false,
+      ),
+      blockerGate,
+    );
   }
 
   const canMarkReady =

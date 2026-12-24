@@ -71,6 +71,7 @@ import {
 import { threadTranscriptBody } from "../../threads/transcript.mts";
 import { isHumanAuthor, isConfiguredBotAuthor } from "../../comments/authors.mts";
 import { canRerunWorkflows } from "../../checks/conclusions.mts";
+import { reportNeedsDescriptionFix } from "../../github/description-hint.mts";
 import { canGenerateGithubMutation } from "../../github/mutation-policy.mts";
 import { loadConfig } from "../../config/load.mts";
 import { formatPrUrl } from "../../pr-reference.mts";
@@ -531,6 +532,7 @@ async function handleTriageTick(ctx: HandleTriageContext): Promise<IterateResult
     (evidenceChecks.length === 0 || investigated) &&
     !isBehind &&
     !repairInstructions?.length &&
+    !reportNeedsDescriptionFix(report) &&
     runFailuresShown(await readShownRunFailures(stallKey), headSha, shownKeys)
   ) {
     return applyStallGuard(

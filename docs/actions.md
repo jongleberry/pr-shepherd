@@ -773,7 +773,7 @@ Without `--merge`, report the failure without enqueueing; a stack acknowledgment
 
 `gh` prints `hint: if you need to wait for this pull request …` (or `… the checks of this pull request …`) on stderr. A script that saves stderr into a body file puts it in the PR description, and a squash merge can copy it into the commit message.
 
-- When a description line starts with that hint outside a code fence, `TRIAGE` leads with one step that removes it. The step comes before the ready countdown, `MARK_READY`, and `MERGE`, and also shows while CI runs. Other `TRIAGE` work keeps its own steps after it.
+- When a description line starts with that hint outside a code fence, `TRIAGE` prints one step that removes it, before the steps for other work (only the `show` step for cut review text can precede it). It comes before the ready countdown, `MARK_READY`, `MERGE`, and the wait for an active auto-merge, and also shows while CI runs.
 - Shepherd never edits the description. The step prints the read and write commands: `gh pr view` and `gh pr edit`, or `gh api` in REST mode.
 - It is skipped while the PR is in the merge queue, and when GitHub reports `viewerCanUpdate: false`, because that login cannot edit the description.
 - It has no escalation trigger of its own. Like any other unchanged `TRIAGE`, one left undone reaches the [stall timeout](escalations.md#stall-timeout).

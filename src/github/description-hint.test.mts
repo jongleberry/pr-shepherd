@@ -26,6 +26,9 @@ describe("hasGhHint", () => {
     ["end", `## Summary\n\nText\n\n${HINT}`],
     ["CRLF lines", `## Summary\r\n\r\n${HINT.replaceAll("\n", "\r\n")}\r\n`],
     ["checks variant", CHECKS_HINT],
+    ["after a line that starts with inline code", `\`\`\`gh pr view\`\`\` prints this:\n\n${HINT}`],
+    ["after a fence on a list line", `- \`\`\`\n  code\n  \`\`\`\n\n${HINT}`],
+    ["after a list that never closes its fence", `- \`\`\`\n  code\n${HINT}`],
     ["after a closed fence", `\`\`\`text\ncode\n\`\`\`\n${HINT}`],
   ])("finds the hint: %s", (_name, body) => {
     expect(hasGhHint(body)).toBe(true);
