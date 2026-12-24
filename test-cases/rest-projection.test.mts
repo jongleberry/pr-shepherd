@@ -44,6 +44,7 @@ describe("REST fixture projection allowlists", () => {
     const viewer = { login: "author", type: "User" };
     await serveRestSnapshot({
       pull: {
+        body: "hint: if you need to wait for this pull request to be reviewed",
         auto_merge: { merge_method: "squash", enabled_by: { login: "author" } },
         requested_reviewers: [{ login: "reviewer" }],
       },

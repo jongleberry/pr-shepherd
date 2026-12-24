@@ -23,6 +23,7 @@ query BatchPr($owner: String!, $repo: String!, $pr: Int!) {
       number
       createdAt
       updatedAt
+      body
       state
       isDraft
       viewerDidAuthor

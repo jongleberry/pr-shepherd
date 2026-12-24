@@ -120,6 +120,8 @@ export interface RawSummaryPr {
   } | null;
   number: number;
   title: string;
+  /** The PR description. Read only for the `gh` hint (`description-hint.mts`); never printed. */
+  body?: string | null;
   url: string;
   author?: { login: string } | null;
   state: string;

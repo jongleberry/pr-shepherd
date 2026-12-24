@@ -27,6 +27,10 @@ export const NO_OP_ALLOWLIST: Array<{ match: RegExp; why: string }> = [
     match: /^85-/,
     why: "the caller must run the printed stack merge handoff; Shepherd cannot merge itself",
   },
+  {
+    match: /^242-/,
+    why: "the caller must edit the PR description; docs/actions.md: a step left undone escalates through stall-timeout",
+  },
 ];
 
 export function allowlistReason(name: string): string | undefined {

@@ -159,3 +159,22 @@ describe("queued readiness", () => {
     expect(isCurrentSummaryReady(snapshot, summarizePollSummaryChecks(snapshot), {})).toBe(false);
   });
 });
+
+describe("gh hint in the description", () => {
+  const ready = (overrides: Partial<RawSummaryPr>) => {
+    const snapshot = raw("SUCCESS", null, {
+      mergeable: "MERGEABLE",
+      mergeStateStatus: "CLEAN",
+      isInMergeQueue: false,
+      mergeQueueEntry: null,
+      ...overrides,
+    });
+    return isCurrentSummaryReady(snapshot, summarizePollSummaryChecks(snapshot), {});
+  };
+
+  it("holds a READY receipt until the hint is removed", () => {
+    const body = "hint: if you need to wait for this pull request to be reviewed";
+    expect(ready({ body })).toBe(false);
+    expect(ready({ body: "## Summary" })).toBe(true);
+  });
+});

@@ -880,6 +880,7 @@ async function runScopedCheck(
       transportUnavailable: batchData.transportUnavailable,
     }),
     headSha: batchData.headRefOid,
+    ...(batchData.descriptionGhHint && { descriptionGhHint: true as const }),
     ...(lastEventAtUnix !== undefined && { lastEventAtUnix }),
     ...(knownEventFloorUnix !== undefined && { knownEventFloorUnix }),
     headRefName: unreported.headRefName,

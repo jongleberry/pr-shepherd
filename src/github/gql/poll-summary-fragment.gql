@@ -4,6 +4,7 @@ fragment PollSummaryPr on PullRequest {
   id
   number
   title
+  body
   url
   author {
     __typename

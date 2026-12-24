@@ -72,6 +72,8 @@ export interface ShepherdReport {
   nodeId: string;
   /** GitHub PR head OID from the same batch used to decide the action. */
   headSha?: string;
+  /** The PR description carries `gh`'s "if you need to wait for this pull request" hint outside a code fence. */
+  descriptionGhHint?: true;
   /**
    * Internal: the newest push, review/comment, CI completion or ready-for-review time, when all
    * are known. Anchors the ready delay; never printed.

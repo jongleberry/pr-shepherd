@@ -1,6 +1,7 @@
 import type { PollSummaryChecks, PollSummaryReview } from "../types.mts";
 import { summarizePollSummaryChecks } from "./poll-summary-checks.mts";
 import { parseBranchRules } from "./batch-parsers-rules.mts";
+import { summaryNeedsDescriptionFix } from "./description-hint.mts";
 import { rulesComplete } from "./fingerprint-fields.mts";
 import type { RawSummaryPr } from "./poll-summary-raw.mts";
 import { hasNoRelevantChecks } from "./poll-summary-unreported.mts";
@@ -66,7 +67,8 @@ export function isCurrentSummaryReady(
     (sourceChecks.inProgress ?? 0) === 0 &&
     (checks.unreportedRequired?.length ?? 0) === 0 &&
     !(checks.actionsWorkflowInProgress === true && hasNoRelevantChecks(checks)) &&
-    (review.actionable ?? 0) === 0
+    (review.actionable ?? 0) === 0 &&
+    !summaryNeedsDescriptionFix(raw)
   );
 }
 

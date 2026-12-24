@@ -84,6 +84,25 @@ describe("routePollSummary", () => {
     [{ mergeable: "UNKNOWN" }, {}, {}, {}, "wait", "pending-or-unknown"],
     [{ mergeStateStatus: "BEHIND" }, {}, {}, { merge: true }, "wait", "pending-or-unknown"],
     [{}, {}, { actionable: 1 }, {}, "triage", "review-work"],
+    [
+      { body: "hint: if you need to wait for this pull request to be reviewed" },
+      {},
+      {},
+      { merge: true },
+      "triage",
+      "description-gh-hint",
+    ],
+    [
+      {
+        body: "hint: if you need to wait for this pull request to be reviewed",
+        isInMergeQueue: true,
+      },
+      {},
+      {},
+      { merge: true },
+      "wait",
+      "already-in-merge-queue",
+    ],
     [{}, { inProgress: 1 }, { actionable: 1 }, {}, "triage", "review-work"],
     [
       { isInMergeQueue: true },

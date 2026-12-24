@@ -17,7 +17,7 @@ flowchart TD
   UR -->|yes| E1(["escalate: required-checks-unreported"])
   UR -->|no| AW{"3. actionable work<br/>(not deferred while queued)?"}
   AW -->|yes| FIX(["triage<br/>(or escalate from handleTriage)"])
-  AW -->|no| URR{"unreported-required repair<br/>or stale stack ancestry?"}
+  AW -->|no| URR{"unreported-required repair,<br/>gh hint in the description,<br/>or stale stack ancestry?"}
   URR -->|yes| FIX
   URR -->|no| AM{"4. auto-merge / queue active,<br/>or current queue removal?"}
   AM -->|active| W1(["wait (+ deferredWork)"])
@@ -196,7 +196,7 @@ Exit codes `0`/`10`–`15` report one-PR state; see [exit-codes.md](exit-codes.m
 | 1.5   | `state === 'CLOSED'`                                                                                                                        | `cancel`                                           | 14        |
 | 2     | Open PR, this login holds a pending review (GraphQL count > 0); pre-empts every row below ([escalations.md](escalations.md#pending-review)) | `escalate` (`pending-review`)                      | 13        |
 | 3     | Required contexts still unreported after one close/reopen, nothing running                                                                  | `escalate` (`required-checks-unreported`)          | 13        |
-| 3     | `hasActionableWork`, unreported-required repair, or stale stack ancestry                                                                    | `triage`                                           | 12        |
+| 3     | `hasActionableWork`, unreported-required repair, `gh` hint in the PR description, or stale stack ancestry                                   | `triage`                                           | 12        |
 | 3     | Only checks without autonomous follow-up, first tick for this head and check set                                                            | `triage` (one investigation tick)                  | 12        |
 | 3     | Same checks unchanged after that tick, or any `ACTION_REQUIRED` check                                                                       | `escalate` (`check-follow-up-unavailable`)         | 13        |
 | 3     | Same thread remains after `iterate.triage-attempts-per-thread` returned `TRIAGE` results                                                    | `escalate` (`triage-thrash`) with pending commands | 13        |

@@ -16,6 +16,7 @@ import { restLatestReviews, restPendingReviews } from "./rest-review-read.mts";
 import type { RestSnapshotContext } from "./rest-snapshot-context.mts";
 import { readRestTimeline, restEventTimes } from "./rest-event-times.mts";
 import { headFreshAtUnix } from "./head-freshness.mts";
+import { hasGhHint } from "./description-hint.mts";
 import { REST_BATCH_UNAVAILABLE } from "./rest-batch-unavailable.mts";
 
 export async function readRestSnapshot(
@@ -64,6 +65,7 @@ export async function readRestSnapshot(
   });
   const data: BatchPrData = {
     nodeId: pull.node_id,
+    ...(hasGhHint(pull.body) && { descriptionGhHint: true as const }),
     ...(freshAtUnix !== undefined && { headFreshAtUnix: freshAtUnix }),
     ...(readEventTimes &&
       restEventTimes({

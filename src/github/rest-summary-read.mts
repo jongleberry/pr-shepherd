@@ -27,6 +27,7 @@ export function restSummary(
   return {
     number: pull.number,
     title: pull.title,
+    body: pull.body,
     url: pull.html_url,
     author: pull.user,
     state: data.state,

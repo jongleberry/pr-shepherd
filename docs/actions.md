@@ -622,6 +622,7 @@ Actionable work exists. Whether it needs code edits or only resolution is up to 
 - Unseen check-run annotations on non-passing checks.
 - Merge conflicts (`mergeStatus.status === "CONFLICTS"`).
 - A verified stale native-stack boundary for this PR.
+- `gh`'s own hint text in the PR description (see [PR description](#pr-description)).
 - Pending review summary or superseded-approval IDs to minimize (once all inline items of each review are resolved).
 
 Eligible `COMMENTED` and already-`DISMISSED` review summaries (as well as eligible superseded `APPROVED` reviews under `iterate.minimize-superseded-approvals`, or all eligible `APPROVED` reviews under `iterate.minimize-approvals`) are never minimized automatically in-process by iterate once their inline items resolve; instead, they route through `triage` with a separate `dismissReviewsCommand` so the agent dismisses and/or hides each resolved review explicitly.
@@ -767,6 +768,16 @@ Without `--merge`, report the failure without enqueueing; a stack acknowledgment
 - Failing checks and merge conflicts keep their existing paths.
 - Text prints `**unreported required**`, `**behind**` when the PR base compare is behind, and `**trunk behind**` when the trunk compare is behind. JSON uses `unreportedRequiredChecks`, `baseBehindBy`, and `trunkBehindBy`, omitted when empty.
 - A `stack` summary starts a one-PR session (`unreported-required-checks`) instead of idling in `pending-or-unknown`.
+
+### PR description
+
+`gh` prints `hint: if you need to wait for this pull request …` (or `… the checks of this pull request …`) on stderr. A script that saves stderr into a body file puts it in the PR description, and a squash merge can copy it into the commit message.
+
+- When a description line starts with that hint outside a code fence, `TRIAGE` leads with one step that removes it. The step comes before the ready countdown, `MARK_READY`, and `MERGE`, and also shows while CI runs. Other `TRIAGE` work keeps its own steps after it.
+- Shepherd never edits the description. The step prints the read and write commands: `gh pr view` and `gh pr edit`, or `gh api` in REST mode.
+- It is skipped while the PR is in the merge queue, and when GitHub reports `viewerCanUpdate: false`, because that login cannot edit the description.
+- It has no escalation trigger of its own. Like any other unchanged `TRIAGE`, one left undone reaches the [stall timeout](escalations.md#stall-timeout).
+- Multi-PR and `stack` summaries route the PR to a one-PR session with reason `description-gh-hint`, and a READY receipt does not count while the hint is there.
 
 ### Review routing
 
