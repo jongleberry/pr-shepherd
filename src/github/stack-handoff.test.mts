@@ -132,6 +132,15 @@ describe("batchResponseFromSummary", () => {
     expect(built.viewerPendingReviews).toEqual({ totalCount: 1 });
   });
 
+  it("carries the description into the handoff, so a routed layer's first tick sees the gh hint", () => {
+    const model = stackModel();
+    const source = sourceOf(model);
+    const layer = source.layers[0]!;
+    layer.body = "hint: if you need to wait for this pull request to be reviewed";
+    const built = batchResponseFromSummary(layer, source, runsOf(model))!.repository!.pullRequest!;
+    expect(built.body).toBe(layer.body);
+  });
+
   it("drops a check run's workflow when the summary has none", () => {
     const model = stackModel();
     const source = sourceOf(model);

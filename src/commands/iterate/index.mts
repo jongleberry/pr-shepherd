@@ -38,6 +38,10 @@ import {
 import { withStackBoundary } from "./stack-boundary.mts";
 import { findStaleNativeStackAncestry } from "./stale-ancestry.mts";
 import { annotateBlockedWait, resolveCheckBlockerGate } from "./check-blocker-gate.mts";
+import {
+  buildDescriptionFixInstruction,
+  reportNeedsDescriptionFix,
+} from "../../github/description-hint.mts";
 import { buildUnreportedFixResult, planUnreportedRequired } from "./unreported-required.mts";
 import { createCheckExecutionContext } from "../check-execution-context.mts";
 import { reportReadinessGaps } from "./report-gaps.mts";
@@ -52,7 +56,11 @@ export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> 
     withStackBoundary(opts.prNumber, opts.stackLayers, async () => {
       const tick: IterateTick = {};
       const result = attachShowStep(
-        await attachEditedComments(await runIterateCore(opts, tick), tick, opts),
+        await attachEditedComments(
+          attachDescriptionFix(await runIterateCore(opts, tick), tick),
+          tick,
+          opts,
+        ),
       );
       const noticed = await attachHeldReviewNotice(
         result,
@@ -68,6 +76,15 @@ export function runIterate(opts: IterateCommandOptions): Promise<IterateResult> 
 
 interface IterateTick {
   report?: ShepherdReport;
+}
+
+// Precedes the other triage work, so the description is fixed whatever else the tick asks for.
+function attachDescriptionFix(result: IterateResult, tick: IterateTick): IterateResult {
+  if (result.action !== "triage" || !tick.report || !reportNeedsDescriptionFix(tick.report))
+    return result;
+  const step = buildDescriptionFixInstruction(result.repo, result.pr);
+  const instructions = [step, ...result.triage.instructions];
+  return { ...result, triage: { ...result.triage, instructions } };
 }
 
 // Edited PR comments are not readiness work. Hold them while the PR waits or counts down, and show
@@ -223,6 +240,8 @@ async function runIterateCore(
     (config.iterate["minimize-approvals"] && surfacedApprovals.length > 0);
   const hasActionableWork = hasReadinessWork || report.comments.firstLook.length > 0;
 
+  const needsDescriptionFix = reportNeedsDescriptionFix(report);
+
   const activeMerge = Boolean(
     opts.merge &&
     (report.mergeQueue?.inQueue ||
@@ -240,12 +259,13 @@ async function runIterateCore(
     report.status === "READY" &&
     !report.mergeStatus.isDraft &&
     !hasReadinessWork &&
+    !needsDescriptionFix &&
     !activeMerge &&
     staleAncestry === null;
   const receiptCurrent = await revalidateReadyReceipt(
     receiptKey,
     report,
-    hasReadinessWork,
+    hasReadinessWork || needsDescriptionFix,
     checkContext,
   );
   const headSha = report.headSha ?? "unknown";
@@ -277,7 +297,7 @@ async function runIterateCore(
     base,
     stateKey: stallKey,
     headSha,
-    otherAutonomousWork: hasActionableWork || staleAncestry !== null,
+    otherAutonomousWork: hasActionableWork || needsDescriptionFix || staleAncestry !== null,
     persistState: opts.persistSeen !== false,
   });
   if (unreportedPlan.escalate) return unreportedPlan.escalate;
@@ -371,22 +391,26 @@ async function runIterateCore(
     );
   }
 
-  const mergeStateResult = await handleActiveMergeState({
-    enabled: opts.merge,
-    active: activeMerge,
-    base,
-    report,
-    stallKey,
-    reviewSummaryIds,
-    firstLookSummaries,
-    editedSummaries,
-    surfacedApprovals,
-    minimizeApprovals: config.iterate["minimize-approvals"],
-    persistState: opts.persistSeen !== false,
-  });
+  // Auto-merge can land the PR while it waits, so the description is fixed before that wait.
+  const fixBeforeAutoMerge = needsDescriptionFix && activeMerge;
+  const mergeStateResult = fixBeforeAutoMerge
+    ? null
+    : await handleActiveMergeState({
+        enabled: opts.merge,
+        active: activeMerge,
+        base,
+        report,
+        stallKey,
+        reviewSummaryIds,
+        firstLookSummaries,
+        editedSummaries,
+        surfacedApprovals,
+        minimizeApprovals: config.iterate["minimize-approvals"],
+        persistState: opts.persistSeen !== false,
+      });
   if (mergeStateResult) return annotateBlockedWait(mergeStateResult, blockerGate);
 
-  if (staleAncestry) {
+  if (staleAncestry && !fixBeforeAutoMerge) {
     return handleTriage({
       base,
       report: reportForWork,
@@ -408,6 +432,25 @@ async function runIterateCore(
       repairInstructions: [...unreportedRepair, ...staleAncestry.instructions],
       ruleAutoResolveThreadIds: report.threads.ruleAutoResolveIds,
     });
+  }
+
+  if (needsDescriptionFix) {
+    // `attachDescriptionFix` adds the step itself.
+    return annotateBlockedWait(
+      await applyStallGuard(
+        stallKey,
+        stallTimeoutSeconds,
+        headSha,
+        base,
+        prNumber,
+        buildUnreportedFixResult(base, report, []),
+        reportForWork,
+        reviewSummaryIds,
+        opts.stallDeadlineSink,
+        opts.persistSeen !== false,
+      ),
+      blockerGate,
+    );
   }
 
   const canMarkReady =

@@ -268,6 +268,8 @@ export interface BatchPrData extends BatchPrMergeFields {
   mergeStateStatus: MergeStateStatus;
   reviewDecision: ReviewDecision;
   headRefOid: string;
+  /** The PR description carries `gh`'s "if you need to wait for this pull request" hint outside a code fence. */
+  descriptionGhHint?: true;
   /**
    * Earliest pull_request check-suite time on the head commit. Omitted when
    * that signal is unavailable; queue-removal freshness then uses committer time.

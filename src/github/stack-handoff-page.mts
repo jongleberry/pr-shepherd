@@ -161,6 +161,7 @@ export function batchResponseFromSummary(
     id: layer.id!,
     number: layer.number,
     updatedAt: layer.updatedAt,
+    body: layer.body,
     state: layer.state,
     isDraft: layer.isDraft,
     viewerDidAuthor: layer.viewerDidAuthor === true,

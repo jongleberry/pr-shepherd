@@ -21,6 +21,7 @@ import { restThreadRoots } from "./rest-thread-roots.mts";
 export const REST_BATCH_KEYS = new Set([
   "headFreshAtUnix",
   "nodeId",
+  "descriptionGhHint",
   "viewerLogin",
   "number",
   "state",

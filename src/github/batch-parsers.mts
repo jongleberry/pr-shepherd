@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { hasGhHint } from "./description-hint.mts";
 import type {
   BatchPrData,
   PrComment,
@@ -235,6 +236,7 @@ export function parseRawPr(
     mergeStateStatus: raw.mergeStateStatus as BatchPrData["mergeStateStatus"],
     reviewDecision: (raw.reviewDecision ?? null) as BatchPrData["reviewDecision"],
     headRefOid: raw.headRefOid,
+    ...(hasGhHint(raw.body) && { descriptionGhHint: true as const }),
     ...(headPushedAtUnix !== undefined && { headPushedAtUnix }),
     ...(freshAtUnix !== undefined && { headFreshAtUnix: freshAtUnix }),
     ...(raw.headRefForcePushes?.nodes[0] && {

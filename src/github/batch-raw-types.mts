@@ -23,6 +23,7 @@ export interface RawPr extends RawPrMergeFields {
   number: number;
   createdAt?: string;
   updatedAt?: string;
+  body?: string | null;
   state: string;
   isDraft: boolean;
   viewerDidAuthor: boolean;

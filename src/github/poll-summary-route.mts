@@ -11,6 +11,7 @@ import { hasNoRelevantChecks } from "./poll-summary-unreported.mts";
 import { isKnownMergeStateStatus, transportReadinessGaps } from "./transport-evidence.mts";
 import { parseAutoMergeRequest, parseBranchRules } from "./batch-parsers-rules.mts";
 import { canGenerateGithubMutation } from "./mutation-policy.mts";
+import { summaryNeedsDescriptionFix } from "./description-hint.mts";
 import { getGithubTransport, isCcrTransport } from "./transport.mts";
 
 export function routePollSummary(
@@ -33,6 +34,9 @@ export function routePollSummary(
       return { action: "wait", reasons: ["review-work-deferred-while-queued"] };
     }
     return { action: "triage", reasons: ["review-work"] };
+  }
+  if (summaryNeedsDescriptionFix(raw)) {
+    return { action: "triage", reasons: ["description-gh-hint"] };
   }
   if (
     (checks.unreportedRequired?.length ?? 0) > 0 &&
