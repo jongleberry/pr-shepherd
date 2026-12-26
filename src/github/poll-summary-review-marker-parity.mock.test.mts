@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RawSummaryPr } from "./poll-summary-raw.mts";
 import type { ReviewThread } from "../types.mts";
 import { addPrShepherdMarker } from "../comments/marker.mts";
+import type { SeenMarker } from "../state/seen-comments.mts";
 import { classifyThreadVisibility } from "../comments/thread-visibility.mts";
 
 vi.mock("../classify/loader.mts", () => ({ loadClassifyRules: vi.fn().mockResolvedValue([]) }));
@@ -102,6 +103,21 @@ describe("compact review certification and terminal Shepherd replies", () => {
     expect(await summarizePollSummaryReview(raw, new Map(), true)).toEqual({
       threads: 1,
       actionable: 1,
+      incomplete: true,
+    });
+  });
+
+  it("counts a long ended thread as settled once the full check has read it", async () => {
+    const window = ["Please fix this", "Which case?", "The empty one", "Looking", "Any update?"];
+    const { full } = snapshot(true, [...window, replied[1]!]);
+    const { raw } = snapshot(true, window, true);
+    const visibility = classifyThreadVisibility([full], new Map());
+    expect(visibility.firstLookThreads).toEqual([]);
+    const seen = new Map<string, SeenMarker>(
+      visibility.toMarkSeen.map((thread) => [thread.id, { id: thread.id, seenAt: 1 }]),
+    );
+    expect(await summarizePollSummaryReview(raw, seen, true)).toEqual({
+      threads: 1,
       incomplete: true,
     });
   });

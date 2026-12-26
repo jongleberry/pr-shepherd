@@ -153,13 +153,19 @@ export function classifyThreadVisibility(
   ];
 
   const seenMarkerIds = new Set<string>();
-  const toMarkSeen = [...activeThreads, ...resolutionOnlyThreads, ...firstLookThreads].filter(
-    (thread) => {
-      if (seenMarkerIds.has(thread.id)) return false;
-      seenMarkerIds.add(thread.id);
-      return true;
-    },
-  );
+  // Never displayed, but recorded: the compact summary cannot see the last comment of a long
+  // thread, so only a marker tells it this full read already settled the thread.
+  const settledThreads = threads.filter((t) => t.isResolved === true && threadEndedByShepherd(t));
+  const toMarkSeen = [
+    ...activeThreads,
+    ...resolutionOnlyThreads,
+    ...firstLookThreads,
+    ...settledThreads,
+  ].filter((thread) => {
+    if (seenMarkerIds.has(thread.id)) return false;
+    seenMarkerIds.add(thread.id);
+    return true;
+  });
 
   return { activeThreads, resolutionOnlyThreads, firstLookThreads, toMarkSeen };
 }
