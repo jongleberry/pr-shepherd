@@ -75,6 +75,7 @@ import { shouldMinimizeAuthor } from "../comments/minimize-policy.mts";
 import { applySuppressedRuleAutoResolve } from "./rule-auto-resolve.mts";
 import { applyReviewOutputBudget } from "./check-review-budget.mts";
 import { markReviewInlineThreadMarkers } from "../comments/review-thread-markers.mts";
+import { markThreadCommentCounts } from "../comments/thread-count-markers.mts";
 import {
   isConfiguredBotAuthor,
   isHumanAuthor,
@@ -770,6 +771,7 @@ async function runScopedCheck(
         .filter((r) => partition.suppressedChangesRequestedIds.has(r.id))
         .map((r) => markSeen(stateKey, r.id, r.body)),
     ]);
+    await markThreadCommentCounts(stateKey, reviewThreads, batchData.reviewThreads);
     await markReviewInlineThreadMarkers(stateKey, batchData.reviewThreads, [
       ...batchData.changesRequestedReviews.map((review) => review.id),
       ...batchData.reviewSummaries.map((review) => review.id),

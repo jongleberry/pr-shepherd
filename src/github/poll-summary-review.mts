@@ -3,7 +3,7 @@ import { loadClassifyRules } from "../classify/loader.mts";
 import type { ClassifyAction } from "../classify/types.mts";
 import { loadConfig } from "../config/load.mts";
 import { getEffectiveCwd } from "../execution-context.mts";
-import { classifyItem, type SeenMarker } from "../state/seen-comments.mts";
+import { classifyItem, sawAllThreadComments, type SeenMarker } from "../state/seen-comments.mts";
 import { threadEndedByShepherd } from "../comments/marker.mts";
 import { threadTranscriptBodies } from "../threads/transcript.mts";
 import type { PollSummaryReview, PollSummaryRuleAutoResolve } from "../types.mts";
@@ -152,9 +152,13 @@ export async function evaluatePollSummaryReview(
       continue;
     }
     // The marker hashes the full transcript, which a window never reproduces. A long resolved
-    // thread is seen once any marker exists; any other long thread cannot prove it was seen.
+    // thread is seen while its marker covers every comment GitHub counts; any other long thread
+    // cannot prove it was seen.
     const unseen = truncated
-      ? !(thread.isResolved === true && seen.has(thread.id))
+      ? !(
+          thread.isResolved === true &&
+          sawAllThreadComments(seen.get(thread.id), thread.comments.totalCount)
+        )
       : classifyItem(thread.id, transcript, seen) !== "unchanged";
     if (
       (thread.isResolved === false && (repeating.has(thread.id) || unseen)) ||

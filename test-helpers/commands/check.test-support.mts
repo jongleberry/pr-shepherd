@@ -35,6 +35,7 @@ vi.mock("../../src/state/seen-comments.mts", async (importOriginal) => {
     ...actual,
     loadSeenMap: vi.fn().mockResolvedValue(new Map()),
     markSeen: vi.fn().mockResolvedValue(undefined),
+    markCommentCount: vi.fn().mockResolvedValue(undefined),
     markReviewInlineThreads: vi.fn().mockResolvedValue(undefined),
     markReviewUnresolvedThreads: vi.fn().mockResolvedValue(undefined),
     pruneResolvedReviewThreads: vi.fn().mockResolvedValue(undefined),

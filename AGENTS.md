@@ -130,6 +130,8 @@ The JSON payload is
 `{ "seenAt": <unix>, "bodyHash": "<16-hex-chars>", "id": "<id>" }` (SHA-256 of the item's
 body, truncated); the schema is intentionally open so future fields
 (classification, agent-reply, etc.) can be added without breaking readers.
+A thread marker may also hold `commentCount`, which the compact summary compares
+with GitHub's count because it cannot hash a long thread.
 Do not adopt formats that lock the schema (empty touch files, a single
 shared list).
 
