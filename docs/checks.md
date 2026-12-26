@@ -59,7 +59,7 @@ An evicted run can also leave a check that is not `CANCELLED`: an aggregate job 
 
 Checks are grouped by workflow: the Actions workflow `databaseId` (`workflowId`), falling back to `workflowName` for the run-ID rules. Every rule needs the same workflow, event, scope, and commit.
 
-A `failing` check with any conclusion becomes `superseded` when a run with a strictly greater numeric `runId` gives either form of evidence:
+A `failing` PR-head check with any conclusion becomes `superseded` when a run with a strictly greater numeric `runId` gives either form of evidence:
 
 | Evidence              | Requirements                                                                                                                                                                                                                                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,6 +77,7 @@ The later-success rule covers duplicated triggers whose run IDs were allocated o
 
 Limits:
 
+- On a merge-queue commit only `CANCELLED` checks are reclassified: recovery after an ejection reads the other failures as its evidence.
 - An older `FAILURE`, `TIMED_OUT`, or other non-cancelled conclusion is never masked by a newer run that finished without a verdict for that check (for example under path filtering).
 - Without either form of evidence a cancelled check stays `failing`, including a greatest-ID cancellation. Shepherd then recommends an authorized rerun or returns `ESCALATE` when no autonomous follow-up remains.
 - Checks with no workflow identity (`workflowId` and `workflowName` both absent) or no numeric `runId` never participate as either side. That covers external `StatusContext` checks and Stage 0 `STARTUP_FAILURE` synthetics.

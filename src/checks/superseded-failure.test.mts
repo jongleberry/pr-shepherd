@@ -67,6 +67,16 @@ describe("failed checks replaced by a newer run (#1026)", () => {
     expect(category([oldGate, check(override)])).toBe("failing");
   });
 
+  it.each(["FAILURE", "ACTION_REQUIRED"] as const)(
+    "keeps %s on a merge-queue commit as ejection evidence",
+    (conclusion) => {
+      const queue = { scope: "merge_group", commitOid: "queue" } as const;
+      expect(category([check({ ...queue, runId: "100", conclusion }), check(queue)])).toBe(
+        "failing",
+      );
+    },
+  );
+
   it("does not lose the failure behind a cancelled run that a third run supersedes", () => {
     const classified = classifyChecks([
       oldGate,
@@ -86,6 +96,12 @@ describe("gate of a cancelled run before the newer gate exists (#1026)", () => {
       expect(getCiVerdict(classifyChecks(checks)).anyInProgress).toBe(true);
     },
   );
+
+  it("waits for a required cancelled check the newer run has not created yet", () => {
+    const checks = [oldLint, check({ ...running, name: "unit" })];
+    expect(category(checks, ["lint"])).toBe("superseded");
+    expect(category([oldLint, check({ name: "unit" })], ["lint"])).toBe("failing");
+  });
 
   it("counts the failure again when the newer run ends without the gate", () => {
     expect(category([oldGate, oldLint, check({ name: "unit" })])).toBe("failing");

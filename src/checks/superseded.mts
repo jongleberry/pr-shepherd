@@ -42,9 +42,10 @@ function validTimes(check: CheckRun, requireOrdered = true): boolean {
  *
  * The lower-ID form never covers a required context: GitHub's required gate reads the
  * latest (highest-ID) run, so that cancellation still fails it (github/gh-stack#466).
- * Neither does a newer run that lacks the context, for the same reason.
+ * Neither does a finished newer run that lacks the context, for the same reason.
  *
- * For any other failing conclusion the only evidence is `isFailureReplaced`.
+ * On the PR head, `isFailureReplaced` applies first, to every failing conclusion including
+ * `CANCELLED` and to required contexts. It is the only evidence for a check that is not `CANCELLED`.
  */
 export function buildSupersededIndices(
   checks: ClassifiedCheck[],
@@ -67,14 +68,15 @@ export function buildSupersededIndices(
     const group = groupKeyOf(failed);
     const runId = runIds[index];
     if (group === undefined || runId === undefined) return;
-    if (isFailureReplaced(checks, runIds, failed, group, runId)) {
+    // Merge-queue failures stay: recovery after an ejection reads them as its evidence.
+    if (failed.scope !== "merge_group" && isFailureReplaced(checks, runIds, failed, group, runId)) {
       superseded.add(index);
       return;
     }
     if (failed.conclusion !== "CANCELLED") return;
     const isRequired = required.has(failed.name.trim());
     if (maxRunIdByGroup.get(group)! > runId) {
-      // A required context is covered only by a newer run of the same context.
+      // Once the newer run has finished, it covers a required context only with that same context.
       if (!isRequired || hasNewerSameName(checks, runIds, failed, group, runId))
         superseded.add(index);
       return;
