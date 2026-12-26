@@ -75,6 +75,7 @@ import { shouldMinimizeAuthor } from "../comments/minimize-policy.mts";
 import { applySuppressedRuleAutoResolve } from "./rule-auto-resolve.mts";
 import { applyReviewOutputBudget } from "./check-review-budget.mts";
 import { markReviewInlineThreadMarkers } from "../comments/review-thread-markers.mts";
+import { markThreadCommentCounts } from "../comments/thread-count-markers.mts";
 import {
   isConfiguredBotAuthor,
   isHumanAuthor,
@@ -776,6 +777,8 @@ async function runScopedCheck(
       ...batchData.approvedReviews.map((review) => review.id),
     ]);
   }
+  // Idle poll ticks never persist seen markers, yet the compact summary waits on these counts.
+  await markThreadCommentCounts(stateKey, reviewThreads, batchData.reviewThreads);
   const authorizedPartition: BatchPartition = {
     ...partition,
     ruleAutoResolveThreadIds: partition.ruleAutoResolveThreadIds.filter((id) => {

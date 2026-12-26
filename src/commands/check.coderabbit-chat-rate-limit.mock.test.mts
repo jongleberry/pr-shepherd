@@ -9,7 +9,7 @@ import {
 } from "../../test-helpers/commands/check.test-support.mts";
 import { fixture } from "../../test-helpers/standard-rule-variants.mts";
 import { addPrShepherdMarker } from "../comments/marker.mts";
-import { hashBody } from "../state/seen-comments.mts";
+import { hashBody, markCommentCount } from "../state/seen-comments.mts";
 import { threadTranscriptBodies } from "../threads/transcript.mts";
 import type { ReviewThreadComment } from "../types.mts";
 import { runCheck } from "./check.mts";
@@ -143,10 +143,13 @@ describe("runCheck — CodeRabbit chat rate-limit reply on review threads", () =
     );
     mockFetchPrBatch.mockResolvedValue({ data: makeBatchData({ reviewThreads: [thread] }) });
 
-    const report = await runCheck(BASE_OPTS);
+    // An idle poll session only runs ticks that write no seen markers.
+    const report = await runCheck({ ...BASE_OPTS, persistSeen: false });
 
     expect(report.threads.firstLook).toEqual([]);
     expect(report.status).toBe("READY");
+    // The hidden notice counts, or the compact summary would report it as an unread reply forever.
+    expect(markCommentCount).toHaveBeenCalledExactlyOnceWith(expect.any(Object), thread.id, 3);
   });
 
   it("keeps an unresolved thread actionable while stripping only the rate-limit reply", async () => {

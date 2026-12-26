@@ -19,7 +19,7 @@ Shepherd's query shapes:
 | Author `{ login }`, query-root `viewer { login }` | Objects, not connections; under 1 point at 10 PRs                                                                                                             |
 | Mutations                                         | Cannot select `rateLimit.cost`; counted as `unmeasuredRequestCount`. Secondary limits bill a mutation at 5 points, separate from the hourly budget            |
 
-A summary thread with more than five comments is incomplete and differs from its full-transcript seen marker, so it counts as actionable unless a classification rule suppresses it; the rule sees the real root.
+A summary thread with more than five comments is incomplete, so its text cannot be compared with its full-transcript seen marker. It counts as actionable unless a classification rule suppresses it (the rule sees the real root), or it is resolved and has a seen marker that covers its current comment count ([rules](actions.md#aggregate-commands-multi-pr-and-stack)).
 
 ## Measured query costs
 

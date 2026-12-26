@@ -124,6 +124,20 @@ export async function markSeen(key: StateKey, id: string, body: string): Promise
   await writeSeenMarker(key, id, { bodyHash: hashBody(body) });
 }
 
+/** Store a review thread's comment count beside its hash; see `sawAllThreadComments`. */
+export async function markCommentCount(key: StateKey, id: string, count: number): Promise<void> {
+  await writeSeenMarker(key, id, { commentCount: count });
+}
+
+/**
+ * Whether a marker covers every comment of a thread whose full transcript is not at hand. A marker
+ * without a count predates counting and is treated as covering them, until a full read records one.
+ */
+export function sawAllThreadComments(marker: SeenMarker | undefined, totalCount: number): boolean {
+  if (marker === undefined) return false;
+  return typeof marker.commentCount !== "number" || totalCount <= marker.commentCount;
+}
+
 /** A definite permission denial suppresses generated retries until the feedback changes. */
 export async function markMutationDenied(key: StateKey, id: string, body?: string): Promise<void> {
   let bodyHash: unknown = body === undefined ? undefined : hashBody(body);
