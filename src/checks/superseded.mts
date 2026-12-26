@@ -1,6 +1,6 @@
-/** Identify cancelled checks covered by another run on the same commit and event. */
+/** Identify failing checks covered by another run on the same commit and event. */
 
-import type { CheckRun } from "../types.mts";
+import type { CheckRun, ClassifiedCheck } from "../types.mts";
 
 /** Prefer the stable workflow ID; retain the name fallback for the older-run rule. */
 function workflowKeyOf(check: CheckRun): string | undefined {
@@ -43,9 +43,11 @@ function validTimes(check: CheckRun, requireOrdered = true): boolean {
  * The lower-ID form never covers a required context: GitHub's required gate reads the
  * latest (highest-ID) run, so that cancellation still fails it (github/gh-stack#466).
  * Neither does a newer run that lacks the context, for the same reason.
+ *
+ * For any other failing conclusion the only evidence is `isFailureReplaced`.
  */
 export function buildSupersededIndices(
-  checks: CheckRun[],
+  checks: ClassifiedCheck[],
   requiredContexts: readonly string[] = [],
 ): Set<number> {
   const required = new Set(requiredContexts.map((context) => context.trim()));
@@ -60,25 +62,30 @@ export function buildSupersededIndices(
   });
 
   const superseded = new Set<number>();
-  checks.forEach((cancelled, index) => {
-    if (cancelled.conclusion !== "CANCELLED") return;
-    const group = groupKeyOf(cancelled);
+  checks.forEach((failed, index) => {
+    if (failed.category !== "failing") return;
+    const group = groupKeyOf(failed);
     const runId = runIds[index];
     if (group === undefined || runId === undefined) return;
-    const isRequired = required.has(cancelled.name.trim());
+    if (isFailureReplaced(checks, runIds, failed, group, runId)) {
+      superseded.add(index);
+      return;
+    }
+    if (failed.conclusion !== "CANCELLED") return;
+    const isRequired = required.has(failed.name.trim());
     if (maxRunIdByGroup.get(group)! > runId) {
       // A required context is covered only by a newer run of the same context.
-      if (!isRequired || hasNewerSameName(checks, runIds, cancelled, group, runId))
+      if (!isRequired || hasNewerSameName(checks, runIds, failed, group, runId))
         superseded.add(index);
       return;
     }
 
     if (
       isRequired ||
-      cancelled.status !== "COMPLETED" ||
-      !cancelled.workflowId ||
-      cancelled.event === null ||
-      !validTimes(cancelled, false)
+      failed.status !== "COMPLETED" ||
+      !failed.workflowId ||
+      failed.event === null ||
+      !validTimes(failed, false)
     )
       return;
     const covered = checks.some((success, candidateIndex) => {
@@ -88,19 +95,56 @@ export function buildSupersededIndices(
         candidateRunId < runId &&
         success.status === "COMPLETED" &&
         success.conclusion === "SUCCESS" &&
-        success.workflowId === cancelled.workflowId &&
-        success.event === cancelled.event &&
-        success.scope === cancelled.scope &&
-        success.commitOid === cancelled.commitOid &&
-        success.name === cancelled.name &&
+        success.workflowId === failed.workflowId &&
+        success.event === failed.event &&
+        success.scope === failed.scope &&
+        success.commitOid === failed.commitOid &&
+        success.name === failed.name &&
         validTimes(success) &&
-        success.startedAtUnix! > cancelled.startedAtUnix! &&
-        success.completedAtUnix! > cancelled.completedAtUnix!
+        success.startedAtUnix! > failed.startedAtUnix! &&
+        success.completedAtUnix! > failed.completedAtUnix!
       );
     });
     if (covered) superseded.add(index);
   });
   return superseded;
+}
+
+/**
+ * Whether a newer run of the same workflow replaces a failing check, whatever its conclusion:
+ * - the newer run has the same check with a verdict of its own, or still running. A skipped,
+ *   ignored or cancelled one says nothing about the failure, so it does not count.
+ * - or the failing check's own run was cancelled and the newer run is still going. GitHub creates
+ *   the check of a job with `needs` only once those jobs finish, so an `if: always()` gate is
+ *   absent until then. The running check keeps the PR waiting; if the newer run ends without the
+ *   gate, the failure counts again.
+ */
+function isFailureReplaced(
+  checks: ClassifiedCheck[],
+  runIds: (number | undefined)[],
+  failed: ClassifiedCheck,
+  group: string,
+  runId: number,
+): boolean {
+  const name = failed.name.trim();
+  const newer = checks.filter(
+    (check, index) =>
+      runIds[index] !== undefined && runIds[index] > runId && groupKeyOf(check) === group,
+  );
+  const hasVerdict = newer.some(
+    (check) =>
+      check.name.trim() === name &&
+      check.conclusion !== "CANCELLED" &&
+      ["passed", "failing", "in_progress"].includes(check.category),
+  );
+  if (hasVerdict) return true;
+  return (
+    newer.some((check) => check.category === "in_progress") &&
+    checks.some(
+      (check, index) =>
+        check.conclusion === "CANCELLED" && runIds[index] === runId && groupKeyOf(check) === group,
+    )
+  );
 }
 
 function hasNewerSameName(

@@ -106,7 +106,7 @@ export interface ShepherdReport {
     filteredNames: string[];
     blockedByFilteredCheck: boolean;
     ignoredNames?: string[]; // Suppressed by checks.ignore config; omitted when empty.
-    supersededNames?: string[]; // CANCELLED, superseded by a newer same-workflow run; omitted when empty.
+    supersededNames?: string[]; // Failing, superseded by another same-workflow run; omitted when empty.
   };
   threads: {
     actionable: ReviewThread[];

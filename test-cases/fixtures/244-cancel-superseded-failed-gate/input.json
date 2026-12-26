@@ -1,0 +1,52 @@
+{
+  "batchData": {
+    "checks": [
+      {
+        "name": "lint",
+        "status": "COMPLETED",
+        "conclusion": "CANCELLED",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/100/jobs/1",
+        "runId": "100",
+        "workflowId": "1",
+        "workflowName": "Tests"
+      },
+      {
+        "name": "Tests Gate",
+        "status": "COMPLETED",
+        "conclusion": "FAILURE",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/100/jobs/2",
+        "runId": "100",
+        "workflowId": "1",
+        "workflowName": "Tests"
+      },
+      {
+        "name": "lint",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/200/jobs/3",
+        "runId": "200",
+        "workflowId": "1",
+        "workflowName": "Tests"
+      },
+      {
+        "name": "Tests Gate",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "event": "pull_request",
+        "detailsUrl": "https://github.com/owner/repo/actions/runs/200/jobs/4",
+        "runId": "200",
+        "workflowId": "1",
+        "workflowName": "Tests"
+      }
+    ]
+  },
+  "readyDelayState": {
+    "isReady": true,
+    "shouldCancel": true,
+    "remainingSeconds": 0
+  },
+  "expectedExitCode": 0
+}

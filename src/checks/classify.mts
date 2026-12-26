@@ -9,10 +9,9 @@
  *      pass/fail tally. Report them as "skipped" for transparency but don't block on them.
  *   3. A check that is not `COMPLETED` while its check suite is `COMPLETED` is stuck and
  *      classifies as `failing`.
- *   4. Reclassify `CANCELLED` checks as "superseded" (non-blocking) when a newer
- *      run of the same workflow exists on the same commit and event, or when an
- *      exact matching check from a lower-ID run started and succeeded later.
- *      GitHub can start jobs out of workflow-run creation order.
+ *   4. Reclassify failing checks as "superseded" (non-blocking) when a newer run of
+ *      the same workflow, commit and event replaces them. `CANCELLED` checks need
+ *      less evidence than other conclusions; see `superseded.mts`.
  */
 
 import type { CheckRun, ClassifiedCheck } from "../types.mts";
@@ -38,18 +37,16 @@ export function classifyChecks(
   const isIgnored = buildMatcher(config.checks.ignore ?? []);
   const isProtected = buildMatcher(config.checks["never-ignore"] ?? []);
   const protectedRunIds = buildProtectedRunIds(checks, isProtected);
-  const supersededIndices = buildSupersededIndices(checks, opts.requiredContexts);
-  return checks.map((c, index) => {
+  const classified = checks.map((c): ClassifiedCheck => {
     if (isIgnored(c.name) && !isProtectedCheck(c, protectedRunIds)) {
       return { ...c, category: "ignored" as const };
     }
-    const classified = classify(c, relevantEvents);
-    // Only override a failing CANCELLED check, never filtered/skipped/passed classifications.
-    if (classified.category === "failing" && supersededIndices.has(index)) {
-      return { ...classified, category: "superseded" as const };
-    }
-    return classified;
+    return classify(c, relevantEvents);
   });
+  const supersededIndices = buildSupersededIndices(classified, opts.requiredContexts);
+  return classified.map((c, index) =>
+    supersededIndices.has(index) ? { ...c, category: "superseded" as const } : c,
+  );
 }
 
 function buildMatcher(patterns: string[]): (name: string) => boolean {
@@ -132,7 +129,7 @@ export interface CiVerdict {
   filteredNames: string[];
   /** Names of checks suppressed by the user's checks.ignore config. */
   ignoredNames: string[];
-  /** Names of CANCELLED checks covered by another run of the same workflow and event. */
+  /** Names of failing checks covered by another run of the same workflow and event. */
   supersededNames: string[];
 }
 
