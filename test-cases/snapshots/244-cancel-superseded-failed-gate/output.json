@@ -1,0 +1,1 @@
+{"action":"cancel","pr":42,"repo":"owner/repo","status":"READY","summary":{"passing":2,"superseded":2},"supersededNames":["lint","Tests Gate"],"reason":"ready-delay-elapsed","log":"CANCEL: PR #42 has been ready for review — ready-delay elapsed, stopping"}

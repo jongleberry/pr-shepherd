@@ -92,7 +92,7 @@ export interface IterateResultBase {
   checks: RelevantCheck[];
   inProgressChecks?: ActiveCheck[];
   ignoredNames?: string[]; // Suppressed by checks.ignore config; omitted when empty.
-  supersededNames?: string[]; // CANCELLED, superseded by a newer same-workflow run; omitted when empty.
+  supersededNames?: string[]; // Failing, superseded by another same-workflow run; omitted when empty.
   /** Required merge-target contexts with no check run and no status context. Omitted when empty. */
   unreportedRequiredChecks?: string[];
   /** Commits on the stack trunk that the bottom open layer does not contain. Omitted when zero. */

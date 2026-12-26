@@ -37,7 +37,7 @@ Each check gets one `CheckCategory`. Rules apply in this order; the first match 
 | 4     | `skipped`       | `conclusion` is `SKIPPED` or `NEUTRAL`; reported, never blocks readiness                                                                                                                                                                       |
 | 5     | `passed`        | `conclusion` is `SUCCESS`                                                                                                                                                                                                                      |
 | 6     | `failing`       | Any other conclusion: `FAILURE`, `TIMED_OUT`, `CANCELLED`, `ACTION_REQUIRED`, `STARTUP_FAILURE`, `STALE`                                                                                                                                       |
-| 7     | `superseded`    | A `failing` check whose conclusion is `CANCELLED` and that has newer-run evidence ([below](#concurrency-superseded-cancelled-checks))                                                                                                          |
+| 7     | `superseded`    | A `failing` check that another run of the same workflow replaces ([below](#concurrency-superseded-checks))                                                                                                                                     |
 
 ### Ignore/protection precedence
 
@@ -51,11 +51,22 @@ Only checks triggered by `checks.ci-trigger-events` (default `pull_request`, `pu
 
 Filtered checks appear in `report.checks.filtered` and `filteredNames` and never block READY. `blockedByFilteredCheck` is set when the merge state is `BLOCKED` and the only failing checks are filtered; the reporter shows it as a hint.
 
-### Concurrency-superseded CANCELLED checks
+### Concurrency-superseded checks
 
-A concurrency group cancels an in-flight run when a newer run of the same workflow starts on the same commit (a double trigger, or a second push before the first run ends). The evicted run's checks complete `CANCELLED`, but branch protection resolves required checks by latest run per name, so GitHub merges once the newer run passes. Shepherd matches that by reclassifying the cancelled check as `superseded`.
+A concurrency group cancels an in-flight run when a newer run of the same workflow starts on the same commit (a double trigger, or a second push before the first run ends). The evicted run's checks complete `CANCELLED`, but branch protection resolves required checks by latest run per name, so GitHub merges once the newer run passes. Shepherd matches that by reclassifying the replaced check as `superseded`.
 
-Checks are grouped by workflow: the Actions workflow `databaseId` (`workflowId`), falling back to `workflowName` for the run-ID rule. A `CANCELLED` check becomes `superseded` when either holds:
+An evicted run can also leave a check that is not `CANCELLED`: an aggregate job with `if: always()` still runs, sees its cancelled `needs`, and ends as `FAILURE`.
+
+Checks are grouped by workflow: the Actions workflow `databaseId` (`workflowId`), falling back to `workflowName` for the run-ID rules. Every rule needs the same workflow, event, scope, and commit.
+
+A `failing` PR-head check with any conclusion becomes `superseded` when a run with a strictly greater numeric `runId` gives either form of evidence:
+
+| Evidence              | Requirements                                                                                                                                                                                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Same check            | The newer run has a check with the same name that is `passed`, `failing`, or `in_progress`. A `CANCELLED`, `skipped`, or `ignored` one gives no verdict and does not count                                                                                                                           |
+| Newer run still going | The check's own run has a `CANCELLED` check, and the newer run has an `in_progress` check. GitHub creates the check of a job with `needs` only when those jobs finish, so the newer gate is absent until then. The PR waits; if the newer run ends without the check, the old one is `failing` again |
+
+A `CANCELLED` check also becomes `superseded` when either holds:
 
 | Evidence      | Requirements                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,7 +77,8 @@ The later-success rule covers duplicated triggers whose run IDs were allocated o
 
 Limits:
 
-- Only `CANCELLED` is reclassified. An older `FAILURE`, `TIMED_OUT`, or `STARTUP_FAILURE` is never masked; the newer run may not re-emit that check (for example under path filtering).
+- On a merge-queue commit only `CANCELLED` checks are reclassified: recovery after an ejection reads the other failures as its evidence.
+- An older `FAILURE`, `TIMED_OUT`, or other non-cancelled conclusion is never masked by a newer run that finished without a verdict for that check (for example under path filtering).
 - Without either form of evidence a cancelled check stays `failing`, including a greatest-ID cancellation. Shepherd then recommends an authorized rerun or returns `ESCALATE` when no autonomous follow-up remains.
 - Checks with no workflow identity (`workflowId` and `workflowName` both absent) or no numeric `runId` never participate as either side. That covers external `StatusContext` checks and Stage 0 `STARTUP_FAILURE` synthetics.
 - Reclassification is local to Shepherd; GitHub's status rollup is unchanged.
@@ -119,15 +131,15 @@ A `stack` summary routes the layer as `triage` with reason `unreported-required-
 
 "Relevant" means not `filtered`, `skipped`, `ignored`, or `superseded`.
 
-| Field             | Value                                                    |
-| ----------------- | -------------------------------------------------------- |
-| `anyFailing`      | A relevant check is `failing`                            |
-| `anyInProgress`   | A relevant check is `in_progress`                        |
-| `allPassed`       | No relevant check is failing or in progress              |
-| `hasChecks`       | At least one relevant check exists                       |
-| `filteredNames`   | Names of `filtered` checks                               |
-| `ignoredNames`    | Names of checks suppressed by `checks.ignore`            |
-| `supersededNames` | Names of `CANCELLED` checks reclassified as `superseded` |
+| Field             | Value                                                |
+| ----------------- | ---------------------------------------------------- |
+| `anyFailing`      | A relevant check is `failing`                        |
+| `anyInProgress`   | A relevant check is `in_progress`                    |
+| `allPassed`       | No relevant check is failing or in progress          |
+| `hasChecks`       | At least one relevant check exists                   |
+| `filteredNames`   | Names of `filtered` checks                           |
+| `ignoredNames`    | Names of checks suppressed by `checks.ignore`        |
+| `supersededNames` | Names of failing checks reclassified as `superseded` |
 
 ## Stage 2: Triage (`checks/triage.mts`)
 
@@ -179,7 +191,7 @@ The batch query probes `annotations(first: 1)`, so Shepherd paginates only check
 | `filteredNames`          | Names of filtered checks                                                                                                                                       |
 | `blockedByFilteredCheck` | `BLOCKED` state is caused by a filtered check                                                                                                                  |
 | `ignoredNames`           | Suppressed by `checks.ignore`; their annotations get no follow-up read and never count as work; omitted when empty                                             |
-| `supersededNames`        | `CANCELLED` checks reclassified as `superseded`; omitted when empty                                                                                            |
+| `supersededNames`        | Failing checks reclassified as `superseded`; omitted when empty                                                                                                |
 
 Pending checks also carry raw timing when GitHub exposes it:
 
