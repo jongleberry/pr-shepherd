@@ -771,13 +771,14 @@ async function runScopedCheck(
         .filter((r) => partition.suppressedChangesRequestedIds.has(r.id))
         .map((r) => markSeen(stateKey, r.id, r.body)),
     ]);
-    await markThreadCommentCounts(stateKey, reviewThreads, batchData.reviewThreads);
     await markReviewInlineThreadMarkers(stateKey, batchData.reviewThreads, [
       ...batchData.changesRequestedReviews.map((review) => review.id),
       ...batchData.reviewSummaries.map((review) => review.id),
       ...batchData.approvedReviews.map((review) => review.id),
     ]);
   }
+  // Idle poll ticks never persist seen markers, yet the compact summary waits on these counts.
+  await markThreadCommentCounts(stateKey, reviewThreads, batchData.reviewThreads);
   const authorizedPartition: BatchPartition = {
     ...partition,
     ruleAutoResolveThreadIds: partition.ruleAutoResolveThreadIds.filter((id) => {

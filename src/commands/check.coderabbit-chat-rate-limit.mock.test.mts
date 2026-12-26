@@ -143,10 +143,8 @@ describe("runCheck — CodeRabbit chat rate-limit reply on review threads", () =
     );
     mockFetchPrBatch.mockResolvedValue({ data: makeBatchData({ reviewThreads: [thread] }) });
 
-    await runCheck({ ...BASE_OPTS, persistSeen: false });
-    expect(markCommentCount).not.toHaveBeenCalled();
-
-    const report = await runCheck(BASE_OPTS);
+    // An idle poll session only runs ticks that write no seen markers.
+    const report = await runCheck({ ...BASE_OPTS, persistSeen: false });
 
     expect(report.threads.firstLook).toEqual([]);
     expect(report.status).toBe("READY");

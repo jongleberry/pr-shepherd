@@ -4,7 +4,7 @@
 
 The context counterpart to [actions.md](actions.md): the fields one `iterate` tick surfaces so the agent needs no second GitHub fan-out. Fetching: [github-api.md](github-api.md). Turning it into an action: [iterate-flow.md](iterate-flow.md).
 
-Debounce ticks in the poll dispatcher (`pr-shepherd [PR] --debounce`, default: `poll.debounce-seconds`; built-in 1m) run `iterate` with `persistSeen: false`. Seen markers and first-look suppression are deferred until the post-window tick, so late comments are not marked seen before the agent-facing result.
+Debounce ticks in the poll dispatcher (`pr-shepherd [PR] --debounce`, default: `poll.debounce-seconds`; built-in 1m) run `iterate` with `persistSeen: false`. Seen markers and first-look suppression are deferred until the post-window tick, so late comments are not marked seen before the agent-facing result. The one marker field these ticks do write is the comment count of a thread that is already marked seen and unchanged; the compact summary needs it ([compact review rules](actions.md#aggregate-commands-multi-pr-and-stack)).
 
 ## Header
 

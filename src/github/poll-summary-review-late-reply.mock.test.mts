@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { addPrShepherdMarker } from "../comments/marker.mts";
 import { markThreadCommentCounts } from "../comments/thread-count-markers.mts";
-import { loadSeenMap, markSeen } from "../state/seen-comments.mts";
+import { loadSeenMap, markReplySeen, markSeen } from "../state/seen-comments.mts";
 import { threadTranscriptBody } from "../threads/transcript.mts";
 import type { ReviewThread } from "../types.mts";
 import type { RawSummaryPr } from "./poll-summary-raw.mts";
@@ -114,6 +115,20 @@ describe("a reply added to a long resolved thread after it was seen", () => {
 
     await markThreadCommentCounts(KEY, [thread(handled)], [thread(fetched)]);
     expect(await summaryActionable(fetched)).toBeUndefined();
+  });
+
+  it("settles after one full read when Shepherd wrote the reply", async () => {
+    await show(handled);
+    await markThreadCommentCounts(KEY, [thread(handled)], [thread(handled)]);
+
+    const reply = addPrShepherdMarker("Fixed in the latest commit.");
+    const replied = [...handled, reply];
+    const transcript = (bodies: string[]) => threadTranscriptBody(thread(bodies));
+    await markReplySeen(KEY, "thread", transcript(handled), transcript(replied), reply);
+    expect(await summaryActionable(replied)).toBe(1);
+
+    await markThreadCommentCounts(KEY, [thread(replied)], [thread(replied)]);
+    expect(await summaryActionable(replied)).toBeUndefined();
   });
 
   it("starts counting a marker that has no count on the next full read", async () => {

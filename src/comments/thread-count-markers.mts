@@ -4,8 +4,9 @@ import type { ReviewThread } from "../types.mts";
 
 /**
  * Record how many comments each acknowledged thread had, so the compact summary can tell that a
- * long thread gained a reply outside its window. Run after the tick's other seen markers are
- * written: a thread whose transcript does not match its marker was not shown, and is skipped.
+ * long thread gained a reply outside its window. Run after any seen markers the tick writes: a
+ * thread whose transcript does not match its marker was not shown, and is skipped. That also makes
+ * it safe on ticks that write no seen markers, such as a poll's debounce ticks.
  *
  * `threads` have rule-suppressed replies removed, as their marker hashes do. `fetchedThreads` keep
  * them, because GitHub's `totalCount` includes them. An unchanged thread is recorded again on every
