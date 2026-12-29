@@ -682,7 +682,10 @@ async function recordReadyReceipt(
     raw,
     checks,
     report.mergeStatus.mergeStateStatus,
-    report.removedQueueChecks?.length ? report.checks.ignoredNames : undefined,
+    // Pending jobs were set aside for a requeue on the report's base only.
+    report.removedQueueChecks?.length && raw.baseRefOid === report.baseRefOid
+      ? report.checks.ignoredNames
+      : undefined,
   );
   if (regression) return { status: "failed", reason: regression, regressed: true };
   // After the regression check: a base move alongside queued CI must still wait.

@@ -51,3 +51,26 @@ it.each([
   expect(checks[1]?.category).toBe(passed ? "ignored" : "failing");
   expect(requeueChecksPassed(["required"], checks)).toBe(passed);
 });
+
+// Run 11's `required` was cancelled while run 12 has not created it yet, so the newest result
+// of the context is the cancellation, not run 10's older success.
+it.each([
+  ["has not reported it", false, []],
+  ["passed it", true, [makeCheck({ name: "required", runId: "12" })]],
+])(
+  "with a cancelled required check, a newer run that %s lets a requeue pass: %s",
+  (_, passed, newer) => {
+    const run = { workflowId: "1", workflowName: "CI" };
+    const checks = classifyChecks(
+      [
+        makeCheck({ ...run, name: "required", runId: "10" }),
+        makeCheck({ ...run, name: "required", runId: "11", conclusion: "CANCELLED" }),
+        makeCheck({ ...run, name: "setup", runId: "12", status: "IN_PROGRESS", conclusion: null }),
+        ...newer.map((check) => ({ ...check, ...run })),
+      ],
+      { requiredContexts: ["required"] },
+    );
+    expect(checks[1]?.category).toBe("superseded");
+    expect(requeueChecksPassed(["required"], checks)).toBe(passed);
+  },
+);

@@ -39,11 +39,30 @@ export function requeueChecksPassed(contexts: string[], checks: ClassifiedCheck[
   const passed = new Set<string>();
   for (const check of current) {
     const name = check.name.trim();
-    if (check.category === "superseded" || !required.has(name)) continue;
+    if (!required.has(name)) continue;
+    if (check.category === "superseded") {
+      // A newer run can supersede a cancelled check before it reports the context itself. Until
+      // it passes, an older run's success is not the context's current result.
+      if (!current.some((other) => isNewerSuccess(other, check))) return false;
+      continue;
+    }
     if (check.status !== "COMPLETED" || check.conclusion !== "SUCCESS") return false;
     passed.add(name);
   }
   return passed.size === required.size;
+}
+
+/** Whether `other` is a newer passing run of the same check, from the same workflow and event. */
+function isNewerSuccess(other: ClassifiedCheck, check: ClassifiedCheck): boolean {
+  return (
+    other.name.trim() === check.name.trim() &&
+    other.workflowId === check.workflowId &&
+    other.workflowName === check.workflowName &&
+    other.event === check.event &&
+    other.status === "COMPLETED" &&
+    other.conclusion === "SUCCESS" &&
+    Number(other.runId) > Number(check.runId)
+  );
 }
 
 /**
