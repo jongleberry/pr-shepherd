@@ -23,6 +23,18 @@ export const EMPTY_BRANCH_RULES: BranchRules = {
   requiresCodeScanning: false,
 };
 
+export function requiredContextsIncomplete(baseRef: RawBaseRef | null | undefined): boolean {
+  return (
+    baseRef?.rules?.pageInfo?.hasNextPage !== false ||
+    (baseRef.branchProtectionRule?.requiresStatusChecks &&
+      !baseRef.branchProtectionRule.requiredStatusCheckContexts?.length) ||
+    baseRef.rules.nodes.some(
+      (rule) =>
+        rule.type === "REQUIRED_STATUS_CHECKS" && !rule.parameters?.requiredStatusChecks?.length,
+    )
+  );
+}
+
 export function parseBranchRules(baseRef: RawBaseRef | null | undefined): BranchRules {
   const rules: BranchRules = {
     ...EMPTY_BRANCH_RULES,

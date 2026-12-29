@@ -34,6 +34,7 @@ import { readAllowedMergeMethods } from "../config/merge-method.mts";
 import {
   parseAutoMergeRequest,
   parseBranchRules,
+  requiredContextsIncomplete,
   parseLatestMergeQueueRemoval,
   parseMergeQueueEntry,
   parseMergeRequestedAt,
@@ -299,13 +300,7 @@ export function parseRawPr(
     branchProtection: parseBranchProtection(raw),
     ...(allowedMergeMethods && { allowedMergeMethods }),
     branchRules: parseBranchRules(raw.baseRef),
-    ...((raw.baseRef?.rules?.pageInfo?.hasNextPage !== false ||
-      (raw.baseRef.branchProtectionRule?.requiresStatusChecks &&
-        !raw.baseRef.branchProtectionRule.requiredStatusCheckContexts?.length) ||
-      raw.baseRef.rules.nodes.some(
-        (rule) =>
-          rule.type === "REQUIRED_STATUS_CHECKS" && !rule.parameters?.requiredStatusChecks?.length,
-      )) && { requiredContextsIncomplete: true as const }),
+    ...(requiredContextsIncomplete(raw.baseRef) && { requiredContextsIncomplete: true as const }),
     isInMergeQueue: raw.isInMergeQueue ?? false,
     isMergeQueueEnabled: raw.isMergeQueueEnabled ?? false,
     mergeQueueEntry: parseMergeQueueEntry(raw.mergeQueueEntry),

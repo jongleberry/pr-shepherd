@@ -1,3 +1,6 @@
+import { parseBranchRules, requiredContextsIncomplete } from "../../github/batch-parsers-rules.mts";
+import { classifiedSummaryChecks } from "../../github/poll-summary-checks.mts";
+import { requiredChecksPassed } from "../check-queue-set-aside.mts";
 import type { PollSummaryChecks } from "../../types.mts";
 import { hasNoRelevantChecks } from "../../github/poll-summary-unreported.mts";
 import type { RawSummaryPr } from "../../github/poll-summary-raw.mts";
@@ -18,8 +21,20 @@ export function freshSummaryRegression(
   raw: RawSummaryPr,
   checks: PollSummaryChecks,
   reportMergeStateStatus: string,
+  requeueIgnored?: string[],
 ): string | undefined {
-  if ((checks.inProgress ?? 0) > 0) return "a relevant check is queued or in progress";
+  if (
+    (checks.inProgress ?? 0) > 0 &&
+    !(
+      reportMergeStateStatus === "UNSTABLE" &&
+      raw.mergeStateStatus === "UNSTABLE" &&
+      requeueIgnored &&
+      !checks.incomplete &&
+      !raw.isInMergeQueue &&
+      onlyOptionalPending(raw, requeueIgnored)
+    )
+  )
+    return "a relevant check is queued or in progress";
   if (checks.actionsWorkflowInProgress === true && hasNoRelevantChecks(checks)) {
     return "an Actions workflow suite is still running";
   }
@@ -30,4 +45,16 @@ export function freshSummaryRegression(
     return `the merge state changed to ${raw.mergeStateStatus}`;
   }
   return undefined;
+}
+
+function onlyOptionalPending(raw: RawSummaryPr, ignored: string[]): boolean {
+  if (requiredContextsIncomplete(raw.baseRef)) return false;
+  const rules = parseBranchRules(raw.baseRef);
+  const contexts = rules.requiredStatusCheckContexts;
+  const checks = classifiedSummaryChecks(raw, contexts);
+  return (
+    !rules.requiresWorkflows &&
+    requiredChecksPassed(contexts, checks) &&
+    checks.every((check) => check.category !== "in_progress" || ignored.includes(check.name))
+  );
 }

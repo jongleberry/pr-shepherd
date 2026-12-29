@@ -18,11 +18,15 @@ export function canRequeueUnstable(data: BatchPrData, checks: ClassifiedCheck[])
     data.reviewThreads.some((t) => !t.isResolved)
   )
     return false;
-  const required = new Set(rules.requiredStatusCheckContexts.map((name) => name.trim()));
+  return requiredChecksPassed(rules.requiredStatusCheckContexts, checks);
+}
+
+export function requiredChecksPassed(contexts: string[], checks: ClassifiedCheck[]): boolean {
+  const required = new Set(contexts.map((name) => name.trim()));
   const passed = new Set<string>();
   for (const check of checks) {
     const name = check.name.trim();
-    if (!required.has(name)) continue;
+    if (check.category === "superseded" || !required.has(name)) continue;
     if (check.status !== "COMPLETED" || check.conclusion !== "SUCCESS") return false;
     passed.add(name);
   }

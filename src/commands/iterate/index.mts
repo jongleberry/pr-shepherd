@@ -678,7 +678,12 @@ async function recordReadyReceipt(
   if (annotationProbeUnavailable(raw)) return failed("annotation probe unavailable");
   const checks = summary.checks ?? {};
   const review = summary.review ?? {};
-  const regression = freshSummaryRegression(raw, checks, report.mergeStatus.mergeStateStatus);
+  const regression = freshSummaryRegression(
+    raw,
+    checks,
+    report.mergeStatus.mergeStateStatus,
+    report.removedQueueChecks?.length ? report.checks.ignoredNames : undefined,
+  );
   if (regression) return { status: "failed", reason: regression, regressed: true };
   // After the regression check: a base move alongside queued CI must still wait.
   if (raw.baseRefOid !== report.baseRefOid)

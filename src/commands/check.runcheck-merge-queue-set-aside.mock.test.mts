@@ -8,6 +8,7 @@ import {
   mockFetchPrBatch,
   mockGetMergeableState,
 } from "../../test-helpers/commands/check.test-support.mts";
+import { EMPTY_BRANCH_RULES } from "../github/batch-parsers-rules.mts";
 import { runCheck } from "./check.mts";
 import type { CheckRun } from "../types.mts";
 
@@ -62,6 +63,28 @@ describe("runCheck — first removal on the current base tip", () => {
     expect(report.removedQueueChecks?.[0]?.logExcerpt).toBe("provider unavailable");
     expect(report.checks.failing).toEqual([]);
     expect(report.status).not.toBe("FAILING");
+  });
+
+  it("accepts a required success that supersedes an older cancellation", async () => {
+    const ci = {
+      name: "ci",
+      status: "COMPLETED",
+      event: "pull_request",
+      workflowId: "42",
+      workflowName: "CI",
+      startedAtUnix: 100,
+      completedAtUnix: 110,
+    };
+    const report = await check({
+      mergeStateStatus: "UNSTABLE",
+      branchRules: { ...EMPTY_BRANCH_RULES, requiredStatusCheckContexts: ["ci"] },
+      checks: [
+        { ...ci, runId: "100", conclusion: "CANCELLED" },
+        { ...ci, runId: "200", conclusion: "SUCCESS" },
+        { ...ci, name: "optional", runId: "300", conclusion: "FAILURE" },
+      ],
+    });
+    expect(report.removedQueueChecks).toHaveLength(1);
   });
 
   it("keeps the failure blocking on a second removal of the head on the same tip", async () => {
