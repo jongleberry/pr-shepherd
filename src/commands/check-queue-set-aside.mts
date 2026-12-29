@@ -1,25 +1,60 @@
+import { buildProtectedRunIds, classifyChecks, isProtectedCheck } from "../checks/classify.mts";
 import { triageFailingChecks } from "../checks/triage.mts";
 import type { TriageBudget } from "../checks/triage-budget.mts";
 import type { RepoInfo } from "../github/client.mts";
 import { toAgentCheck } from "../reporters/agent.mts";
-import type { ClassifiedCheck, TriagedCheck } from "../types.mts";
+import type { BatchPrData, ClassifiedCheck, TriagedCheck } from "../types.mts";
 import { hasQueueRecoveryEvidence } from "./iterate/check-evidence.mts";
+
+/** Check raw outcomes even for locally ignored names. Required workflows cannot be
+ * matched to status contexts, so keep their ordinary ejection triage. */
+export function canRequeueUnstable(data: BatchPrData, checks: ClassifiedCheck[]): boolean {
+  const rules = data.branchRules;
+  if (
+    !rules ||
+    data.requiredContextsIncomplete ||
+    rules.requiresWorkflows ||
+    data.unreadNodes ||
+    data.reviewDecision !== "APPROVED" ||
+    data.reviewThreads.some((t) => !t.isResolved)
+  )
+    return false;
+  return requeueChecksPassed(rules.requiredStatusCheckContexts, checks);
+}
+
+export function requeueChecksPassed(contexts: string[], checks: ClassifiedCheck[]): boolean {
+  const required = new Set(contexts.map((name) => name.trim()));
+  // Ignored runs skip supersession in the ordinary verdict. Recover it before
+  // evaluating required names, without changing what the report displays.
+  const current = checks.some((c) => c.category === "ignored" && required.has(c.name.trim()))
+    ? classifyChecks(checks, { requiredContexts: contexts, applyIgnore: false })
+    : checks;
+  const protectedRuns = buildProtectedRunIds(current);
+  const passed = new Set<string>();
+  for (const check of current) {
+    if (
+      (check.category === "failing" || check.category === "in_progress") &&
+      isProtectedCheck(check, protectedRuns)
+    )
+      return false;
+    const name = check.name.trim();
+    if (check.category === "superseded" || !required.has(name)) continue;
+    if (check.status !== "COMPLETED" || check.conclusion !== "SUCCESS") return false;
+    passed.add(name);
+  }
+  return passed.size === required.size;
+}
 
 /**
  * The failed checks of a removed queue commit, triaged for their log excerpts, when the head's
  * first removal on the current base tip may go straight back to the queue. The caller keeps them
  * out of the readiness verdict and reports them with the requeue.
  *
- * Mirrors what a printed requeue needs: a merge state other than `CLEAN` (behind, blocked on a
- * review, a conflict) is not one the queue accepts, and without the queue route the ready action
- * would be a direct merge that skips the failed queue checks, so those keep the ordinary ejection
- * triage. A paused approval gate needs a human, and without one failure that shows a log or an
- * inspectable provider link nothing explains the removal.
+ * Without the queue route a direct merge would skip the failed queue checks. A paused approval
+ * gate needs a human, and without one failure that shows a log or an inspectable provider link nothing explains the removal.
  */
 export async function setAsideRemovedQueueChecks(input: {
   eligible: boolean;
-  /** GitHub's merge state; only `CLEAN` is a PR the queue will accept again. */
-  mergeState: string;
   /** The base branch requires or uses the merge queue, so the ready action is an enqueue. */
   queueRoute: boolean;
   queueChecks: ClassifiedCheck[];
@@ -28,7 +63,7 @@ export async function setAsideRemovedQueueChecks(input: {
   stateKey: { owner: string; repo: string; pr: number };
   triageBudget: TriageBudget;
 }): Promise<TriagedCheck[] | undefined> {
-  if (!input.eligible || input.mergeState !== "CLEAN" || !input.queueRoute) return undefined;
+  if (!input.eligible || !input.queueRoute) return undefined;
   if (!input.removedCommitOid) return undefined;
   const removed = input.queueChecks.filter(
     (check) => check.scope === "merge_group" && check.commitOid === input.removedCommitOid,

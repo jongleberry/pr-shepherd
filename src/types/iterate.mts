@@ -91,7 +91,7 @@ export interface IterateResultBase {
    */
   checks: RelevantCheck[];
   inProgressChecks?: ActiveCheck[];
-  ignoredNames?: string[]; // Suppressed by checks.ignore config; omitted when empty.
+  ignoredNames?: string[]; // Suppressed by checks.ignore or set aside for an UNSTABLE requeue.
   supersededNames?: string[]; // Failing, superseded by another same-workflow run; omitted when empty.
   /** Required merge-target contexts with no check run and no status context. Omitted when empty. */
   unreportedRequiredChecks?: string[];

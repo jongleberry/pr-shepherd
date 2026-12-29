@@ -43,6 +43,8 @@ Each check gets one `CheckCategory`. Rules apply in this order; the first match 
 
 `checks.ignore` matches the raw check name (`CheckRun.name` or `StatusContext.context`), case-insensitively, and removes matches from the CI verdict. `checks.never-ignore` wins when it matches the workflow name or check name of any check in that Actions run: the run's checks stay visible and blocking. Shepherd never cancels runs itself; on `triage` it may print `gh run cancel` for in-progress runs whose workflow declares `concurrency.cancel-in-progress: true`, except those matching `checks.never-cancel` ([configuration.md](configuration.md#checksnever-cancel--default-)).
 
+For a first queue removal on the current base tip, `ignoredNames` also includes optional failures and pending checks set aside for an eligible `UNSTABLE` requeue. Their details and annotations are omitted for that decision. Protected runs still block.
+
 `checks.never-ignore` does not bypass the event filter. A protected workflow triggered by `workflow_dispatch`, `push`, or another non-PR event counts toward readiness only if that event is in `checks.ci-trigger-events`.
 
 ### Event filter
@@ -123,7 +125,7 @@ GitHub reports a new head as `CLEAN` with an empty check rollup until apps and A
 
 The head's age is when it last reached GitHub: the newest of its check suites' creation times (any app, since apps create their suites at push time), its latest force-push, the head commit's committer date (GraphQL only), and the PR's creation. An old committer date adds nothing, so a rebased or long-local commit cannot shorten the window; a fresh one dates an ordinary push to an old PR that has no suite yet. When none of these is known, the head is treated as settled. REST reads suite times and the pull's `created_at` (it has no committer date, so an ordinary push to an old PR that has no suite yet is not held there); when REST omits them the age stays unknown and no window applies. A report waiting in the window is never replayed from a cached idle report, because only the clock ends the wait.
 
-A READY report also gets a fresh compact read before it cancels or merges. That read routes `wait` instead when it shows a relevant check queued or in progress, a running Actions suite with no relevant check, a moved head, or a merge state that turned `UNSTABLE`, `DIRTY`, or `BEHIND`. Failing checks, unreported required checks, a transient `UNKNOWN` and an unavailable read are left to the next full check.
+A READY report also gets a fresh compact read before it cancels or merges. That read routes `wait` instead when it shows a relevant check queued or in progress, a running Actions suite with no relevant check, a moved head, or a merge state that turned `UNSTABLE`, `DIRTY`, or `BEHIND`. On an eligible `UNSTABLE` requeue, a previously seen pending job may proceed if the fresh read confirms it remains optional and unprotected. Failing checks, unreported required checks, a transient `UNKNOWN` and an unavailable read are left to the next full check.
 
 A `stack` summary routes the layer as `triage` with reason `unreported-required-checks` instead of an idle wait and prints the names on that layer.
 
@@ -138,7 +140,7 @@ A `stack` summary routes the layer as `triage` with reason `unreported-required-
 | `allPassed`       | No relevant check is failing or in progress          |
 | `hasChecks`       | At least one relevant check exists                   |
 | `filteredNames`   | Names of `filtered` checks                           |
-| `ignoredNames`    | Names of checks suppressed by `checks.ignore`        |
+| `ignoredNames`    | Names ignored by config or for an `UNSTABLE` requeue |
 | `supersededNames` | Names of failing checks reclassified as `superseded` |
 
 ## Stage 2: Triage (`checks/triage.mts`)
@@ -190,7 +192,7 @@ The batch query probes `annotations(first: 1)`, so Shepherd paginates only check
 | `filtered`               | Excluded by the event filter                                                                                                                                   |
 | `filteredNames`          | Names of filtered checks                                                                                                                                       |
 | `blockedByFilteredCheck` | `BLOCKED` state is caused by a filtered check                                                                                                                  |
-| `ignoredNames`           | Suppressed by `checks.ignore`; their annotations get no follow-up read and never count as work; omitted when empty                                             |
+| `ignoredNames`           | Ignored by config or for an `UNSTABLE` requeue. Annotations get no follow-up read and never count as work. Omitted when empty.                                 |
 | `supersededNames`        | Failing checks reclassified as `superseded`; omitted when empty                                                                                                |
 
 Pending checks also carry raw timing when GitHub exposes it:

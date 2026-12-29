@@ -82,6 +82,33 @@ describe("freshSummaryRegression", () => {
 });
 
 describe("freshSummaryRegression on issue 815 data through the real summary projection", () => {
+  it("allows only previously accepted optional pending jobs on an unstable requeue", () => {
+    const pr = summaryRaw(
+      "UNSTABLE",
+      {
+        contexts: { pageInfo: { hasPreviousPage: false }, nodes: [queuedRun("lint")] },
+      },
+      [],
+    );
+    pr.baseRef = {
+      branchProtectionRule: null,
+      rules: { pageInfo: { hasNextPage: false }, nodes: [] },
+    };
+    const checks = summarizePollSummaryChecks(pr);
+    expect(freshSummaryRegression(pr, checks, "UNSTABLE", ["lint"])).toBeUndefined();
+    expect(freshSummaryRegression(pr, checks, "UNSTABLE", ["other"])).toMatch(/queued/);
+    pr.baseRef.rules = {
+      pageInfo: { hasNextPage: false },
+      nodes: [
+        {
+          type: "REQUIRED_STATUS_CHECKS",
+          parameters: { requiredStatusChecks: [{ context: "lint" }] },
+        },
+      ],
+    };
+    expect(freshSummaryRegression(pr, checks, "UNSTABLE", ["lint"])).toMatch(/queued/);
+  });
+
   it("PR 54: UNSTABLE with two QUEUED pull_request check runs", () => {
     const pr = summaryRaw(
       "UNSTABLE",

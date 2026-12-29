@@ -105,7 +105,7 @@ export interface ShepherdReport {
     filtered: ClassifiedCheck[];
     filteredNames: string[];
     blockedByFilteredCheck: boolean;
-    ignoredNames?: string[]; // Suppressed by checks.ignore config; omitted when empty.
+    ignoredNames?: string[]; // Suppressed by checks.ignore or set aside for an UNSTABLE requeue.
     supersededNames?: string[]; // Failing, superseded by another same-workflow run; omitted when empty.
   };
   threads: {

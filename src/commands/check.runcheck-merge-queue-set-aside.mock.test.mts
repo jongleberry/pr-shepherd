@@ -2,12 +2,16 @@ import { describe, it, expect } from "vitest";
 import {
   registerHooks,
   BASE_OPTS,
+  defaultConfig,
+  mockLoadConfig,
   annotationBatch,
   makeBatchData,
+  makeCheck,
   mockFetchCheckRunAnnotationsBatch,
   mockFetchPrBatch,
   mockGetMergeableState,
 } from "../../test-helpers/commands/check.test-support.mts";
+import { EMPTY_BRANCH_RULES } from "../github/batch-parsers-rules.mts";
 import { runCheck } from "./check.mts";
 import type { CheckRun } from "../types.mts";
 
@@ -63,6 +67,29 @@ describe("runCheck — first removal on the current base tip", () => {
     expect(report.checks.failing).toEqual([]);
     expect(report.status).not.toBe("FAILING");
   });
+
+  it.each([false, true])(
+    "supersedes an older required cancellation (ignored: %s)",
+    async (ignored) => {
+      if (ignored) mockLoadConfig.mockReturnValue(defaultConfig({ checks: { ignore: ["ci"] } }));
+      const ci = makeCheck({
+        name: "ci",
+        workflowId: "42",
+        startedAtUnix: 100,
+        completedAtUnix: 110,
+      });
+      const report = await check({
+        mergeStateStatus: "UNSTABLE",
+        branchRules: { ...EMPTY_BRANCH_RULES, requiredStatusCheckContexts: ["ci"] },
+        checks: [
+          { ...ci, runId: "100", conclusion: "CANCELLED" },
+          { ...ci, runId: "200", conclusion: "SUCCESS" },
+          { ...ci, name: "optional", runId: "300", conclusion: "FAILURE" },
+        ],
+      });
+      expect(report.removedQueueChecks).toHaveLength(1);
+    },
+  );
 
   it("keeps the failure blocking on a second removal of the head on the same tip", async () => {
     const report = await check({
