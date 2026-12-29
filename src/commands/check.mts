@@ -18,7 +18,7 @@ import { fingerprintReuser, tryReuseRestSnapshotReport } from "./check-fingerpri
 import { readWaitDetectors, recordWaitDetectors } from "./check-wait-detectors.mts";
 import { withTrunkRequiredContexts } from "../merge-status/required-check-requirements.mts";
 import { collectUnreportedRequired, refreshCachedUnreported } from "./check-unreported.mts";
-import { setAsideRemovedQueueChecks } from "./check-queue-set-aside.mts";
+import { canRequeueUnstable, setAsideRemovedQueueChecks } from "./check-queue-set-aside.mts";
 import { headChangeSinceRequest } from "./merge-request-head.mts";
 import { getRepoInfo, getCurrentPrNumber, type RepoInfo } from "../github/client.mts";
 import { classifyChecks, getCiVerdict } from "../checks/classify.mts";
@@ -364,9 +364,16 @@ async function runScopedCheck(
     additionalRelevantEvents: ["merge_group"],
     requiredContexts: unreported.requiredContexts,
   });
+  const unstableRequeue =
+    firstRemovalOnBaseTip &&
+    mergeStatus.status === "UNSTABLE" &&
+    canRequeueUnstable(batchData, classifiedPrChecks);
   const setAsideQueueChecks = await setAsideRemovedQueueChecks({
-    eligible: firstRemovalOnBaseTip && !opts.skipTriage && !opts.keepQueueFailures,
-    mergeState: mergeStatus.status,
+    eligible:
+      firstRemovalOnBaseTip &&
+      (mergeStatus.status === "CLEAN" || unstableRequeue) &&
+      !opts.skipTriage &&
+      !opts.keepQueueFailures,
     queueRoute: Boolean(
       mergeStatus.mergeRequirements?.mergeQueue?.required ||
       mergeStatus.mergeRequirements?.mergeQueue?.enabled,
@@ -377,8 +384,15 @@ async function runScopedCheck(
     stateKey,
     triageBudget,
   });
+  // Only for this enqueue, treat non-required failures and pending jobs like ignored checks.
   const classifiedBaseChecks = setAsideQueueChecks
-    ? classifiedPrChecks
+    ? unstableRequeue
+      ? classifiedPrChecks.map((c) =>
+          c.category === "failing" || c.category === "in_progress"
+            ? { ...c, category: "ignored" as const }
+            : c,
+        )
+      : classifiedPrChecks
     : [...classifiedPrChecks, ...classifiedQueueChecks];
   const classifiedChecks = opts.skipTriage
     ? classifiedBaseChecks
@@ -650,7 +664,11 @@ async function runScopedCheck(
     }
     // The refresh found a merge state the queue would not accept (BEHIND, a conflict): the
     // removal's failure must stay visible, so read again with it blocking.
-    if (removedQueueChecks && mergeStatus.status !== "CLEAN")
+    if (
+      removedQueueChecks &&
+      mergeStatus.status !== "CLEAN" &&
+      !(unstableRequeue && mergeStatus.status === "UNSTABLE")
+    )
       return runScopedCheck(
         {
           ...opts,

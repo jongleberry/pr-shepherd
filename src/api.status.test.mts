@@ -54,9 +54,15 @@ function readyPr(overrides: Record<string, unknown> = {}) {
 async function serveRaw(): Promise<void> {
   await serve((request, response) => {
     const path = request.path.split("?")[0]!;
-    if (path === "/graphql") response.end(JSON.stringify(makeResponse(raw, "me")));
+    if (path === "/graphql" && String(request.body["query"]).includes("query BaseBehind"))
+      response.end(JSON.stringify({ data: { repository: { ref: { compare: { behindBy: 0 } } } } }));
+    else if (path === "/graphql") response.end(JSON.stringify(makeResponse(raw, "me")));
     else if (path === "/repos/owner/repo/pulls/42") {
-      const state = raw["isDraft"] ? "draft" : "clean";
+      const state = raw["isDraft"]
+        ? "draft"
+        : raw["mergeStateStatus"] === "UNSTABLE"
+          ? "unstable"
+          : "clean";
       response.end(
         JSON.stringify({ ...pull, number: 42, draft: raw["isDraft"], mergeable_state: state }),
       );
@@ -237,6 +243,7 @@ const REMOVED_AT = "2026-10-09T01:00:00Z";
 function removedFromQueuePr(
   history: Array<{ createdAt: string; parents?: string[] }>,
   overrides: Record<string, unknown> = {},
+  optionalFailure = false,
 ) {
   const removed = (parents: string[]) => ({
     oid: "q".repeat(40),
@@ -265,10 +272,16 @@ function removedFromQueuePr(
           commit: {
             ...commit,
             statusCheckRollup: {
-              state: "SUCCESS",
+              state: optionalFailure ? "FAILURE" : "SUCCESS",
               contexts: {
                 pageInfo: { hasNextPage: false, endCursor: null },
-                nodes: [headCheck],
+                nodes: optionalFailure
+                  ? [
+                      headCheck,
+                      { ...headCheck, id: "CR_2", name: "optional", conclusion: "FAILURE" },
+                      { ...headCheck, id: "CR_3", name: "ignored", conclusion: "FAILURE" },
+                    ]
+                  : [headCheck],
               },
             },
           },
@@ -321,6 +334,67 @@ describe("createPrShepherd().status after a queue removal on the base tip", () =
       merge: true,
       readyDelaySeconds: 0,
     });
+
+  it.each([
+    ["ci", false, "APPROVED", "merge"],
+    ["optional", false, "APPROVED", "triage"],
+    ["ignored", false, "APPROVED", "triage"],
+    ["missing", false, "APPROVED", "triage"],
+    ["ci", true, "APPROVED", "triage"],
+    ["ci", false, "REVIEW_REQUIRED", "triage"],
+    ["ci", false, "APPROVED", "triage", true],
+  ] as const)(
+    "UNSTABLE with required %s, more rules %s and %s returns %s",
+    async (context, hasNextPage, reviewDecision, action, unresolved?: boolean) => {
+      writeFileSync(join(cwd, ".pr-shepherdrc.yml"), "version: 1\nchecks:\n  ignore: [ignored]\n");
+      raw = removedFromQueuePr(
+        [{ createdAt: REMOVED_AT }],
+        {
+          mergeStateStatus: "UNSTABLE",
+          reviewDecision,
+          ...(unresolved && {
+            reviewThreads: { ...page, nodes: [{ ...outdatedThread, isOutdated: false }] },
+          }),
+          baseRef: {
+            target: { oid: BASE_TIP },
+            rules: {
+              pageInfo: { hasNextPage },
+              nodes: [
+                {
+                  type: "REQUIRED_STATUS_CHECKS",
+                  parameters: { requiredStatusChecks: [{ context }] },
+                },
+              ],
+            },
+          },
+        },
+        true,
+      );
+      await serveRaw();
+      const result = await status();
+      expect(result.action).toBe(action);
+      if (action === "merge") {
+        expect(result).toMatchObject({ removedQueueChecks: [{ name: "queue-ci" }] });
+        expect(result).toMatchObject({
+          merge: {
+            mode: "queue",
+            command: {
+              argv: [
+                "gh",
+                "pr",
+                "merge",
+                "42",
+                "--repo",
+                "owner/repo",
+                "--match-head-commit",
+                HEAD,
+              ],
+            },
+          },
+        });
+      }
+    },
+  );
 
   it("returns merge with the failed queue check for the head's first removal on this tip", async () => {
     raw = removedFromQueuePr([{ createdAt: REMOVED_AT }]);
