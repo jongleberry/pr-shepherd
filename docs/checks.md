@@ -91,7 +91,7 @@ Limits:
 
 When every check is filtered or skipped (for example a docs-only PR that triggers only push checks), `getCiVerdict` returns `allPassed: true`, so READY is not blocked by CI that does not apply. `hasChecks` stays false; see [merge-status.md](merge-status.md#computestatus--shepherdstatus) for how that gates READY on a `BLOCKED` PR.
 
-A head that reached GitHub under a minute ago is held out of READY first; see [Fresh head settle window](#fresh-head-settle-window).
+A head that reached GitHub moments ago is held out of READY first; see [Fresh head settle window](#fresh-head-settle-window).
 
 ### Unreported required checks
 
@@ -117,11 +117,18 @@ Output, each field omitted when empty:
 | `baseBehindBy`              | The PR base compare is behind; text also prints `**behind**` |
 | `trunkBehindBy`             | The trunk compare is behind                                  |
 | `actionsWorkflowInProgress` | A relevant Actions suite has not completed                   |
-| `awaitingCheckRegistration` | The head is under 60 seconds old and has no relevant check   |
+| `awaitingCheckRegistration` | The head is inside its settle window with no Actions verdict |
 
 ### Fresh head settle window
 
-GitHub reports a new head as `CLEAN` with an empty check rollup until apps and Actions register their checks, a few seconds after the push. A head with no relevant check and no running Actions suite is therefore `PENDING` (`wait`), with `awaitingCheckRegistration` set, until it is 60 seconds old. After that it can be `READY` as before, so a repository with no CI still finishes. The window is a fixed constant, not a config key.
+GitHub reports a new head as `CLEAN` with an empty check rollup until apps and Actions register their checks, a few seconds after the push. A head with no Actions check that is passing, failing, or in progress is therefore `PENDING` (`wait`), with `awaitingCheckRegistration` set, until its settle window ends. After that it can be `READY`, so a repository with no CI still finishes. The windows are fixed constants, not config keys:
+
+| Checks on the head                                                            | Window      |
+| ----------------------------------------------------------------------------- | ----------- |
+| None, or only third-party checks, commit statuses, ignored or filtered checks | 60 seconds  |
+| At least one skipped Actions check, with or without third-party checks        | 180 seconds |
+
+Third-party checks do not end the window, because they can pass before Actions creates the push's runs. Skipped Actions checks get the longer one: another event, such as an edit to the PR description, can start and skip runs before the push's own runs exist, and GitHub can take minutes to create those. A pull request whose Actions checks are all skipped therefore waits up to three minutes after a push. With no relevant check at all, a running Actions suite holds the head without a time limit instead (`actionsWorkflowInProgress`).
 
 The head's age is when it last reached GitHub: the newest of its check suites' creation times (any app, since apps create their suites at push time), its latest force-push, the head commit's committer date (GraphQL only), and the PR's creation. An old committer date adds nothing, so a rebased or long-local commit cannot shorten the window; a fresh one dates an ordinary push to an old PR that has no suite yet. When none of these is known, the head is treated as settled. REST reads suite times and the pull's `created_at` (it has no committer date, so an ordinary push to an old PR that has no suite yet is not held there); when REST omits them the age stays unknown and no window applies. A report waiting in the window is never replayed from a cached idle report, because only the clock ends the wait.
 

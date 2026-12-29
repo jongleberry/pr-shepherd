@@ -183,8 +183,8 @@ export interface ShepherdReport {
   /** A relevant Actions workflow suite on the head has not completed. */
   actionsWorkflowInProgress?: true;
   /**
-   * The head reached GitHub under a minute ago with no relevant check yet, so READY is held
-   * while checks register. Omitted otherwise.
+   * The head reached GitHub moments ago and no Actions check on it has a verdict yet, so READY
+   * is held while checks register. Omitted otherwise.
    */
   awaitingCheckRegistration?: true;
   /** Bottom open layer of this PR's native stack. Starts a trunk rebase. */

@@ -605,10 +605,10 @@ async function runScopedCheck(
       visibleChangesRequestedIds.has(review.id)
     );
   }).length;
-  // A head that reached GitHub moments ago has no checks yet because they are not registered,
-  // not because the repository has none; hold READY until the settle window passes.
+  // A head that reached GitHub moments ago has no Actions verdict yet because its runs are not
+  // registered, not because the repository has none; hold READY until the settle window passes.
   const settling = headStillSettling({
-    hasChecks: verdict.hasChecks,
+    checks: classifiedChecks,
     actionsWorkflowInProgress: unreported.actionsWorkflowInProgress === true,
     headFreshAtUnix: batchData.headFreshAtUnix,
     nowUnix: Math.floor(Date.now() / 1000),

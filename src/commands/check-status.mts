@@ -4,7 +4,8 @@ import type { CiVerdict } from "../checks/classify.mts";
 /**
  * `awaitingChecks` is true when required checks have not reported, or when the PR has no relevant
  * check yet while a relevant Actions workflow suite is still running: the suite exists before
- * its check runs, so a CLEAN or DRAFT merge state is not yet proof that CI passed.
+ * its check runs, so a CLEAN or DRAFT merge state is not yet proof that CI passed. It is also true
+ * while a fresh head has no Actions verdict (`headStillSettling`).
  */
 export function computeStatus(
   verdict: CiVerdict,
