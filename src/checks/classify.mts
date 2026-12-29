@@ -27,7 +27,11 @@ import picomatch from "picomatch";
  */
 export function classifyChecks(
   checks: CheckRun[],
-  opts: { additionalRelevantEvents?: string[]; requiredContexts?: readonly string[] } = {},
+  opts: {
+    applyIgnore?: boolean;
+    additionalRelevantEvents?: string[];
+    requiredContexts?: readonly string[];
+  } = {},
 ): ClassifiedCheck[] {
   const config = loadConfig();
   const relevantEvents = new Set([
@@ -35,10 +39,9 @@ export function classifyChecks(
     ...(opts.additionalRelevantEvents ?? []),
   ]);
   const isIgnored = buildMatcher(config.checks.ignore ?? []);
-  const isProtected = buildMatcher(config.checks["never-ignore"] ?? []);
-  const protectedRunIds = buildProtectedRunIds(checks, isProtected);
+  const protectedRunIds = buildProtectedRunIds(checks, config.checks["never-ignore"]);
   const classified = checks.map((c): ClassifiedCheck => {
-    if (isIgnored(c.name) && !isProtectedCheck(c, protectedRunIds)) {
+    if (opts.applyIgnore !== false && isIgnored(c.name) && !isProtectedCheck(c, protectedRunIds)) {
       return { ...c, category: "ignored" as const };
     }
     return classify(c, relevantEvents);
@@ -54,10 +57,11 @@ function buildMatcher(patterns: string[]): (name: string) => boolean {
   return picomatch(patterns, { nocase: true });
 }
 
-function buildProtectedRunIds(
+export function buildProtectedRunIds(
   checks: CheckRun[],
-  isProtected: (name: string) => boolean,
+  patterns = loadConfig().checks["never-ignore"],
 ): Set<string> {
+  const isProtected = buildMatcher(patterns ?? []);
   const protectedRunIds = new Set<string>();
   for (const check of checks) {
     if (check.runId == null) continue;
@@ -68,7 +72,7 @@ function buildProtectedRunIds(
   return protectedRunIds;
 }
 
-function isProtectedCheck(check: CheckRun, protectedRunIds: Set<string>): boolean {
+export function isProtectedCheck(check: CheckRun, protectedRunIds: Set<string>): boolean {
   return check.runId != null && protectedRunIds.has(check.runId);
 }
 
@@ -127,7 +131,7 @@ export interface CiVerdict {
   anyFailing: boolean;
   /** Names of checks that were filtered out (triggered by non-PR events). */
   filteredNames: string[];
-  /** Names of checks suppressed by the user's checks.ignore config. */
+  /** Names suppressed by checks.ignore or set aside for an UNSTABLE requeue. */
   ignoredNames: string[];
   /** Names of failing checks covered by another run of the same workflow and event. */
   supersededNames: string[];

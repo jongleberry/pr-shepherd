@@ -1,6 +1,6 @@
 import { parseBranchRules, requiredContextsIncomplete } from "../../github/batch-parsers-rules.mts";
 import { classifiedSummaryChecks } from "../../github/poll-summary-checks.mts";
-import { requiredChecksPassed } from "../check-queue-set-aside.mts";
+import { requeueChecksPassed } from "../check-queue-set-aside.mts";
 import type { PollSummaryChecks } from "../../types.mts";
 import { hasNoRelevantChecks } from "../../github/poll-summary-unreported.mts";
 import type { RawSummaryPr } from "../../github/poll-summary-raw.mts";
@@ -11,7 +11,7 @@ const LEFT_CLEAN_STATES = new Set(["UNSTABLE", "DIRTY", "BEHIND"]);
 /**
  * Why the fresh read taken just before a READY is certified contradicts that READY report, or
  * `undefined` when it does not. Only evidence the next full check will also see counts: a
- * relevant check still running, a running Actions suite with no relevant check, or a merge
+ * relevant check still running (except a known optional job revalidated for an UNSTABLE requeue), a running Actions suite with no relevant check, or a merge
  * state that changed to `UNSTABLE`, `DIRTY` or `BEHIND`. Failing checks, unreported required
  * checks and a transient `UNKNOWN` are left to the next full check, and so is anything the
  * summary cannot confirm (an unavailable read, incomplete pages), so a summary that merely
@@ -54,7 +54,7 @@ function onlyOptionalPending(raw: RawSummaryPr, ignored: string[]): boolean {
   const checks = classifiedSummaryChecks(raw, contexts);
   return (
     !rules.requiresWorkflows &&
-    requiredChecksPassed(contexts, checks) &&
+    requeueChecksPassed(contexts, checks) &&
     checks.every((check) => check.category !== "in_progress" || ignored.includes(check.name))
   );
 }

@@ -1,3 +1,4 @@
+import { buildProtectedRunIds, classifyChecks, isProtectedCheck } from "../checks/classify.mts";
 import { triageFailingChecks } from "../checks/triage.mts";
 import type { TriageBudget } from "../checks/triage-budget.mts";
 import type { RepoInfo } from "../github/client.mts";
@@ -18,13 +19,24 @@ export function canRequeueUnstable(data: BatchPrData, checks: ClassifiedCheck[])
     data.reviewThreads.some((t) => !t.isResolved)
   )
     return false;
-  return requiredChecksPassed(rules.requiredStatusCheckContexts, checks);
+  return requeueChecksPassed(rules.requiredStatusCheckContexts, checks);
 }
 
-export function requiredChecksPassed(contexts: string[], checks: ClassifiedCheck[]): boolean {
+export function requeueChecksPassed(contexts: string[], checks: ClassifiedCheck[]): boolean {
   const required = new Set(contexts.map((name) => name.trim()));
+  // Ignored runs skip supersession in the ordinary verdict. Recover it before
+  // evaluating required names, without changing what the report displays.
+  const current = checks.some((c) => c.category === "ignored" && required.has(c.name.trim()))
+    ? classifyChecks(checks, { requiredContexts: contexts, applyIgnore: false })
+    : checks;
+  const protectedRuns = buildProtectedRunIds(current);
   const passed = new Set<string>();
-  for (const check of checks) {
+  for (const check of current) {
+    if (
+      (check.category === "failing" || check.category === "in_progress") &&
+      isProtectedCheck(check, protectedRuns)
+    )
+      return false;
     const name = check.name.trim();
     if (check.category === "superseded" || !required.has(name)) continue;
     if (check.status !== "COMPLETED" || check.conclusion !== "SUCCESS") return false;
