@@ -23,20 +23,21 @@ export function canRequeueUnstable(data: BatchPrData, checks: ClassifiedCheck[])
 }
 
 export function requeueChecksPassed(contexts: string[], checks: ClassifiedCheck[]): boolean {
+  // Test protection on the ordinary verdict: an ignored run's success does not replace a
+  // protected failure there, and the reclassification below would let it.
+  const protectedRuns = buildProtectedRunIds(checks);
+  const isBlocking = (check: ClassifiedCheck) =>
+    (check.category === "failing" || check.category === "in_progress") &&
+    isProtectedCheck(check, protectedRuns);
+  if (checks.some(isBlocking)) return false;
   const required = new Set(contexts.map((name) => name.trim()));
   // Ignored runs skip supersession in the ordinary verdict. Recover it before
   // evaluating required names, without changing what the report displays.
   const current = checks.some((c) => c.category === "ignored" && required.has(c.name.trim()))
     ? classifyChecks(checks, { requiredContexts: contexts, applyIgnore: false })
     : checks;
-  const protectedRuns = buildProtectedRunIds(current);
   const passed = new Set<string>();
   for (const check of current) {
-    if (
-      (check.category === "failing" || check.category === "in_progress") &&
-      isProtectedCheck(check, protectedRuns)
-    )
-      return false;
     const name = check.name.trim();
     if (check.category === "superseded" || !required.has(name)) continue;
     if (check.status !== "COMPLETED" || check.conclusion !== "SUCCESS") return false;

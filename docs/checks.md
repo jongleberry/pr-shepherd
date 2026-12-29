@@ -43,7 +43,7 @@ Each check gets one `CheckCategory`. Rules apply in this order; the first match 
 
 `checks.ignore` matches the raw check name (`CheckRun.name` or `StatusContext.context`), case-insensitively, and removes matches from the CI verdict. `checks.never-ignore` wins when it matches the workflow name or check name of any check in that Actions run: the run's checks stay visible and blocking. Shepherd never cancels runs itself; on `triage` it may print `gh run cancel` for in-progress runs whose workflow declares `concurrency.cancel-in-progress: true`, except those matching `checks.never-cancel` ([configuration.md](configuration.md#checksnever-cancel--default-)).
 
-For a first queue removal on the current base tip, `ignoredNames` also includes optional failures and pending checks set aside for an eligible `UNSTABLE` requeue. Their details and annotations are omitted for that decision. Protected runs still block.
+For a first queue removal on the current base tip, `ignoredNames` also includes optional failures and pending checks set aside for an eligible `UNSTABLE` requeue. Their details and annotations are omitted for that decision. Protected runs still block, including a protected failure whose only newer success is an ignored check.
 
 `checks.never-ignore` does not bypass the event filter. A protected workflow triggered by `workflow_dispatch`, `push`, or another non-PR event counts toward readiness only if that event is in `checks.ci-trigger-events`.
 
