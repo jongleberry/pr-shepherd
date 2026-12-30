@@ -36,7 +36,7 @@ import {
  * never discarded, so edited-comment markers are written on the result it returns.
  */
 export async function runIterateTick(opts: IterateCommandOptions): Promise<IterateResult> {
-  const sink: { ciStartDeadlineSeconds?: number } = {};
+  const sink: NonNullable<IterateCommandOptions["stallDeadlineSink"]> = {};
   const result = await runIterate({
     ...opts,
     persistSeen: true,
@@ -59,6 +59,7 @@ export async function runIterateTick(opts: IterateCommandOptions): Promise<Itera
         queued: result.mergeQueue?.inQueue === true,
         restMerge: result.action === "merge" && result.merge.mode === "rest",
         stallDeadlineSeconds,
+        settleDeadlineSeconds: sink.settleDeadlineSeconds,
       },
       nowMs,
     ),

@@ -69,7 +69,12 @@ async function runPollCore(
   let prNumber = opts.prNumber;
   let debounceUntil: number | null = null;
   const rateLimitRetry = createUntilTerminalRateLimitRetry();
-  const head: { headSha?: string; headRef?: string; ciStartDeadlineSeconds?: number } = {};
+  const head: {
+    headSha?: string;
+    headRef?: string;
+    ciStartDeadlineSeconds?: number;
+    settleDeadlineSeconds?: number;
+  } = {};
   while (true) {
     beforeTick?.();
     tick += 1;

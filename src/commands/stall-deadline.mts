@@ -26,15 +26,19 @@ export async function aggregateDeadline(
   return firstDeadline([stall, "stall-timeout"], ...ready);
 }
 
-/** The `deadlineAt` for a single-PR wait: the stall timeout, the CI-start timeout, or the ready-delay. */
+/**
+ * The `deadlineAt` for a single-PR wait: the stall timeout, the CI-start timeout, a fresh head's settle window,
+ * or the ready-delay.
+ */
 export async function onePrDeadline(
   result: IterateResult,
   opts: { stallTimeoutSeconds?: number },
-  sink: { ciStartDeadlineSeconds?: number },
+  sink: { ciStartDeadlineSeconds?: number; settleDeadlineSeconds?: number },
 ): Promise<WaitDeadline | undefined> {
   return firstDeadline(
     [await readStallDeadline(result, opts.stallTimeoutSeconds), "stall-timeout"],
     [result.action === "wait" ? sink.ciStartDeadlineSeconds : undefined, "CI-start"],
+    [result.action === "wait" ? sink.settleDeadlineSeconds : undefined, "settle-window"],
     [
       result.action === "ready" && result.remainingSeconds > 0
         ? Date.now() / 1000 + result.remainingSeconds

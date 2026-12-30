@@ -280,11 +280,11 @@ export interface IterateCommandOptions extends GlobalOptions {
    */
   fingerprintCache?: boolean;
   /**
-   * Internal. A single tick passes a sink that receives the CI-start stall deadline (oldest
-   * unstarted check age + stall timeout) so `nextCheck` can wake before it. Excluded from
-   * the public `IterateInput` in api.mts.
+   * Internal. Receives the CI-start stall deadline (oldest unstarted check age + stall timeout)
+   * and the end of a fresh head's settle window, so `nextCheck` and an event wait can wake at
+   * them. Excluded from the public `IterateInput` in api.mts.
    */
-  stallDeadlineSink?: { ciStartDeadlineSeconds?: number };
+  stallDeadlineSink?: { ciStartDeadlineSeconds?: number; settleDeadlineSeconds?: number };
   /**
    * Internal. Poll receives the PR's head SHA and head branch from the tick's batch data so
    * event-driven waits can match webhook events. Never serialized into a result. Excluded from

@@ -38,6 +38,8 @@ interface NextCheckFacts {
   restMerge?: boolean;
   /** Unix seconds when an unchanged state would trip the stall timeout. */
   stallDeadlineSeconds?: number;
+  /** Unix seconds when a fresh head's settle window ends. */
+  settleDeadlineSeconds?: number;
 }
 
 /**
@@ -58,6 +60,12 @@ export function nextCheckCandidates(facts: NextCheckFacts, nowMs: number): NextC
     candidates.push({ reason: "merge-queue", seconds: MERGE_QUEUE_RECHECK_SECONDS });
   } else {
     candidates.push({ reason: "safety-net", seconds: SAFETY_NET_SECONDS });
+  }
+  if (facts.action === "wait" && facts.settleDeadlineSeconds !== undefined) {
+    candidates.push({
+      reason: "settle-window",
+      seconds: facts.settleDeadlineSeconds - nowMs / 1000,
+    });
   }
   if (facts.stallDeadlineSeconds !== undefined) {
     candidates.push({

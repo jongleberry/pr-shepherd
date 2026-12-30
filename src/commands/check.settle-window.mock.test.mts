@@ -61,6 +61,21 @@ describe("runCheck settle window for a head with no relevant check", () => {
     expect(report.awaitingCheckRegistration).toBeUndefined();
   });
 
+  // Issue #1037: a description edit started runs that were skipped before the push's runs existed.
+  it("is PENDING while only skipped Actions runs and third-party checks are on the head", async () => {
+    const checks = [
+      makeCheck({ name: "third-party", event: null }),
+      makeCheck({ name: "edited", conclusion: "SKIPPED", runId: "1" }),
+    ];
+    mockFetchPrBatch.mockResolvedValue({ data: zeroCheckClean(83, { checks }) });
+    const held = await runCheck(BASE_OPTS);
+    expect(held.status).toBe("PENDING");
+    expect(held.awaitingCheckRegistration).toBe(true);
+    expect(held.settleDeadlineUnix).toBe(NOW + 97);
+    mockFetchPrBatch.mockResolvedValue({ data: zeroCheckClean(180, { checks }) });
+    expect((await runCheck(BASE_OPTS)).status).toBe("READY");
+  });
+
   it("reports the Actions suite, not the settle flag, once the suite exists", async () => {
     mockFetchPrBatch.mockResolvedValue({
       data: zeroCheckClean(2),

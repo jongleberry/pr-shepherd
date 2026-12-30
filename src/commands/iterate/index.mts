@@ -149,6 +149,10 @@ async function runIterateCore(
     checkContext,
   );
   tick.report = report;
+  // Assigned every tick, because a poll reuses its sink and a settled head must clear the old one.
+  if (opts.stallDeadlineSink) {
+    opts.stallDeadlineSink.settleDeadlineSeconds = report.settleDeadlineUnix;
+  }
   if (opts.eventTargetSink) {
     opts.eventTargetSink.headSha = report.headSha;
     opts.eventTargetSink.headRef = report.headRefName;
