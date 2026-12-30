@@ -206,6 +206,22 @@ describe("runPoll with hook-harness events", () => {
       expect(stderr).toHaveBeenCalledWith(expect.stringContaining("woke on CI-start deadline"));
     });
 
+    it("wakes when the settle window reported by the tick ends", async () => {
+      vi.mocked(readStallState).mockResolvedValue({ ok: true } as never);
+      mockRunIterate.mockReset();
+      mockRunIterate.mockImplementationOnce(async (opts) => {
+        opts.stallDeadlineSink!.settleDeadlineSeconds = Date.now() / 1000 + 97;
+        return result("wait");
+      });
+      mockRunIterate.mockResolvedValue(result("cancel", { state: "MERGED" }));
+      const done = runPoll({ ...base, timeoutSeconds: 1000, verbose: true });
+      await vi.advanceTimersByTimeAsync(97_000);
+      await done;
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringContaining("woke on settle-window deadline"),
+      );
+    });
+
     it("never ticks sooner than the plain interval when the deadline is past", async () => {
       stallAt(-10);
       const done = runPoll({ ...base, timeoutSeconds: 1000 });

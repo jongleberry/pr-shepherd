@@ -42,7 +42,7 @@ import {
   isQueuedConflict,
 } from "./check-annotations.mts";
 import { buildTerminalReport } from "./check-terminal-report.mts";
-import { headStillSettling } from "./check-settle.mts";
+import { settleDeadline } from "./check-settle.mts";
 import {
   isBlockedByFilteredCheck,
   refreshReadyMergeability,
@@ -607,7 +607,7 @@ async function runScopedCheck(
   }).length;
   // A head that reached GitHub moments ago has no Actions verdict yet because its runs are not
   // registered, not because the repository has none; hold READY until the settle window passes.
-  const settling = headStillSettling({
+  const settleDeadlineUnix = settleDeadline({
     checks: classifiedChecks,
     actionsWorkflowInProgress: unreported.actionsWorkflowInProgress === true,
     headFreshAtUnix: batchData.headFreshAtUnix,
@@ -616,7 +616,7 @@ async function runScopedCheck(
   const awaitingChecks =
     unreported.hasUnreportedRequired ||
     (!verdict.hasChecks && unreported.actionsWorkflowInProgress === true) ||
-    settling;
+    settleDeadlineUnix !== undefined;
   let status = computeStatus(
     verdict,
     threadVisibility.activeThreads.length + threadVisibility.resolutionOnlyThreads.length,
@@ -1007,7 +1007,10 @@ async function runScopedCheck(
     ...(unreported.actionsWorkflowInProgress && {
       actionsWorkflowInProgress: true as const,
     }),
-    ...(settling && { awaitingCheckRegistration: true as const }),
+    ...(settleDeadlineUnix !== undefined && {
+      awaitingCheckRegistration: true as const,
+      settleDeadlineUnix,
+    }),
     ...(unreported.stackBottomPr !== undefined && {
       stackBottomPr: unreported.stackBottomPr,
     }),

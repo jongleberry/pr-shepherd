@@ -82,6 +82,17 @@ describe("nextCheckCandidates", () => {
     expect(nextCheckCandidates({ action: "triage", queued: true }, NOW_MS)).toEqual(safety);
   });
 
+  it("adds the end of a settle window only to a wait", () => {
+    const settleDeadlineSeconds = NOW_MS / 1000 + 97;
+    expect(nextCheckCandidates({ action: "wait", settleDeadlineSeconds }, NOW_MS)).toContainEqual({
+      reason: "settle-window",
+      seconds: 97,
+    });
+    expect(
+      nextCheckCandidates({ action: "ready", remainingSeconds: 5, settleDeadlineSeconds }, NOW_MS),
+    ).toEqual([{ reason: "ready-delay", seconds: 5 }]);
+  });
+
   it("adds a stall-timeout deadline relative to now", () => {
     const candidates = nextCheckCandidates(
       { action: "wait", stallDeadlineSeconds: NOW_MS / 1000 + 120 },

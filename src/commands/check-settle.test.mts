@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClassifiedCheck } from "../types.mts";
-import { headStillSettling } from "./check-settle.mts";
+import { settleDeadline } from "./check-settle.mts";
 
 const NOW = 1_000;
 const settling = (
@@ -8,7 +8,7 @@ const settling = (
   checks: ClassifiedCheck[] = [],
   actionsWorkflowInProgress = false,
 ) =>
-  headStillSettling({
+  settleDeadline({
     checks,
     actionsWorkflowInProgress,
     nowUnix: NOW,
@@ -28,7 +28,7 @@ const check = (
 });
 const thirdParty = check("passed", null);
 
-describe("headStillSettling", () => {
+describe("settleDeadline", () => {
   it.each([
     ["no check", [], 60],
     ["only third-party checks", [thirdParty], 60],
@@ -36,23 +36,23 @@ describe("headStillSettling", () => {
     ["only skipped Actions checks", [check("skipped")], 180],
     ["skipped Actions checks and passing third-party checks", [thirdParty, check("skipped")], 180],
   ])("holds a head with %s until its window ends", (_name, checks, window) => {
-    expect(settling(window - 1, checks)).toBe(true);
-    expect(settling(window, checks)).toBe(false);
+    expect(settling(window - 1, checks)).toBe(NOW + 1);
+    expect(settling(window, checks)).toBeUndefined();
   });
 
   it.each(["passed", "failing", "in_progress"] as const)(
     "does not hold a head with an Actions check that is %s",
     (category) => {
-      expect(settling(1, [check("skipped"), check(category)])).toBe(false);
+      expect(settling(1, [check("skipped"), check(category)])).toBeUndefined();
     },
   );
 
   it("does not hold when the age is unknown", () => {
-    expect(settling(undefined, [check("skipped")])).toBe(false);
+    expect(settling(undefined, [check("skipped")])).toBeUndefined();
   });
 
   it("leaves a running Actions suite to its own guard only when nothing has reported", () => {
-    expect(settling(1, [], true)).toBe(false);
-    expect(settling(1, [thirdParty], true)).toBe(true);
+    expect(settling(1, [], true)).toBeUndefined();
+    expect(settling(1, [thirdParty], true)).toBe(NOW + 59);
   });
 });

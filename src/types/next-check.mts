@@ -1,6 +1,7 @@
 /** Why a deadline exists even though GitHub events may wake the session first. */
 export type NextCheckReason =
   | "ready-delay"
+  | "settle-window"
   | "stall-timeout"
   | "merge-queue"
   | "merge-pending"

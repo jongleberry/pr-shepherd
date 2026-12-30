@@ -110,6 +110,21 @@ describe("runIterateTick", () => {
     });
   });
 
+  it("wakes when a fresh head's settle window ends, but not before the quota floor", async () => {
+    const wait = { action: "wait", ...base };
+    m.runIterate.mockImplementation(async (o: { stallDeadlineSink: object }) => {
+      Object.assign(o.stallDeadlineSink, { settleDeadlineSeconds: NOW / 1000 + 97 });
+      return wait;
+    });
+    expect(await runIterateTick(opts)).toMatchObject({
+      nextCheck: { reason: "settle-window", at: "2024-05-15T19:09:00Z", inSeconds: 120 },
+    });
+    Object.assign(wait, { quotaWarning: { pollIntervalMinutes: 10 } });
+    expect(await runIterateTick(opts)).toMatchObject({
+      nextCheck: { reason: "settle-window", at: "2024-05-15T19:17:00Z" },
+    });
+  });
+
   it("returns triage unchanged and without nextCheck", async () => {
     const triage = { action: "triage", triage: { instructions: ["Rerun Shepherd now."] }, ...base };
     m.runIterate.mockResolvedValue(triage);

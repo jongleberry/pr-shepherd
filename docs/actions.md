@@ -379,6 +379,7 @@ The field and lines are omitted when nothing was left in place: a PR that is mer
 | `nextCheck.reason` | Meaning                                                                                                                     |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `ready-delay`      | The ready-delay deadline.                                                                                                   |
+| `settle-window`    | On `wait`, a fresh head's [settle window](checks.md#fresh-head-settle-window) ends.                                         |
 | `stall-timeout`    | The unchanged-state stall timer, or on `wait` the time the oldest unstarted check's age reaches the CI-start stall timeout. |
 | `merge-queue`      | A queued PR recheck.                                                                                                        |
 | `merge-pending`    | A printed REST or stack merge (both run `apply merge`) that can stay `pending`; about five minutes.                         |

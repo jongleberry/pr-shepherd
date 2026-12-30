@@ -71,6 +71,7 @@ describe("runCheck settle window for a head with no relevant check", () => {
     const held = await runCheck(BASE_OPTS);
     expect(held.status).toBe("PENDING");
     expect(held.awaitingCheckRegistration).toBe(true);
+    expect(held.settleDeadlineUnix).toBe(NOW + 97);
     mockFetchPrBatch.mockResolvedValue({ data: zeroCheckClean(180, { checks }) });
     expect((await runCheck(BASE_OPTS)).status).toBe("READY");
   });

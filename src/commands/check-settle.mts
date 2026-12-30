@@ -18,27 +18,29 @@ const SKIPPED_ACTIONS_SETTLE_SECONDS = 180;
 const VERDICT_CATEGORIES: ReadonlySet<string> = new Set(["passed", "failing", "in_progress"]);
 
 /**
- * True while a head with no Actions verdict is younger than its settle window. Third-party checks
+ * When the settle window of a head with no Actions verdict ends (Unix seconds), or undefined when
+ * the head is not held. Third-party checks
  * and commit statuses (no workflow event) do not count: they can pass before Actions creates the
  * push's runs. `headFreshAtUnix` is when the head last reached GitHub; without it the head is
  * treated as settled, so an unknown age never holds a PR back. A running Actions suite on a head
  * with no relevant check already holds READY without this window.
  */
-export function headStillSettling(input: {
+export function settleDeadline(input: {
   checks: readonly ClassifiedCheck[];
   actionsWorkflowInProgress: boolean;
   headFreshAtUnix?: number | undefined;
   nowUnix: number;
-}): boolean {
-  if (input.headFreshAtUnix === undefined) return false;
+}): number | undefined {
+  if (input.headFreshAtUnix === undefined) return undefined;
   const reported = input.checks.filter((check) => VERDICT_CATEGORIES.has(check.category));
-  if (reported.length === 0 && input.actionsWorkflowInProgress) return false;
-  if (reported.some(isActionsCheck)) return false;
+  if (reported.length === 0 && input.actionsWorkflowInProgress) return undefined;
+  if (reported.some(isActionsCheck)) return undefined;
   const actionsSkipped = input.checks.some(
     (check) => check.category === "skipped" && isActionsCheck(check),
   );
   const window = actionsSkipped ? SKIPPED_ACTIONS_SETTLE_SECONDS : CHECK_SETTLE_SECONDS;
-  return input.nowUnix - input.headFreshAtUnix < window;
+  const deadline = input.headFreshAtUnix + window;
+  return input.nowUnix < deadline ? deadline : undefined;
 }
 
 /** Only a check from a workflow run carries the event that started it. */

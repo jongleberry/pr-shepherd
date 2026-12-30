@@ -187,6 +187,8 @@ export interface ShepherdReport {
    * is held while checks register. Omitted otherwise.
    */
   awaitingCheckRegistration?: true;
+  /** When that hold ends if no Actions check reports first. Set with `awaitingCheckRegistration`. */
+  settleDeadlineUnix?: number;
   /** Bottom open layer of this PR's native stack. Starts a trunk rebase. */
   stackBottomPr?: number;
 }

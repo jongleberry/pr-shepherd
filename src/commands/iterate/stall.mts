@@ -247,9 +247,12 @@ function stallStateUnavailable(
   });
 }
 
-/** Internal out-parameter: when the earliest unstarted check would trip the CI-start stall. */
+/** Internal out-parameter: deadlines no GitHub event announces. */
 export interface StallDeadlineSink {
+  /** When the earliest unstarted check would trip the CI-start stall. */
   ciStartDeadlineSeconds?: number;
+  /** When a fresh head's settle window ends. */
+  settleDeadlineSeconds?: number;
 }
 
 interface CiStartOptions {
