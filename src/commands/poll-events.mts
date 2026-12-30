@@ -21,7 +21,7 @@ interface WaitTickInput {
   recheck: boolean;
   /** Epoch ms of a time-based deadline that caps the healthy event wait. */
   deadlineAt?: number;
-  /** Which timer `deadlineAt` belongs to: `stall-timeout`, `ready-delay`, or `CI-start`. */
+  /** Which timer `deadlineAt` belongs to: `stall-timeout`, `ready-delay`, `CI-start`, or `settle-window`. */
   deadlineReason?: string;
 }
 
