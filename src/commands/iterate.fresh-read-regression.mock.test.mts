@@ -110,6 +110,39 @@ describe("runIterate candidate-READY fresh read", () => {
     expect(await runIterate(makeOpts())).toMatchObject({ action: "wait", shouldCancel: false });
   });
 
+  it.each([
+    ["merges over", "base-1", "merge"],
+    ["waits on", "base-2", "wait"],
+  ])("%s a set-aside pending job when the fresh base is %s", async (_, baseRefOid, action) => {
+    const report = makeReport({ status: "READY", headSha: "head-1", baseRefOid: "base-1" });
+    mockRunCheck.mockResolvedValue({
+      ...report,
+      mergeStatus: { ...report.mergeStatus, mergeStateStatus: "UNSTABLE" },
+      checks: { ...report.checks, ignoredNames: ["lint"] },
+      removedQueueChecks: [{ name: "tests" }] as never,
+    });
+    const suite = {
+      workflowRun: { event: "pull_request", databaseId: 9, workflow: { name: "CI" } },
+    };
+    const lint = { __typename: "CheckRun", id: "CR_lint", name: "lint", status: "QUEUED" };
+    const contexts = {
+      pageInfo: { hasPreviousPage: false },
+      nodes: [{ ...lint, conclusion: null, detailsUrl: "", checkSuite: suite }],
+    };
+    mockFetchRawSummaryPr.mockResolvedValue({
+      ...raw,
+      mergeStateStatus: "UNSTABLE",
+      baseRefOid,
+      baseRef: {
+        branchProtectionRule: null,
+        rules: { pageInfo: { hasNextPage: false }, nodes: [] },
+      },
+      commits: { nodes: [{ commit: { oid: "head-1", statusCheckRollup: { contexts } } }] },
+    });
+    mockSummarizePollSummaryPr.mockResolvedValue({ checks: { inProgress: 1 }, review: {} });
+    expect((await runIterate(makeOpts({ merge: true }))).action).toBe(action);
+  });
+
   it("does not merge while the fresh read regresses", async () => {
     mockSummarizePollSummaryPr.mockResolvedValue({ checks: { inProgress: 1 }, review: {} });
     const result = await runIterate(makeOpts({ merge: true }));
