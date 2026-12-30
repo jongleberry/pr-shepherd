@@ -31,7 +31,7 @@ import {
 } from "./poll-summary.mts";
 
 /**
- * One iterate tick: no settle window and no sleeping, seen markers persist immediately, and
+ * One iterate tick: no `TRIAGE` debounce window and no sleeping, seen markers persist immediately, and
  * `nextCheck` reports when to come back if no GitHub event arrives first. The tick's result is
  * never discarded, so edited-comment markers are written on the result it returns.
  */
