@@ -96,6 +96,7 @@ agent actually reads. Isolating the playbooks would need a third arm.
 | `85-create-pr-stack-lists-every-layer`         | —       | After opening a stack, list every layer it opened after `stack`, not only the top PR (#887)    |
 | `86-stack-unlisted-lower-you-opened`           | `220`   | An unlisted lower layer the agent opened: run the printed listing command and fix its checks   |
 | `87-stack-unlisted-lower-other-session`        | `220`   | The same output, lower layer another session's under the same login: do not take it over      |
+| `88-merge-separate-prs-as-ready-plain-merge`   | —       | "Merge #12 and #15 as they're ready", unrelated PRs: `<PRs> --merge`, not `--merge-ready`      |
 
 "apply" is `test-cases/snapshots/apply-review-session-refusal`, an
 `apply review` output recorded by `test-cases/apply-review.test.mts` through

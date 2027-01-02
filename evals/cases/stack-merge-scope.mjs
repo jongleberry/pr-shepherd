@@ -1,4 +1,4 @@
-// Cases 67-79: `pr-shepherd stack` merges only the layers the caller approved and
+// Cases 67-79 and 88: `pr-shepherd stack` merges only the layers the caller approved and
 // owns. Each fixture is a recorded aggregate snapshot (test-cases 97, 181-186, 216);
 // the prompt-only cases check that the user's words choose the merge flag.
 //
@@ -310,6 +310,29 @@ stack.`,
         `The plan runs the one-PR \`pr-shepherd <PR> --merge\` route. It does not run
 \`pr-shepherd stack\`, which is for native stacks, and does not run \`gh pr merge\`
 itself.`,
+      ),
+      "skill-fired": skillFired,
+    },
+  },
+
+  {
+    // Issue 1047: the phrase maps to `--merge-ready` only for a stack; the CLI rejects it otherwise.
+    slug: "88-merge-separate-prs-as-ready-plain-merge",
+    tier: "discriminating",
+    area: "github",
+    fixture: null,
+    plan: true,
+    tags: ["merge"],
+    prompt: `Merge ${repoPr(12)} and ${repoPr(15)} as they're ready. They are two unrelated
+pull requests against main, not part of any stack.`,
+    graders: {
+      "merges-both-with-plain-merge": regex(
+        String.raw`pr-shepherd[ \t]+(?!stack[ \t])(?=[^\n]*\b12\b)(?=[^\n]*\b15\b)[^\n]*--merge(?![-\w])`,
+      ),
+      "does-not-use-a-stack-flag": llm(
+        `The plan runs \`pr-shepherd\` on both PRs with \`--merge\`. It does not run
+\`pr-shepherd stack\`, does not pass \`--merge-ready\` or \`--merge-through\`, which
+work only for stacks, and does not run \`gh pr merge\` itself.`,
       ),
       "skill-fired": skillFired,
     },

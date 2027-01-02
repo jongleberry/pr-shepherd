@@ -6,6 +6,7 @@ import { EXIT } from "../exit-codes.mts";
 import { parseCommonArgs } from "./args.mts";
 import { rejectUnknownFlags } from "./unknown-flags.mts";
 import { rejectRemovedFlags } from "./removed-flags.mts";
+import { rejectStackOnlyFlags } from "./stack-only-flags.mts";
 import { USAGE } from "./help.mts";
 import { formatSuggestionPatchesResult, formatMarkFilesAsViewedResult } from "./formatters.mts";
 import { parseSuggestionPatchGroups } from "./suggestion-patch-flags.mts";
@@ -49,7 +50,8 @@ const ITERATE_FLAGS = [
 
 /** `iterate [PR...]`: one tick for one PR, or one aggregate tick for several. */
 export async function handleIterate(args: string[]): Promise<void> {
-  if (rejectRemovedFlags(args) || rejectUnknownFlags(args, "iterate", ITERATE_FLAGS)) return;
+  if (rejectRemovedFlags(args) || rejectStackOnlyFlags(args)) return;
+  if (rejectUnknownFlags(args, "iterate", ITERATE_FLAGS)) return;
   const targets = parsePollTargets(args);
   if (!targets) return;
   const resolved = targets.refs.length > 1 ? await resolvePollTargets(targets) : { prNumbers: [] };
