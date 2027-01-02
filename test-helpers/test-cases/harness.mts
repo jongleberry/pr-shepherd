@@ -942,12 +942,12 @@ export async function captureTwoTickStallRun(
   // Tick 2: readStallState returns old state so escalation fires
   mockReadStallState.mockResolvedValue({
     ok: true,
-    state: { fingerprint, firstSeenAt: NOW - 9999 },
+    state: { fingerprint, firstSeenAt: NOW - 9999, lastSeenAt: NOW - 60 },
   });
   const { out: textOut, exitCode } = await runMain(args);
   mockReadStallState.mockResolvedValue({
     ok: true,
-    state: { fingerprint, firstSeenAt: NOW - 9999 },
+    state: { fingerprint, firstSeenAt: NOW - 9999, lastSeenAt: NOW - 60 },
   });
   const { out: jsonOut, exitCode: jsonExitCode } = await runMain([...args, "--format=json"]);
 

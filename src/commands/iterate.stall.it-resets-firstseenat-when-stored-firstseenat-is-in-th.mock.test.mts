@@ -30,7 +30,7 @@ describe("runIterate — stall-timeout guard", () => {
     // firstSeenAt in the future → ageSeconds < 0 → clock-skew branch
     mockReadStallState.mockResolvedValue({
       ok: true,
-      state: { fingerprint: fp, firstSeenAt: NOW + 9999 },
+      state: { fingerprint: fp, firstSeenAt: NOW + 9999, lastSeenAt: NOW - 60 },
     });
 
     const result = await runIterate(makeOpts30mStall());

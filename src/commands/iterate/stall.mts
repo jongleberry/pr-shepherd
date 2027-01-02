@@ -10,6 +10,7 @@ import { checksWithActionableAnnotations } from "../check-annotations.mts";
 import { planCiStartInvestigation } from "./ci-start-stall.mts";
 import { stateUnavailableResult } from "./state-unavailable.mts";
 import { planStallRepair } from "./stall-repair.mts";
+import { nextStallWindow } from "../stall-window.mts";
 import { formatPrUrl } from "../../pr-reference.mts";
 import type {
   ClassifiedCheck,
@@ -182,55 +183,39 @@ export async function applyStallGuard(
     if (stallTimeoutSeconds <= 0) return prospectiveResult;
     return await stateUnavailable(read.reason);
   }
-  const stored = read.state;
-
-  const persistTimer = async (): Promise<IterateResult | undefined> => {
-    const wrote = await writeStallState(stallKey, { fingerprint, firstSeenAt: nowSeconds });
-    if (!wrote.ok && stallTimeoutSeconds > 0) {
-      return stateUnavailable(wrote.reason);
-    }
-    return undefined;
-  };
-
-  if (stored && stored.fingerprint === fingerprint) {
-    const ageSeconds = nowSeconds - stored.firstSeenAt;
-    if (ageSeconds < 0) {
-      // Clock skew: stored timestamp is in the future. Reset to avoid perpetually negative age.
-      const failed = await persistTimer();
-      if (failed) return failed;
-    } else if (stallTimeoutSeconds <= 0) {
-      // Stall detection disabled: refresh so re-enabling starts a fresh timer.
-      await writeStallState(stallKey, { fingerprint, firstSeenAt: nowSeconds });
-    } else if (ageSeconds >= stallTimeoutSeconds) {
-      const stalledDuration = formatDurationApprox(ageSeconds);
-      const pending = pendingReviewCommandsFromResult(prospectiveResult);
-      const escalateBase: Omit<EscalateDetails, "humanMessage"> = {
-        triggers: ["stall-timeout"],
-        unresolvedThreads: [...report.threads.actionable, ...report.threads.resolutionOnly].map(
-          toAgentThread,
-        ),
-        ambiguousComments: report.comments.actionable.map(toAgentComment),
-        changesRequestedReviews: report.changesRequestedReviews,
-        ...surfacedSummariesFromResult(prospectiveResult),
-        ...(pending && { pendingReviewCommands: pending }),
-        suggestion: buildEscalateSuggestion(["stall-timeout"], stalledDuration),
-      };
-      return {
-        ...base,
-        action: "escalate",
-        escalate: {
-          ...escalateBase,
-          humanMessage: buildEscalateHumanMessage(escalateBase, prReference),
-        },
-      };
-    }
-    // Within threshold: preserve firstSeenAt, emit the original result.
-    return prospectiveResult;
+  // A disabled timeout restarts the window on every run, so re-enabling it starts a fresh timer.
+  const window = nextStallWindow(
+    stallTimeoutSeconds > 0 ? read.state : null,
+    fingerprint,
+    nowSeconds,
+    stallTimeoutSeconds,
+  );
+  const wrote = await writeStallState(stallKey, window);
+  const ageSeconds = nowSeconds - window.firstSeenAt;
+  if (stallTimeoutSeconds > 0 && ageSeconds >= stallTimeoutSeconds) {
+    const stalledDuration = formatDurationApprox(ageSeconds);
+    const pending = pendingReviewCommandsFromResult(prospectiveResult);
+    const escalateBase: Omit<EscalateDetails, "humanMessage"> = {
+      triggers: ["stall-timeout"],
+      unresolvedThreads: [...report.threads.actionable, ...report.threads.resolutionOnly].map(
+        toAgentThread,
+      ),
+      ambiguousComments: report.comments.actionable.map(toAgentComment),
+      changesRequestedReviews: report.changesRequestedReviews,
+      ...surfacedSummariesFromResult(prospectiveResult),
+      ...(pending && { pendingReviewCommands: pending }),
+      suggestion: buildEscalateSuggestion(["stall-timeout"], stalledDuration),
+    };
+    return {
+      ...base,
+      action: "escalate",
+      escalate: {
+        ...escalateBase,
+        humanMessage: buildEscalateHumanMessage(escalateBase, prReference),
+      },
+    };
   }
-
-  // Fingerprint changed or no prior state — reset the stall timer.
-  const failed = await persistTimer();
-  if (failed) return failed;
+  if (!wrote.ok && stallTimeoutSeconds > 0) return await stateUnavailable(wrote.reason);
   return prospectiveResult;
 }
 

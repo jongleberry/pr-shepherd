@@ -7,13 +7,14 @@ import type { PollSummaryItem, PollSummaryResult } from "../types.mts";
 import { readStallRepair, writeStallRepair } from "../state/stall-repair.mts";
 import { formatDurationApprox } from "./iterate/escalate.mts";
 import { stallRepairStep } from "./iterate/stall-repair.mts";
+import { nextStallWindow } from "./stall-window.mts";
 import { summaryStatusSignature } from "./poll-summary-signature.mts";
 import { describeIdleLayers } from "./stack-drain.mts";
 
 /**
  * A `stack` plan that can only wait never reruns its layers' one-PR sessions, so their own
  * stall guards cannot fire. Escalate `stall-timeout` once that idle plan's fingerprint stays
- * unchanged for `stallTimeoutSeconds`; any other plan, or `0`, clears the timer. When the enabled
+ * unchanged for `stallTimeoutSeconds` of polling; any other plan, or `0`, clears the timer. When the enabled
  * timer cannot be read or written, escalate `stall-state-unavailable` instead of restarting it.
  */
 export async function applyStackStallGuard(
@@ -33,14 +34,12 @@ export async function applyStackStallGuard(
   const nowSeconds = Math.floor(Date.now() / 1000);
   const read = await readStackStallState(key);
   if (!read.ok) return await stackStateUnavailable(result, read.reason);
-  const stored = read.state;
-  if (!stored || stored.fingerprint !== fingerprint || stored.firstSeenAt > nowSeconds) {
-    const wrote = await writeStackStallState(key, { fingerprint, firstSeenAt: nowSeconds });
-    if (!wrote.ok) return await stackStateUnavailable(result, wrote.reason);
-    return result;
+  const window = nextStallWindow(read.state, fingerprint, nowSeconds, stallTimeoutSeconds);
+  const wrote = await writeStackStallState(key, window);
+  const ageSeconds = nowSeconds - window.firstSeenAt;
+  if (ageSeconds < stallTimeoutSeconds) {
+    return wrote.ok ? result : await stackStateUnavailable(result, wrote.reason);
   }
-  const ageSeconds = nowSeconds - stored.firstSeenAt;
-  if (ageSeconds < stallTimeoutSeconds) return result;
   const lead = claims.map((step, i) => step.replace(/^\d+\. /, `${i + 1}. `));
   // A claim step is for a caller that owns the layer, so the handoff comes last and yields to it.
   const handoff =

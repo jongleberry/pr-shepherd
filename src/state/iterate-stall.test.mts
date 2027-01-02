@@ -71,11 +71,28 @@ describe("readStallState — invalid shape (valid JSON but wrong types)", () => 
   });
 });
 
+describe("readStallState — file written before lastSeenAt existed", () => {
+  it("reads the first sighting as the last run", async () => {
+    const dir = join(testStateDir, testKey.owner, testKey.repo, String(testKey.pr));
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      join(dir, "iterate-stall.json"),
+      JSON.stringify({ fingerprint: "abc", firstSeenAt: 1000 }),
+      "utf8",
+    );
+    await expect(readStallState(testKey)).resolves.toEqual({
+      ok: true,
+      state: { fingerprint: "abc", firstSeenAt: 1000, lastSeenAt: 1000 },
+    });
+  });
+});
+
 describe("writeStallState / readStallState — round-trip", () => {
   it("returns the written state", async () => {
     const state: StallState = {
       fingerprint: "abc123",
       firstSeenAt: 1700000000,
+      lastSeenAt: 1700000600,
     };
     await writeStallState(testKey, state);
     const result = await readStallState(testKey);
@@ -116,7 +133,7 @@ describe("writeStallState — unwritable state dir", () => {
     process.env["PR_SHEPHERD_STATE_DIR"] = collision;
     const result = await writeStallState(
       { owner: "a", repo: "b", pr: 1 },
-      { fingerprint: "x", firstSeenAt: 1 },
+      { fingerprint: "x", firstSeenAt: 1, lastSeenAt: 1 },
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toContain("ENOTDIR");
@@ -134,7 +151,11 @@ describe("writeStallState — unwritable state dir", () => {
 
 describe("clearStallState", () => {
   it("removes an existing stall state file", async () => {
-    const state: StallState = { fingerprint: "abc", firstSeenAt: 1700000000 };
+    const state: StallState = {
+      fingerprint: "abc",
+      firstSeenAt: 1700000000,
+      lastSeenAt: 1700000000,
+    };
     await writeStallState(testKey, state);
     expect(await readStallState(testKey)).toEqual({ ok: true, state });
     await clearStallState(testKey);

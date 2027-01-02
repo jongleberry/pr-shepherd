@@ -3,11 +3,13 @@ import { writeFile, rename, unlink, mkdir } from "./guarded-fs.mts";
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 
-interface StallState {
+export interface StallState {
   /** Canonicalized JSON fingerprint of the material inputs. */
   fingerprint: string;
   /** Unix timestamp (seconds) when this fingerprint was first seen. */
   firstSeenAt: number;
+  /** Unix timestamp (seconds) of the last guarded run. A file without it reads as `firstSeenAt`. */
+  lastSeenAt: number;
 }
 
 /** A missing or unreadable-as-JSON file is `state: null`. Any other I/O or key error is `ok: false`. */
@@ -25,7 +27,7 @@ export interface StallStateStore<Key> {
 }
 
 /**
- * `{fingerprint, firstSeenAt}` files behind the one-PR and `stack` stall guards.
+ * `{fingerprint, firstSeenAt, lastSeenAt}` files behind the one-PR and `stack` stall guards.
  * A missing file is a miss. An unwritable directory or an unsafe key is a persistence failure
  * so the caller can hand off instead of treating every tick as the first sighting.
  * `ENOENT` is the only read error treated as a miss. Corrupt JSON is also a miss, so one
@@ -44,7 +46,13 @@ export function stallStateStore<Key>(resolvePath: (key: Key) => string): StallSt
         ) {
           return { ok: true, state: null };
         }
-        return { ok: true, state: parsed as StallState };
+        const state = parsed as StallState;
+        return {
+          ok: true,
+          state: Number.isFinite(state.lastSeenAt)
+            ? state
+            : { ...state, lastSeenAt: state.firstSeenAt },
+        };
       } catch (error) {
         // A missing file and corrupt JSON are both misses. One successful rewrite can start the timer.
         if (isEnoent(error) || error instanceof SyntaxError) return { ok: true, state: null };
