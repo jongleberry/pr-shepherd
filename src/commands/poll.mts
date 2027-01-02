@@ -19,6 +19,7 @@ import {
   writeWaitProgress,
 } from "./poll-progress.mts";
 import { onePrDeadline } from "./stall-deadline.mts";
+import { withPollingLoop } from "./stall-window.mts";
 import {
   finishEnded,
   onePrTargets,
@@ -33,7 +34,7 @@ const TIMER_DRIFT_TOLERANCE_MS = 500;
 export function runPoll(opts: PollCommandOptions): Promise<IterateResult> {
   return withPollEvents(opts.verbose === true, (events) =>
     withPollApiUsage(
-      () => runPollCore(opts, events),
+      () => withPollingLoop(() => runPollCore(opts, events)),
       opts.untilTerminal === true,
       opts.intervalSeconds / 60,
     ),

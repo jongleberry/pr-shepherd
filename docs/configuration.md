@@ -320,7 +320,7 @@ Each of those results repeats the pending review commands; the next unchanged ti
 
 How many minutes the loop may repeat without material progress before escalating with `stall-timeout`. `0` disables stall detection.
 
-Progress is a change to the HEAD SHA, the failing check names, the actionable thread, comment, or review IDs, or the review-summary minimize bucket. Any change resets the timer. So does a long pause with no Shepherd run (more than 2 hours by default; see [Stall guard](iterate-flow.md#stall-guard)), so a PR left alone until someone asks for the merge does not count as stalled.
+Progress is a change to the HEAD SHA, the failing check names, the actionable thread, comment, or review IDs, or the review-summary minimize bucket. Any change resets the timer. So does a long pause with no Shepherd running (more than 2 hours by default; see [Stall guard](iterate-flow.md#stall-guard)), so a PR left alone until someone asks for the merge does not count as stalled.
 
 The same threshold covers CI that never starts. That means relevant queued, requested, or waiting check runs, or pending external status contexts, that have no start timestamp and whose latest activity is older than the threshold. Latest activity is `updatedAtUnix` when GitHub exposes it, otherwise `createdAtUnix`.
 

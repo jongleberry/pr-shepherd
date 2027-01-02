@@ -180,12 +180,12 @@ Applies to ordinary `wait` and `triage` after the action is chosen — not to `r
 | ----------------------------------------------------- | --------------------------------------------------------------- |
 | Matches and `now − firstSeenAt ≥ stallTimeoutSeconds` | `escalate` with `stall-timeout`                                 |
 | Matches, within threshold                             | Keep `firstSeenAt` and the original action                      |
-| Matches, but no run for longer than a loop waits      | Start a new window, keep the original action                    |
+| Matches, but too long since the last separate run     | Start a new window, keep the original action                    |
 | Differs, or missing (first sighting)                  | Write new state, keep the original action                       |
 | Timeout enabled, timer unreadable or unwritable       | One repair step, then `escalate` with `stall-state-unavailable` |
 | `--stall-timeout 0`                                   | Keep the original action                                        |
 
-Every guarded run writes `lastSeenAt`, so the timer counts only time in which something polled. The gap that starts a new window is the stall timeout plus the longer of the timeout and the 50-minute safety-net wait (2 hours by default), because one wait can last until the stall deadline itself. `nextStallWindow` in `src/commands/stall-window.mts` decides this for the one-PR and `stack` timers.
+Every guarded run writes `lastSeenAt`, so the timer counts only time in which something polled. The gap that starts a new window is the stall timeout plus the longer of the timeout and the 50-minute safety-net wait (2 hours by default), because a caller can be told to check again only at the stall deadline. The limit applies between separate runs: waits inside one poll loop never count as a gap, however long its interval is. `nextStallWindow` in `src/commands/stall-window.mts` decides this for the one-PR and `stack` timers.
 
 `wait` also inspects in-progress CI for a start stall (queued/requested checks that never start).
 
