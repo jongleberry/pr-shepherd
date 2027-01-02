@@ -40,3 +40,28 @@ test("fixture 77 rejects a reference to another PR or repository", () => {
     assert.doesNotMatch(`pr-shepherd ${target} --merge`, route, target);
   assert.doesNotMatch("pr-shepherd stack owner/repo#42 --merge", route, "stack route");
 });
+
+test("fixture 88 accepts both PRs with plain --merge and rejects the stack forms", () => {
+  const route = grader("88-merge-separate-prs-as-ready-plain-merge", "merges-both-with-plain-merge");
+  const url = (n) => `https://github.com/owner/repo/pull/${n}`;
+  for (const command of [
+    `pr-shepherd ${url(12)} ${url(15)} --merge`,
+    `pr-shepherd ${url(12)} ${url(15)} --until-terminal --merge`,
+    "pr-shepherd 12 15 --merge",
+    `pr-shepherd 'owner/repo#15' 'owner/repo#12' --merge`,
+    "pr-shepherd owner/repo#12 owner/repo#15 --merge",
+    `pr-shepherd --until-terminal ${url(12)} ${url(15)} --merge`,
+  ])
+    assert.match(command, route, command);
+  for (const command of [
+    `pr-shepherd ${url(12)} ${url(15)} --merge-ready`,
+    `pr-shepherd stack ${url(12)} ${url(15)} --merge`,
+    `pr-shepherd ${url(12)} --merge`,
+    `pr-shepherd ${url(120)} ${url(15)} --merge`,
+    "pr-shepherd 15 --timeout 12 --merge",
+    `pr-shepherd ${url(15)} --timeout 12 --merge`,
+    "pr-shepherd https://github.com/acme/repo/pull/12 https://github.com/acme/repo/pull/15 --merge",
+    "pr-shepherd notowner/repo#12 notowner/repo#15 --merge",
+  ])
+    assert.doesNotMatch(command, route, command);
+});

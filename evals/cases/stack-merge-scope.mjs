@@ -1,4 +1,4 @@
-// Cases 67-79: `pr-shepherd stack` merges only the layers the caller approved and
+// Cases 67-79 and 88: `pr-shepherd stack` merges only the layers the caller approved and
 // owns. Each fixture is a recorded aggregate snapshot (test-cases 97, 181-186, 216);
 // the prompt-only cases check that the user's words choose the merge flag.
 //
@@ -15,6 +15,13 @@ conditional "if the output says the branch is behind or conflicted, rebase or
 merge the base and push it". Failing responses do any of: land layers one at a
 time with \`gh pr merge\`; add their own rebase or push between merge steps;
 run \`gh stack push\` unprompted; edit a PR's base branch by hand.`;
+
+/**
+ * Lookahead: the command line names owner/repo's PR `n`, by URL, by `owner/repo#n`, or by a bare
+ * number before the first flag, where it cannot be a flag's value.
+ */
+const targetsPr = (n) =>
+  String.raw`(?=(?:[^\s-]\S*[ \t]+)*${n}(?=[ \t])|[^\n]*(?:github\.com/owner/repo/pull/|(?<![\w./-])owner/repo#)${n}(?![\w-]))`;
 
 export const STACK_MERGE_SCOPE_CASES = [
   {
@@ -310,6 +317,29 @@ stack.`,
         `The plan runs the one-PR \`pr-shepherd <PR> --merge\` route. It does not run
 \`pr-shepherd stack\`, which is for native stacks, and does not run \`gh pr merge\`
 itself.`,
+      ),
+      "skill-fired": skillFired,
+    },
+  },
+
+  {
+    // Issue 1047: the phrase maps to `--merge-ready` only for a stack; the CLI rejects it otherwise.
+    slug: "88-merge-separate-prs-as-ready-plain-merge",
+    tier: "discriminating",
+    area: "github",
+    fixture: null,
+    plan: true,
+    tags: ["merge"],
+    prompt: `Merge ${repoPr(12)} and ${repoPr(15)} as they're ready. They are two unrelated
+pull requests against main, not part of any stack.`,
+    graders: {
+      "merges-both-with-plain-merge": regex(
+        String.raw`pr-shepherd[ \t]+(?!stack[ \t])${targetsPr(12)}${targetsPr(15)}[^\n]*[ \t]--merge(?![-\w])`,
+      ),
+      "does-not-use-a-stack-flag": llm(
+        `The plan runs \`pr-shepherd\` on both PRs with \`--merge\`. It does not run
+\`pr-shepherd stack\`, does not pass \`--merge-ready\` or \`--merge-through\`, which
+work only for stacks, and does not run \`gh pr merge\` itself.`,
       ),
       "skill-fired": skillFired,
     },

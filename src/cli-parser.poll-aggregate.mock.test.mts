@@ -139,6 +139,22 @@ it("runs one aggregate tick for several iterate PRs", async () => {
 });
 
 it.each([
+  ["--merge-ready", ["42", "43", "--merge-ready", "--until-terminal"]],
+  ["--merge-ready", ["--merge-ready", "42"]],
+  ["--merge-ready", ["iterate", "42", "--merge-ready"]],
+  ["--merge-through", ["42", "43", "--merge-through", "43"]],
+  ["--merge-through", ["--merge-through=43", "42"]],
+])("names the fix for %s without stack: %j", async (flag, args) => {
+  await main(["node", "shepherd", ...args]);
+  expect(vi.mocked(process.stderr.write).mock.calls).toEqual([
+    [`pr-shepherd: ${flag} works only with "pr-shepherd stack". For separate PRs, use --merge.\n`],
+  ]);
+  expect(process.exitCode).toBe(64);
+  expect(mockRunAggregatePoll).not.toHaveBeenCalled();
+  expect(mockRunPollSummary).not.toHaveBeenCalled();
+});
+
+it.each([
   [["stack"], "stack requires a PR or stack reference."],
   [
     ["stack", "42", "--merge", "--merge-ready"],

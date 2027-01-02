@@ -3,6 +3,7 @@ import { parsePrNumber } from "./args.mts";
 import { validateDefaultArgs } from "./validate-default-args.mts";
 import { USAGE } from "./help.mts";
 import { isRemovedFlag, rejectRemovedFlags } from "./removed-flags.mts";
+import { isStackOnlyFlag, rejectStackOnlyFlags } from "./stack-only-flags.mts";
 
 export const DEFAULT_POLL_FLAGS_WITH_VALUES = new Set([
   "--transport",
@@ -33,7 +34,7 @@ export function isDefaultPollInvocation(subcommand: string | undefined): boolean
 }
 
 export function validateDefaultPollArgs(args: string[]): boolean {
-  if (rejectRemovedFlags(args)) return false;
+  if (rejectRemovedFlags(args) || rejectStackOnlyFlags(args)) return false;
   return validateDefaultArgs(
     args,
     DEFAULT_POLL_FLAGS_WITH_VALUES,
@@ -44,11 +45,12 @@ export function validateDefaultPollArgs(args: string[]): boolean {
 
 function isDefaultPollFlag(arg: string): boolean {
   const name = arg.split("=", 1)[0]!;
-  // A removed flag routes here so its usage error names the replacement.
+  // Removed and stack-only flags route here so their usage error names the fix.
   return (
     DEFAULT_POLL_FLAGS_WITH_VALUES.has(name) ||
     DEFAULT_POLL_BOOLEAN_FLAGS.has(arg) ||
-    isRemovedFlag(arg)
+    isRemovedFlag(arg) ||
+    isStackOnlyFlag(arg)
   );
 }
 
