@@ -14,9 +14,24 @@ function isQueuedCodeRabbitCheck(check: ClassifiedCheck): boolean {
 }
 
 /**
+ * Whether the check may be set aside once the review limit is known to be reached: CodeRabbit's
+ * own queued check, not required. Undefined `requiredContexts` are not fully known, so it waits.
+ */
+export function canSetAsideForReviewLimit(
+  check: ClassifiedCheck,
+  requiredContexts: readonly string[] | undefined,
+): boolean {
+  return (
+    isQueuedCodeRabbitCheck(check) &&
+    requiredContexts !== undefined &&
+    !requiredContexts.some((name) => name.trim() === "CodeRabbit")
+  );
+}
+
+/**
  * Sets aside CodeRabbit's queued check while its notice says the review limit was reached: no
  * review is running, so there is nothing to wait for. A started review is not `QUEUED` and keeps
- * blocking. `requiredContexts` is undefined when they are not fully known, and the check waits.
+ * blocking.
  */
 export function setAsideReviewLimited(
   checks: ClassifiedCheck[],
@@ -25,10 +40,12 @@ export function setAsideReviewLimited(
 ): ClassifiedCheck[] {
   if (!checks.some(isQueuedCodeRabbitCheck)) return checks;
   const required = requiredContexts();
-  if (!required || required.some((name) => name.trim() === "CodeRabbit")) return checks;
+  if (!checks.some((check) => canSetAsideForReviewLimit(check, required))) return checks;
   if (codeRabbitReviewState(comments()) !== "limited") return checks;
   return checks.map((check) =>
-    isQueuedCodeRabbitCheck(check) ? { ...check, category: "ignored", reviewLimited: true } : check,
+    canSetAsideForReviewLimit(check, required)
+      ? { ...check, category: "ignored", reviewLimited: true }
+      : check,
   );
 }
 

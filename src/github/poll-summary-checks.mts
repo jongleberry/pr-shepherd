@@ -82,12 +82,18 @@ export function classifiedSummaryChecks(raw: RawSummaryPr, requiredContexts?: re
   );
   return setAsideReviewLimited(
     classified,
-    () =>
-      requiredContextsIncomplete(raw.baseRef)
-        ? undefined
-        : (requiredContexts ?? summaryRequiredContexts(raw, undefined)),
+    () => knownRequiredContexts(raw, requiredContexts),
     () => summaryPrComments(raw),
   );
+}
+
+/** The required contexts, or undefined when the branch rules were not fully read. */
+export function knownRequiredContexts(
+  raw: RawSummaryPr,
+  requiredContexts?: readonly string[],
+): readonly string[] | undefined {
+  if (requiredContextsIncomplete(raw.baseRef)) return undefined;
+  return requiredContexts ?? summaryRequiredContexts(raw, undefined);
 }
 
 /** The conversation comments the summary read, as rule items. */

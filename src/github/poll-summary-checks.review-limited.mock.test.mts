@@ -74,6 +74,9 @@ function raw(noticeName: string, required: string[], rulesKnown = true): RawSumm
   } as unknown as RawSummaryPr;
 }
 
+const baseRef = (required: string[], rulesKnown?: boolean) =>
+  raw("coderabbit-rate-limit", required, rulesKnown).baseRef;
+
 describe("compact summary — CodeRabbit queued behind its review limit", () => {
   it("is ready, names the check, and does not contradict a READY report", () => {
     const pr = raw("coderabbit-rate-limit", ["test"]);
@@ -119,6 +122,30 @@ describe("compact summary — CodeRabbit queued behind its review limit", () => 
     expect(
       regression((pr) => Object.assign(runs(pr)[0]!, checkRun("test", "QUEUED", null))),
     ).toMatch(/queued/);
+  });
+
+  it.each([
+    ["became required", (pr: RawSummaryPr) => (pr.baseRef = baseRef(["CodeRabbit"]))],
+    ["has incomplete branch rules", (pr: RawSummaryPr) => (pr.baseRef = baseRef([], false))],
+    [
+      "is a merge-group check",
+      (pr: RawSummaryPr) => {
+        const { statusCheckRollup } = pr.commits.nodes[0]!.commit;
+        pr.mergeQueueEntry = {
+          headCommit: { statusCheckRollup },
+        } as unknown as RawSummaryPr["mergeQueueEntry"];
+      },
+    ],
+  ])("counts an unseen notice's check as a regression when it %s", (_name, change) => {
+    const pr = raw("coderabbit-rate-limit", ["test"]);
+    pr.comments = { totalCount: 101, pageInfo: { hasPreviousPage: true }, nodes: [] };
+    const regression = () =>
+      freshSummaryRegression(pr, summarizePollSummaryChecks(pr), "UNSTABLE", undefined, [
+        "CodeRabbit",
+      ]);
+    expect(regression()).toBeUndefined();
+    change(pr);
+    expect(regression()).toMatch(/queued or in progress/);
   });
 
   it("honors a stack trunk's required contexts", () => {

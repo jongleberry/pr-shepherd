@@ -55,7 +55,7 @@ CodeRabbit leaves its check `QUEUED` when its review limit is reached, and no re
 
 Otherwise the check is waited for as usual. CodeRabbit replaces the notice when a review starts or finishes, and a started check is no longer `QUEUED`, so a review that begins after the limit resets blocks again. The notice names no commit, so Shepherd cannot compare it with the head.
 
-Multi-PR and `stack` summaries read only the newest 100 comments. When the notice is older than those, they wait for the check, while the one-PR run reads every comment and sets it aside.
+Multi-PR and `stack` summaries read only the newest 100 comments. When the notice is older than those, they wait for the check, while the one-PR run reads every comment and sets it aside. A stack layer merges only on evidence the `stack` summary can confirm, so its one-PR run waits too, until the check settles or the stall timeout ends the wait.
 
 `checks.never-ignore` does not bypass the event filter. A protected workflow triggered by `workflow_dispatch`, `push`, or another non-PR event counts toward readiness only if that event is in `checks.ci-trigger-events`.
 

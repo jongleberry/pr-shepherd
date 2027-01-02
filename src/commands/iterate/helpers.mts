@@ -24,7 +24,7 @@ export function buildSummary(report: ShepherdReport): IterateResultSummary {
   };
 }
 
-/** Non-blocking check-name lists (ignored/superseded), omitted from the result when empty. */
+/** Non-blocking check-name lists (ignored/reviewLimited/superseded), omitted from the result when empty. */
 export function buildSuppressedCheckFields(
   report: ShepherdReport,
 ): Pick<IterateResultBase, "ignoredNames" | "reviewLimitedNames" | "supersededNames"> {
