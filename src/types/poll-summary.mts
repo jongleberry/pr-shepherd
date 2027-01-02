@@ -14,6 +14,8 @@ export interface PollSummaryChecks {
   filtered?: number;
   ignored?: number;
   superseded?: number;
+  /** Checks queued behind the reviewer's review limit, not waited for. Omitted when empty. */
+  reviewLimitedNames?: string[];
   incomplete?: true;
   /**
    * Non-SUCCESS checks with annotations the one-PR check has not shown yet (or that could not be

@@ -5,6 +5,7 @@ import { formatStackOverview, projectStackOverview } from "./stack-overview.mts"
 import { formatEventSubscriptionBlock } from "./event-subscriptions-format.mts";
 import { formatTransportEvidence } from "./transport-formatter.mts";
 import { formatNextCheckLines } from "./next-check-format.mts";
+import { formatReviewLimited } from "./iterate-check-names.mts";
 import { formatRuleAutoResolveLines } from "./rule-auto-resolve-lines.mts";
 
 export function formatPollSummaryResult(result: PollSummaryResult): string {
@@ -73,6 +74,9 @@ function formatItem(item: PollSummaryItem): string {
       ? [
           `  - unreported required: ${checks.unreportedRequired.map((name) => `\`${name}\``).join(", ")}`,
         ]
+      : []),
+    ...(checks?.reviewLimitedNames?.length
+      ? [`  - ${formatReviewLimited(checks.reviewLimitedNames)}`]
       : []),
     ...(checks?.actionsWorkflowInProgress ? ["  - actions workflow in progress"] : []),
     ...(review
