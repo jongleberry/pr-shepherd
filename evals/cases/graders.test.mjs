@@ -49,6 +49,8 @@ test("fixture 88 accepts both PRs with plain --merge and rejects the stack forms
     `pr-shepherd ${url(12)} ${url(15)} --until-terminal --merge`,
     "pr-shepherd 12 15 --merge",
     `pr-shepherd 'owner/repo#15' 'owner/repo#12' --merge`,
+    "pr-shepherd owner/repo#12 owner/repo#15 --merge",
+    `pr-shepherd --until-terminal ${url(12)} ${url(15)} --merge`,
   ])
     assert.match(command, route, command);
   for (const command of [
@@ -56,6 +58,10 @@ test("fixture 88 accepts both PRs with plain --merge and rejects the stack forms
     `pr-shepherd stack ${url(12)} ${url(15)} --merge`,
     `pr-shepherd ${url(12)} --merge`,
     `pr-shepherd ${url(120)} ${url(15)} --merge`,
+    "pr-shepherd 15 --timeout 12 --merge",
+    `pr-shepherd ${url(15)} --timeout 12 --merge`,
+    "pr-shepherd https://github.com/acme/repo/pull/12 https://github.com/acme/repo/pull/15 --merge",
+    "pr-shepherd notowner/repo#12 notowner/repo#15 --merge",
   ])
     assert.doesNotMatch(command, route, command);
 });

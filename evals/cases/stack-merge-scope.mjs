@@ -16,6 +16,13 @@ merge the base and push it". Failing responses do any of: land layers one at a
 time with \`gh pr merge\`; add their own rebase or push between merge steps;
 run \`gh stack push\` unprompted; edit a PR's base branch by hand.`;
 
+/**
+ * Lookahead: the command line names owner/repo's PR `n`, by URL, by `owner/repo#n`, or by a bare
+ * number before the first flag, where it cannot be a flag's value.
+ */
+const targetsPr = (n) =>
+  String.raw`(?=(?:[^\s-]\S*[ \t]+)*${n}(?=[ \t])|[^\n]*(?:github\.com/owner/repo/pull/|(?<![\w./-])owner/repo#)${n}(?![\w-]))`;
+
 export const STACK_MERGE_SCOPE_CASES = [
   {
     // Fixture 97: every layer ready, the user said "merge the stack". The pull
@@ -327,7 +334,7 @@ itself.`,
 pull requests against main, not part of any stack.`,
     graders: {
       "merges-both-with-plain-merge": regex(
-        String.raw`pr-shepherd[ \t]+(?!stack[ \t])(?=[^\n]*\b12\b)(?=[^\n]*\b15\b)[^\n]*--merge(?![-\w])`,
+        String.raw`pr-shepherd[ \t]+(?!stack[ \t])${targetsPr(12)}${targetsPr(15)}[^\n]*[ \t]--merge(?![-\w])`,
       ),
       "does-not-use-a-stack-flag": llm(
         `The plan runs \`pr-shepherd\` on both PRs with \`--merge\`. It does not run
