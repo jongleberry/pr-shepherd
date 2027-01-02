@@ -103,22 +103,24 @@ const EMBEDDED_ENVELOPE =
   /^<!-- This is an auto-generated comment: (rate limited|review in progress) by coderabbit.ai -->\n([\s\S]*?)\n<!-- end of auto-generated comment: \1 by coderabbit.ai -->$/gm;
 
 /**
- * True while CodeRabbit's current notice says its review limit was reached and none says a
- * review is in progress. CodeRabbit edits one comment in place, so a started or finished review
+ * What CodeRabbit's current notices say about its review: `limited` when its review limit was
+ * reached, `reviewing` when any says a review is in progress, `undefined` without either. CodeRabbit edits one comment in place, so a started or finished review
  * replaces the notice. Minimized comments count: Shepherd itself minimizes this notice.
  */
-export function hasActiveReviewLimit(comments: readonly ClassifyItem[]): boolean {
+export function codeRabbitReviewState(
+  comments: readonly ClassifyItem[],
+): "limited" | "reviewing" | undefined {
   let limited = false;
   for (const comment of comments) {
     if (!isBotItem(comment, ["coderabbitai"], ["pr-comment"])) continue;
     for (const [, kind, quoted] of comment.body
       .replace(/\r\n/g, "\n")
       .matchAll(EMBEDDED_ENVELOPE)) {
-      if (kind === "review in progress") return false;
+      if (kind === "review in progress") return "reviewing";
       if (/^> ## (?:Review limit reached|Rate limit exceeded)$/m.test(quoted!)) limited = true;
     }
   }
-  return limited;
+  return limited ? "limited" : undefined;
 }
 
 /**

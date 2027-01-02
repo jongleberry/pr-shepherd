@@ -111,8 +111,10 @@ describe("compact summary — CodeRabbit queued behind its review limit", () => 
     const runs = (pr: RawSummaryPr) =>
       pr.commits.nodes[0]!.commit.statusCheckRollup!.contexts.nodes as { status: string }[];
     expect(regression()).toBeUndefined();
-    // Every comment was read, the review started, or another check is pending: still a regression.
+    // Every comment was read, a progress notice is visible, the review started, or another check is pending: still a regression.
     expect(regression((pr) => (pr.comments.pageInfo.hasPreviousPage = false))).toMatch(/queued/);
+    const progress = raw("coderabbit-review-progress", ["test"]).comments.nodes;
+    expect(regression((pr) => (pr.comments.nodes = progress))).toMatch(/queued/);
     expect(regression((pr) => (runs(pr)[1]!.status = "IN_PROGRESS"))).toMatch(/queued/);
     expect(
       regression((pr) => Object.assign(runs(pr)[0]!, checkRun("test", "QUEUED", null))),

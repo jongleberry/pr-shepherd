@@ -3,6 +3,7 @@ import { reviewLimitedNames, setAsideReviewLimited } from "../checks/review-limi
 import { normalizeAuthorType } from "../comments/authors.mts";
 import { mergeStartupFailureChecks } from "../checks/startup-failures.mts";
 import { startupFailureChecksFromSuites } from "./batch-parse-suites.mts";
+import type { ClassifyItem } from "../classify/types.mts";
 import type { CheckRun, PollSummaryChecks } from "../types.mts";
 import { parseCreatedAt } from "./batch-parser-helpers.mts";
 import { requiredContextsIncomplete } from "./batch-parsers-rules.mts";
@@ -85,15 +86,19 @@ export function classifiedSummaryChecks(raw: RawSummaryPr, requiredContexts?: re
       requiredContextsIncomplete(raw.baseRef)
         ? undefined
         : (requiredContexts ?? summaryRequiredContexts(raw, undefined)),
-    () =>
-      raw.comments.nodes.map((comment) => ({
-        kind: "pr-comment",
-        id: comment.id,
-        author: comment.author?.login ?? "unknown",
-        authorType: normalizeAuthorType(comment.author?.__typename, comment.author?.login),
-        body: comment.body,
-      })),
+    () => summaryPrComments(raw),
   );
+}
+
+/** The conversation comments the summary read, as rule items. */
+export function summaryPrComments(raw: RawSummaryPr): ClassifyItem[] {
+  return raw.comments.nodes.map((comment) => ({
+    kind: "pr-comment",
+    id: comment.id,
+    author: comment.author?.login ?? "unknown",
+    authorType: normalizeAuthorType(comment.author?.__typename, comment.author?.login),
+    body: comment.body,
+  }));
 }
 
 /** A workflow run that never started has no check run; the one-PR check synthesizes it as failing. */

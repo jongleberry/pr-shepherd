@@ -1,5 +1,6 @@
 import { parseBranchRules, requiredContextsIncomplete } from "../../github/batch-parsers-rules.mts";
-import { classifiedSummaryChecks } from "../../github/poll-summary-checks.mts";
+import { codeRabbitReviewState } from "../../classify/standard/coderabbit-notices.mts";
+import { classifiedSummaryChecks, summaryPrComments } from "../../github/poll-summary-checks.mts";
 import { requeueChecksPassed } from "../check-queue-set-aside.mts";
 import type { PollSummaryChecks } from "../../types.mts";
 import { hasNoRelevantChecks } from "../../github/poll-summary-unreported.mts";
@@ -52,10 +53,12 @@ export function freshSummaryRegression(
 /**
  * The summary reads only the newest comments, so it can miss the review-limit notice the full
  * check just read. It cannot then contradict that check about a reviewer that is still queued.
+ * A notice it does see is newer evidence and counts.
  */
 function onlyUnseenReviewLimit(raw: RawSummaryPr, reviewLimited: string[]): boolean {
   return (
     raw.comments.pageInfo.hasPreviousPage &&
+    codeRabbitReviewState(summaryPrComments(raw)) === undefined &&
     classifiedSummaryChecks(raw).every(
       (check) =>
         check.category !== "in_progress" ||

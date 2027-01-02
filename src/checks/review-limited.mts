@@ -1,4 +1,4 @@
-import { hasActiveReviewLimit } from "../classify/standard/coderabbit-notices.mts";
+import { codeRabbitReviewState } from "../classify/standard/coderabbit-notices.mts";
 import type { ClassifyItem } from "../classify/types.mts";
 import type { ClassifiedCheck } from "../types.mts";
 
@@ -26,7 +26,7 @@ export function setAsideReviewLimited(
   if (!checks.some(isQueuedCodeRabbitCheck)) return checks;
   const required = requiredContexts();
   if (!required || required.some((name) => name.trim() === "CodeRabbit")) return checks;
-  if (!hasActiveReviewLimit(comments())) return checks;
+  if (codeRabbitReviewState(comments()) !== "limited") return checks;
   return checks.map((check) =>
     isQueuedCodeRabbitCheck(check) ? { ...check, category: "ignored", reviewLimited: true } : check,
   );
