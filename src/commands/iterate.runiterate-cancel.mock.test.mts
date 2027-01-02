@@ -616,6 +616,7 @@ describe("runIterate — cancel", () => {
       state: {
         fingerprint,
         firstSeenAt: Math.floor(Date.now() / 1000) - 601,
+        lastSeenAt: Math.floor(Date.now() / 1000) - 60,
       },
     });
 

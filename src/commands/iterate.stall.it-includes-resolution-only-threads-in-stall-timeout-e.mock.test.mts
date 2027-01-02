@@ -45,6 +45,7 @@ describe("runIterate — stall-timeout guard", () => {
       state: {
         fingerprint: realFingerprint,
         firstSeenAt: NOW - STALL_TIMEOUT_S,
+        lastSeenAt: NOW - 60,
       },
     });
 

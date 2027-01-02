@@ -54,7 +54,7 @@ describe("runIterate — stall-timeout guard", () => {
     mockRunCheck.mockResolvedValue(makeReport());
     mockReadStallState.mockResolvedValue({
       ok: true,
-      state: { fingerprint: fp1, firstSeenAt: NOW - STALL_TIMEOUT_S },
+      state: { fingerprint: fp1, firstSeenAt: NOW - STALL_TIMEOUT_S, lastSeenAt: NOW - 60 },
     });
 
     const result = await runIterate(makeOpts30mStall());

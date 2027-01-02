@@ -66,6 +66,18 @@ describe("aggregate stack stall guard", () => {
     expect(mockFetch).toHaveBeenCalledTimes(4);
   });
 
+  it("escalates when the loop's own interval is longer than the gap limit", async () => {
+    const result = await runAggregatePoll({
+      ...opts,
+      intervalSeconds: 3 * 3600,
+      timeoutSeconds: 0,
+      untilTerminal: true,
+      stallTimeoutSeconds: 3600,
+    });
+    expect(result).toMatchObject({ nextAction: "escalate", reason: "actionable" });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
   it("returns the one repair tick without holding it in debounce", async () => {
     await writeFile(stateDir, "not a directory");
     const result = await runAggregatePoll({

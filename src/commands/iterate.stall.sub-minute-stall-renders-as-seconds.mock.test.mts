@@ -40,7 +40,7 @@ describe("runIterate — sub-minute stall-timeout", () => {
     const firstSeenAt = NOW - 8;
     mockReadStallState.mockResolvedValue({
       ok: true,
-      state: { fingerprint: realFingerprint, firstSeenAt },
+      state: { fingerprint: realFingerprint, firstSeenAt, lastSeenAt: NOW - 4 },
     });
 
     const result = await runIterate(

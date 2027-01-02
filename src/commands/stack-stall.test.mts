@@ -71,6 +71,21 @@ describe("applyStackStallGuard", () => {
     });
   });
 
+  it("counts only polled time: a long gap restarts the timer, steady runs do not", async () => {
+    const planned = idleStack();
+    await applyStackStallGuard(planned, repo, 3600);
+    advance(6 * 3600);
+    await expect(applyStackStallGuard(planned, repo, 3600)).resolves.toBe(planned.result);
+    for (let run = 0; run < 3; run++) {
+      advance(900);
+      await expect(applyStackStallGuard(planned, repo, 3600)).resolves.toBe(planned.result);
+    }
+    advance(900);
+    await expect(applyStackStallGuard(planned, repo, 3600)).resolves.toMatchObject({
+      nextAction: "escalate",
+    });
+  });
+
   it("keeps the timer running when rule-suppressed noise moves raw totals", async () => {
     const quiet = { review: { comments: 1, reviews: 1, threads: 1 }, checks: { passing: 2 } };
     await applyStackStallGuard(idleStack(quiet), repo, 600);

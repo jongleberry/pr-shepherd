@@ -25,7 +25,7 @@ describe("runIterate — stall-timeout guard", () => {
     const firstSeenAt = NOW - 60; // only 60s ago — well under 1800s
     mockReadStallState.mockResolvedValue({
       ok: true,
-      state: { fingerprint: "will-be-overridden", firstSeenAt },
+      state: { fingerprint: "will-be-overridden", firstSeenAt, lastSeenAt: NOW - 60 },
     });
 
     // First call: writes the real fingerprint with NOW as firstSeenAt (since stored fingerprint
@@ -39,13 +39,18 @@ describe("runIterate — stall-timeout guard", () => {
     mockWriteStallState.mockClear();
     mockReadStallState.mockResolvedValue({
       ok: true,
-      state: { fingerprint: realFingerprint, firstSeenAt },
+      state: { fingerprint: realFingerprint, firstSeenAt, lastSeenAt: NOW - 60 },
     });
 
     const result = await runIterate(makeOpts30mStall());
 
     expect(result.action).toBe("wait");
-    // writeStallState should NOT be called — we preserve firstSeenAt when within threshold.
-    expect(mockWriteStallState).not.toHaveBeenCalled();
+    // Within the threshold the window keeps its start and records this run.
+    expect(mockWriteStallState).toHaveBeenCalledOnce();
+    expect(mockWriteStallState.mock.calls[0]![1]).toEqual({
+      fingerprint: realFingerprint,
+      firstSeenAt,
+      lastSeenAt: NOW,
+    });
   });
 });

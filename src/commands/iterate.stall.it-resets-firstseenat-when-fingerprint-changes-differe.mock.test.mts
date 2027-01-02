@@ -54,7 +54,7 @@ describe("runIterate — stall-timeout guard", () => {
     );
     mockReadStallState.mockResolvedValue({
       ok: true,
-      state: { fingerprint: fp1, firstSeenAt: NOW - STALL_TIMEOUT_S },
+      state: { fingerprint: fp1, firstSeenAt: NOW - STALL_TIMEOUT_S, lastSeenAt: NOW - 60 },
     });
 
     const result = await runIterate(makeOpts30mStall());
@@ -102,7 +102,7 @@ describe("runIterate — stall-timeout guard", () => {
     // Stored state has the old fingerprint.
     mockReadStallState.mockResolvedValue({
       ok: true,
-      state: { fingerprint: fp1, firstSeenAt: NOW - STALL_TIMEOUT_S },
+      state: { fingerprint: fp1, firstSeenAt: NOW - STALL_TIMEOUT_S, lastSeenAt: NOW - 60 },
     });
 
     const result = await runIterate(makeOpts30mStall());
@@ -170,6 +170,7 @@ describe("runIterate — stall-timeout guard", () => {
       state: {
         fingerprint: firstFingerprint,
         firstSeenAt: NOW - STALL_TIMEOUT_S,
+        lastSeenAt: NOW - 60,
       },
     });
 

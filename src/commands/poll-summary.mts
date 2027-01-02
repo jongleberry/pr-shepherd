@@ -19,6 +19,7 @@ import type { PollSummaryCommandOptions, PollSummaryResult } from "../types.mts"
 import { planPollSummary, withPollSummaryInstructions } from "./poll-summary-instructions.mts";
 import { summaryStatusSignature } from "./poll-summary-signature.mts";
 import { applyStackStallGuard, isStackRepairTick } from "./stack-stall.mts";
+import { withPollingLoop } from "./stall-window.mts";
 import {
   applyStackOwnership,
   listedLayerLeftStack,
@@ -58,7 +59,7 @@ export function runPollSummary(opts: PollSummaryCommandOptions): Promise<PollSum
 
 export function runAggregatePoll(opts: AggregatePollCommandOptions): Promise<PollSummaryResult> {
   return withPollEvents(opts.verbose === true, (events) =>
-    withApiTelemetryScope(() => runAggregatePollCore(opts, events)),
+    withApiTelemetryScope(() => withPollingLoop(() => runAggregatePollCore(opts, events))),
   );
 }
 
