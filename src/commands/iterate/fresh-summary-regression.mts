@@ -22,6 +22,7 @@ export function freshSummaryRegression(
   checks: PollSummaryChecks,
   reportMergeStateStatus: string,
   requeueIgnored?: string[],
+  reviewLimited?: string[],
 ): string | undefined {
   if (
     (checks.inProgress ?? 0) > 0 &&
@@ -32,7 +33,8 @@ export function freshSummaryRegression(
       !checks.incomplete &&
       !raw.isInMergeQueue &&
       onlyOptionalPending(raw, requeueIgnored)
-    )
+    ) &&
+    !(reviewLimited && onlyUnseenReviewLimit(raw, reviewLimited))
   )
     return "a relevant check is queued or in progress";
   if (checks.actionsWorkflowInProgress === true && hasNoRelevantChecks(checks)) {
@@ -45,6 +47,21 @@ export function freshSummaryRegression(
     return `the merge state changed to ${raw.mergeStateStatus}`;
   }
   return undefined;
+}
+
+/**
+ * The summary reads only the newest comments, so it can miss the review-limit notice the full
+ * check just read. It cannot then contradict that check about a reviewer that is still queued.
+ */
+function onlyUnseenReviewLimit(raw: RawSummaryPr, reviewLimited: string[]): boolean {
+  return (
+    raw.comments.pageInfo.hasPreviousPage &&
+    classifiedSummaryChecks(raw).every(
+      (check) =>
+        check.category !== "in_progress" ||
+        (check.status === "QUEUED" && check.runId == null && reviewLimited.includes(check.name)),
+    )
+  );
 }
 
 function onlyOptionalPending(raw: RawSummaryPr, ignored: string[]): boolean {

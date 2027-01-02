@@ -690,6 +690,7 @@ async function recordReadyReceipt(
     report.removedQueueChecks?.length && raw.baseRefOid === report.baseRefOid
       ? report.checks.ignoredNames
       : undefined,
+    report.checks.reviewLimitedNames,
   );
   if (regression) return { status: "failed", reason: regression, regressed: true };
   // After the regression check: a base move alongside queued CI must still wait.

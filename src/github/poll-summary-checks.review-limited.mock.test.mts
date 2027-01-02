@@ -94,6 +94,31 @@ describe("compact summary — CodeRabbit queued behind its review limit", () => 
     expect(freshSummaryRegression(pr, checks, "UNSTABLE")).toMatch(/queued or in progress/);
   });
 
+  it("does not contradict a report whose notice is older than the comments it reads", () => {
+    const limited = ["CodeRabbit"];
+    const regression = (change: (pr: RawSummaryPr) => void = () => {}) => {
+      const pr = raw("coderabbit-rate-limit", ["test"]);
+      pr.comments = { totalCount: 101, pageInfo: { hasPreviousPage: true }, nodes: [] };
+      change(pr);
+      return freshSummaryRegression(
+        pr,
+        summarizePollSummaryChecks(pr),
+        "UNSTABLE",
+        undefined,
+        limited,
+      );
+    };
+    const runs = (pr: RawSummaryPr) =>
+      pr.commits.nodes[0]!.commit.statusCheckRollup!.contexts.nodes as { status: string }[];
+    expect(regression()).toBeUndefined();
+    // Every comment was read, the review started, or another check is pending: still a regression.
+    expect(regression((pr) => (pr.comments.pageInfo.hasPreviousPage = false))).toMatch(/queued/);
+    expect(regression((pr) => (runs(pr)[1]!.status = "IN_PROGRESS"))).toMatch(/queued/);
+    expect(
+      regression((pr) => Object.assign(runs(pr)[0]!, checkRun("test", "QUEUED", null))),
+    ).toMatch(/queued/);
+  });
+
   it("honors a stack trunk's required contexts", () => {
     const pr = raw("coderabbit-rate-limit", ["test"]);
     expect(summarizePollSummaryChecks(pr, ["CodeRabbit"]).inProgress).toBe(1);
