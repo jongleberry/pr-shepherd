@@ -10,7 +10,7 @@ import type { PrFingerprint } from "../github/fingerprint.mts";
 import type { PrShepherdConfig } from "../config/load.mts";
 import type { ShepherdReport } from "../types.mts";
 
-const VERSION = 5;
+const VERSION = 6;
 
 export interface StoredPrFingerprint {
   version: number;

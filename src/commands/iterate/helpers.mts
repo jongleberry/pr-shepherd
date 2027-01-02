@@ -27,9 +27,12 @@ export function buildSummary(report: ShepherdReport): IterateResultSummary {
 /** Non-blocking check-name lists (ignored/superseded), omitted from the result when empty. */
 export function buildSuppressedCheckFields(
   report: ShepherdReport,
-): Pick<IterateResultBase, "ignoredNames" | "supersededNames"> {
+): Pick<IterateResultBase, "ignoredNames" | "reviewLimitedNames" | "supersededNames"> {
+  const reviewLimited = report.checks.reviewLimitedNames ?? [];
+  const ignored = (report.checks.ignoredNames ?? []).filter((n) => !reviewLimited.includes(n));
   return {
-    ...(report.checks.ignoredNames?.length ? { ignoredNames: report.checks.ignoredNames } : {}),
+    ...(ignored.length > 0 && { ignoredNames: ignored }),
+    ...(reviewLimited.length > 0 && { reviewLimitedNames: reviewLimited }),
     ...(report.checks.supersededNames?.length
       ? { supersededNames: report.checks.supersededNames }
       : {}),

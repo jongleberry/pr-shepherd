@@ -111,6 +111,9 @@ export function projectIterateLean(
     }),
     ...cappedList("inProgressChecks", result.inProgressChecks),
     ...cappedList("ignoredNames", result.ignoredNames),
+    ...((result.reviewLimitedNames?.length ?? 0) > 0 && {
+      reviewLimitedNames: result.reviewLimitedNames,
+    }),
     ...cappedList("supersededNames", result.supersededNames),
     ...((result.unreportedRequiredChecks?.length ?? 0) > 0 && {
       unreportedRequiredChecks: result.unreportedRequiredChecks,

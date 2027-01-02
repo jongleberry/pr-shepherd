@@ -14,6 +14,8 @@ type CheckCategory =
 
 export interface ClassifiedCheck extends CheckRun {
   category: CheckCategory;
+  /** Queued behind the reviewer's own review limit, so `ignored` rather than waited for. */
+  reviewLimited?: true;
   /** Inline annotations attached to this check run, surfaced once per PR. */
   annotations?: CheckAnnotation[];
 }

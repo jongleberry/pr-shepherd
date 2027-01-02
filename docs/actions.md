@@ -113,6 +113,7 @@ Every one-PR action, default lean format:
 [Stack: <n> (layer <pos>/<size>, base <ref>)]
 [other required-only merge-rule lines]
 [**ignored** `<check-name>`, …[, +<N> more]]
+[**not waiting** `<check-name>` (review limit reached)]
 [**superseded** `<check-name>`, …[, +<N> more]]
 [**activity** <N> commits · <N> review rounds[ · <N> review items since latest commit][ · active: `<check>`, …[, +<N> more]]]
 [**merge queue** enabled `<bool>` · inQueue `<bool>`[ · state `<state>` · position `<N>`][ · checkCommit `<oid>`][ · head change since merge request unknown][ · head updated after removal][ · removals on this head `<N>`][ · queue commit on current base tip][ · removal acknowledged]]
@@ -172,9 +173,11 @@ Every one-PR action, default lean format:
 
 `reviewItemsSinceLatestCommit` (the `<N> review items since latest commit` count, the quiet-status change signature, and the lean JSON items with their bodies) omits items that classification rules suppress, using the same partition `check` applies: suppressed PR comments, comments on suppressed threads, suppressed review-thread replies, suppressed review summaries, and suppressed changes-requested reviews. An item whose automatic minimize or resolve was denied stays listed, because `check` surfaces it once. `reviewRoundCount` counts raw review rounds from GitHub and is not filtered.
 
-### `ignored` and `superseded` lines
+### `ignored`, `not waiting`, and `superseded` lines
 
 **`ignored`** (Markdown and JSON `ignoredNames`) lists checks suppressed by `checks.ignore` and, for an eligible `UNSTABLE` requeue, optional failed or pending checks set aside for that enqueue. A listed name alone does not imply a configuration match. Those checks do not affect the CI verdict, the `inProgress` or `queued` counts, or stall detection, so an ignored check's pending or failing state never drives stall-timeout escalation. If `mergeStateStatus` is `UNSTABLE` and every non-ignored check passed, the PR is `READY`, same as `BLOCKED` with passing CI.
+
+**`not waiting`** (Markdown, and JSON `reviewLimitedNames`) names a queued CodeRabbit check that does not hold the PR, because CodeRabbit's notice says its review limit was reached. It is treated like an ignored check and is not repeated in `ignoredNames`. See [checks.md](checks.md#review-limited-checks) for when it applies.
 
 **`superseded`** (Markdown and JSON `supersededNames`) appears only when a failing check has newer-run evidence in the same loaded commit context — concurrency-group eviction from a new push or a second trigger of the same push.
 
@@ -253,7 +256,7 @@ Other compact review rules: a never-seen minimized PR comment is a first-look ac
 
 ### Rows
 
-- **Multi-PR row:** repository, title/URL, raw PR/merge/review/head/base/stack state, bounded check and review counts (including ignored and superseded checks and active merge-queue commit checks), incomplete flags, `autoMergeRequest` (below), and `pollCommand` when the row needs a one-PR session.
+- **Multi-PR row:** repository, title/URL, raw PR/merge/review/head/base/stack state, bounded check and review counts (including ignored and superseded checks and active merge-queue commit checks), the `**not waiting**` line (JSON `checks.reviewLimitedNames`), incomplete flags, `autoMergeRequest` (below), and `pollCommand` when the row needs a one-PR session.
 - **`stack` row:** an overview ordered bottom to top, with entries fetched completely. It omits one-PR action tags, head SHAs, repeated stack coordinates, check and review histograms, and `pollCommand`. Its fields:
   - `shepherded`: only when true (a current one-PR READY receipt). A missing receipt omits it and is not a mergeability blocker. Markdown labels a mergeable open layer without one `mergeable, no READY receipt yet`; JSON conveys the same by `mergeable: true` without `shepherded`. That layer's session step adds that only its own one-PR session records the receipt, and the step that starts the sessions says to run each command as its own session, because one multi-PR poll records no receipts.
   - Mergeability: mergeable, or one blocker on an open layer. Failing, in-progress, or actionable counts appear only for the blocker they explain. A merged or closed layer carries only its state.

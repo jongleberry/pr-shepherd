@@ -22,6 +22,7 @@ import { canRequeueUnstable, setAsideRemovedQueueChecks } from "./check-queue-se
 import { headChangeSinceRequest } from "./merge-request-head.mts";
 import { getRepoInfo, getCurrentPrNumber, type RepoInfo } from "../github/client.mts";
 import { classifyChecks, getCiVerdict } from "../checks/classify.mts";
+import { reviewLimitedNames, setAsideReviewLimited } from "../checks/review-limited.mts";
 import { mergeStartupFailureChecks } from "../checks/startup-failures.mts";
 import { withRunWorkflowPaths } from "../checks/run-workflow-paths.mts";
 import { fetchStartupFailureChecks, triageFailingChecks } from "../checks/triage.mts";
@@ -285,9 +286,12 @@ async function runScopedCheck(
     },
     context,
   );
-  const classifiedPrChecks = classifyChecks(allChecks, {
-    requiredContexts: unreported.requiredContexts,
-  });
+  const classifiedPrChecks = setAsideReviewLimited(
+    classifyChecks(allChecks, { requiredContexts: unreported.requiredContexts }),
+    () => (batchData.requiredContextsIncomplete ? undefined : unreported.requiredContexts),
+    () => batchData.comments.map((comment) => ({ ...comment, kind: "pr-comment" as const })),
+  );
+  const reviewLimited = reviewLimitedNames(classifiedPrChecks);
   const latestRemoval = batchData.latestMergeQueueRemoval;
   // `timelineItems(last: 1, ...)` returns the single most recent removal regardless of age, so
   // a PR removed from the queue once, long ago, and never re-added keeps returning that same
@@ -925,6 +929,7 @@ async function runScopedCheck(
       ...(verdict.ignoredNames.length > 0 && {
         ignoredNames: verdict.ignoredNames,
       }),
+      ...(reviewLimited.length > 0 && { reviewLimitedNames: reviewLimited }),
       ...(verdict.supersededNames.length > 0 && {
         supersededNames: verdict.supersededNames,
       }),

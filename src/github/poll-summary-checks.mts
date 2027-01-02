@@ -1,8 +1,12 @@
 import { classifyChecks } from "../checks/classify.mts";
+import { reviewLimitedNames, setAsideReviewLimited } from "../checks/review-limited.mts";
+import { normalizeAuthorType } from "../comments/authors.mts";
 import { mergeStartupFailureChecks } from "../checks/startup-failures.mts";
 import { startupFailureChecksFromSuites } from "./batch-parse-suites.mts";
 import type { CheckRun, PollSummaryChecks } from "../types.mts";
 import { parseCreatedAt } from "./batch-parser-helpers.mts";
+import { requiredContextsIncomplete } from "./batch-parsers-rules.mts";
+import { summaryRequiredContexts } from "./poll-summary-unreported.mts";
 import type { RawCheckRollup, RawSummaryPr } from "./poll-summary-raw.mts";
 
 export function summarizePollSummaryChecks(
@@ -11,7 +15,10 @@ export function summarizePollSummaryChecks(
 ): PollSummaryChecks {
   const rollups = summaryRollups(raw);
   const counts: Record<string, number> = {};
-  for (const check of classifiedSummaryChecks(raw, requiredContexts)) {
+  const checks = classifiedSummaryChecks(raw, requiredContexts);
+  for (const check of checks) {
+    // Named in `reviewLimitedNames` instead of counted.
+    if (check.reviewLimited) continue;
     const key = {
       passed: "passing",
       failing: "failing",
@@ -24,6 +31,8 @@ export function summarizePollSummaryChecks(
     counts[key] = (counts[key] ?? 0) + 1;
   }
   const summary = counts as PollSummaryChecks;
+  const reviewLimited = reviewLimitedNames(checks);
+  if (reviewLimited.length > 0) summary.reviewLimitedNames = reviewLimited;
   if (raw.unreadNodes?.checks) summary.incomplete = true;
   if (rollups.some(({ rollup }) => rollup.contexts.pageInfo.hasPreviousPage)) {
     summary.incomplete = true;
@@ -64,11 +73,26 @@ export function classifiedSummaryChecks(raw: RawSummaryPr, requiredContexts?: re
   }));
   if (!groups.some(({ scope }) => scope === undefined))
     groups.unshift({ runs: [], scope: undefined });
-  return groups.flatMap(({ runs, scope }) =>
+  const classified = groups.flatMap(({ runs, scope }) =>
     classifyChecks(scope ? runs : withStartupFailures(raw, runs), {
       ...(scope === "merge_group" && { additionalRelevantEvents: ["merge_group"] }),
       ...(requiredContexts && { requiredContexts }),
     }),
+  );
+  return setAsideReviewLimited(
+    classified,
+    () =>
+      requiredContextsIncomplete(raw.baseRef)
+        ? undefined
+        : (requiredContexts ?? summaryRequiredContexts(raw, undefined)),
+    () =>
+      raw.comments.nodes.map((comment) => ({
+        kind: "pr-comment",
+        id: comment.id,
+        author: comment.author?.login ?? "unknown",
+        authorType: normalizeAuthorType(comment.author?.__typename, comment.author?.login),
+        body: comment.body,
+      })),
   );
 }
 

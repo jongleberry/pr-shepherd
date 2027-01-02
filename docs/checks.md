@@ -45,6 +45,16 @@ Each check gets one `CheckCategory`. Rules apply in this order; the first match 
 
 For a first queue removal on the current base tip, `ignoredNames` also includes optional failures and pending checks set aside for an eligible `UNSTABLE` requeue. Their details and annotations are omitted for that decision. Protected runs still block, including a protected failure whose only newer success is an ignored check.
 
+#### Review-limited checks
+
+CodeRabbit leaves its check `QUEUED` when its review limit is reached, and no review runs until the limit resets. That check becomes `ignored`, and is reported as `reviewLimitedNames` ("review limit reached"), when all of these hold:
+
+- It is CodeRabbit's own check run on the PR head, still `QUEUED`. An Actions job or a merge-group check with the same name never matches.
+- It is not a required check, and the required checks are fully known.
+- A CodeRabbit conversation comment holds its review-limit notice, minimized or not, and none holds its "review in progress" notice.
+
+Otherwise the check is waited for as usual. CodeRabbit replaces the notice when a review starts or finishes, and a started check is no longer `QUEUED`, so a review that begins after the limit resets blocks again. The notice names no commit, so Shepherd cannot compare it with the head.
+
 `checks.never-ignore` does not bypass the event filter. A protected workflow triggered by `workflow_dispatch`, `push`, or another non-PR event counts toward readiness only if that event is in `checks.ci-trigger-events`.
 
 ### Event filter
@@ -140,15 +150,15 @@ A `stack` summary routes the layer as `triage` with reason `unreported-required-
 
 "Relevant" means not `filtered`, `skipped`, `ignored`, or `superseded`.
 
-| Field             | Value                                                |
-| ----------------- | ---------------------------------------------------- |
-| `anyFailing`      | A relevant check is `failing`                        |
-| `anyInProgress`   | A relevant check is `in_progress`                    |
-| `allPassed`       | No relevant check is failing or in progress          |
-| `hasChecks`       | At least one relevant check exists                   |
-| `filteredNames`   | Names of `filtered` checks                           |
-| `ignoredNames`    | Names ignored by config or for an `UNSTABLE` requeue |
-| `supersededNames` | Names of failing checks reclassified as `superseded` |
+| Field             | Value                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `anyFailing`      | A relevant check is `failing`                                                                      |
+| `anyInProgress`   | A relevant check is `in_progress`                                                                  |
+| `allPassed`       | No relevant check is failing or in progress                                                        |
+| `hasChecks`       | At least one relevant check exists                                                                 |
+| `filteredNames`   | Names of `filtered` checks                                                                         |
+| `ignoredNames`    | Names ignored by config, for an `UNSTABLE` requeue, or as [review-limited](#review-limited-checks) |
+| `supersededNames` | Names of failing checks reclassified as `superseded`                                               |
 
 ## Stage 2: Triage (`checks/triage.mts`)
 
@@ -190,17 +200,18 @@ The batch query probes `annotations(first: 1)`, so Shepherd paginates only check
 
 `report.checks`:
 
-| Field                    | Content                                                                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `passing`                | `category === 'passed'`                                                                                                                                        |
-| `failing`                | Triaged failing checks, with `workflowName`, `jobName`, `failedStep`, `logExcerpt`, `relatedJobs` (excerpt fields only for non-cancelled, non-startup-failure) |
-| `inProgress`             | `category === 'in_progress'`                                                                                                                                   |
-| `skipped`                | `category === 'skipped'`                                                                                                                                       |
-| `filtered`               | Excluded by the event filter                                                                                                                                   |
-| `filteredNames`          | Names of filtered checks                                                                                                                                       |
-| `blockedByFilteredCheck` | `BLOCKED` state is caused by a filtered check                                                                                                                  |
-| `ignoredNames`           | Ignored by config or for an `UNSTABLE` requeue. Annotations get no follow-up read and never count as work. Omitted when empty.                                 |
-| `supersededNames`        | Failing checks reclassified as `superseded`; omitted when empty                                                                                                |
+| Field                    | Content                                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `passing`                | `category === 'passed'`                                                                                                                                                      |
+| `failing`                | Triaged failing checks, with `workflowName`, `jobName`, `failedStep`, `logExcerpt`, `relatedJobs` (excerpt fields only for non-cancelled, non-startup-failure)               |
+| `inProgress`             | `category === 'in_progress'`                                                                                                                                                 |
+| `skipped`                | `category === 'skipped'`                                                                                                                                                     |
+| `filtered`               | Excluded by the event filter                                                                                                                                                 |
+| `filteredNames`          | Names of filtered checks                                                                                                                                                     |
+| `blockedByFilteredCheck` | `BLOCKED` state is caused by a filtered check                                                                                                                                |
+| `ignoredNames`           | Ignored by config, for an `UNSTABLE` requeue, or as [review-limited](#review-limited-checks). Annotations get no follow-up read and never count as work. Omitted when empty. |
+| `reviewLimitedNames`     | The `ignoredNames` that are [review-limited](#review-limited-checks); omitted when empty. `iterate` lists them here only.                                                    |
+| `supersededNames`        | Failing checks reclassified as `superseded`; omitted when empty                                                                                                              |
 
 Pending checks also carry raw timing when GitHub exposes it:
 

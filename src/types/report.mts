@@ -106,6 +106,7 @@ export interface ShepherdReport {
     filteredNames: string[];
     blockedByFilteredCheck: boolean;
     ignoredNames?: string[]; // Suppressed by checks.ignore or set aside for an UNSTABLE requeue.
+    reviewLimitedNames?: string[]; // The `ignoredNames` queued behind the reviewer's review limit.
     supersededNames?: string[]; // Failing, superseded by another same-workflow run; omitted when empty.
   };
   threads: {

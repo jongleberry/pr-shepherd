@@ -51,6 +51,16 @@ describe("formatSuppressedNameLines", () => {
   });
 });
 
+describe("checks queued behind a review limit", () => {
+  const result = { ...makeIterateResult("wait"), reviewLimitedNames: ["CodeRabbit"] };
+  it("names the reason in text and keeps the names in lean JSON", () => {
+    expect(formatSuppressedNameLines(result, false)).toEqual([
+      "**not waiting** `CodeRabbit` (review limit reached)",
+    ]);
+    expect(projectIterateLean(result)).toMatchObject({ reviewLimitedNames: ["CodeRabbit"] });
+  });
+});
+
 describe("activity line and lean JSON caps", () => {
   it("caps the lean activity line and lists all checks in verbose mode", () => {
     const result = { ...makeIterateResult("wait"), inProgressChecks: active(6) };
